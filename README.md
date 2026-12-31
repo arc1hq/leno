@@ -1,68 +1,59 @@
 # Leno
 
-UI components and behaviors for Rust apps built with Rune or GPUI. The logic comes as crates. The components are copied into your project, so you can change them.
+A UI SDK for Rust: interaction logic for any renderer, bindings for [GPUI](https://crates.io/crates/gpui) and [Rune](https://github.com/anomalyco/rune), and styled components that are copied into your project.
 
-## Start
+[Documentation](https://leno.rs/docs) · [Components](https://leno.rs/components/rune) · [Changelog](CHANGELOG.md)
 
-You need a Rust toolchain with edition 2024 and an app that uses Rune or GPUI.
+## Install
 
 ```sh
 cargo install leno-cli
 ```
 
-Then, in your app:
+In an app that uses GPUI or Rune:
 
 ```sh
-leno init
-leno add button
+leno init          # adds the crates and a theme
+leno add button    # copies the component into src/ui
 ```
 
-`init` sets up the crates and a theme. `add` copies a component into `src/ui/`, with the helper files it needs. `leno list` shows all 45, and `leno diff` shows what you changed. Commit `leno.lock` with your code.
+Commit `leno.lock`. It records the original of each copied file, so `leno diff` can show your changes.
 
-Guides, API pages and live previews are at [leno.rs](https://leno.rs).
+## Crates
 
-## What you get
-
-| Part | How it reaches you |
+| Crate | Purpose |
 | --- | --- |
-| 45 styled [components](crates/leno-cli/kits) for each framework, and a small theme file | Copied into your app. The files are yours |
-| [`leno-rune`](crates/leno-rune/README.md), [`leno-gpui`](crates/leno-gpui/README.md) | Crates. Input, focus and accessibility for one framework, without styles |
-| [`leno`](crates/leno/README.md) | Crate. The interaction logic, with no dependencies |
-| [`leno-theme`](crates/leno-theme/README.md) | Crate. Colors, type, sizes and motion |
+| [`leno`](crates/leno) | Interaction logic as state machines. No dependencies, no renderer |
+| [`leno-gpui`](crates/leno-gpui) | Input, focus and accessibility for GPUI |
+| [`leno-rune`](crates/leno-rune) | Input, focus and accessibility for Rune |
+| [`leno-theme`](crates/leno-theme) | Colors, type, sizes and motion |
+| [`leno-cli`](crates/leno-cli) | The `leno` command, with the [component sources](crates/leno-cli/kits) |
 
-Fixes to input, focus and accessibility arrive with a new crate version. A copied component changes only when you change it.
+The crates work without the components. `leno-rune` is used from this repository by release tag, because Rune is not on crates.io.
 
-You can also use the crates alone and draw everything yourself.
+## Compatibility
 
-`leno-rune` is used from this repository by release tag, because Rune is not on crates.io. The other crates come from crates.io.
+| | Rust | Renderer |
+| --- | --- | --- |
+| `leno`, `leno-theme`, `leno-cli` | 1.89 | |
+| `leno-gpui` | 1.100 | GPUI 0.3 |
+| `leno-rune` | 1.99 | Rune at the revision in [`Cargo.toml`](Cargo.toml) |
 
-## Status
+Before 1.0, a minor version can contain breaking changes.
 
-- Leno is young. Until 1.0, a new minor version such as 0.2 can break your code.
-- It is developed and tested on macOS and in browsers. Linux and Windows have had little testing.
-- Rune and GPUI are young too. Each Leno release works with one version of each.
-
-## Work on Leno
-
-```sh
-cargo run -p leno --example menu
-cargo run -p leno-rune --example dropdown
-cargo run -p leno-rune --example studio
-```
-
-The first is a [menu in the terminal](crates/leno/examples/menu.rs), driven by the core alone. The [dropdown](crates/leno-rune/examples/dropdown.rs) and the [background editor](crates/leno-rune/examples/studio/main.rs) use unstyled Rune bindings.
-
-Two complete apps show the styled components, for [Rune](examples/settings/src/main.rs) and [GPUI](examples/gpui-settings/src/main.rs). Their tests open no window.
+## Examples
 
 ```sh
-cargo test --locked --manifest-path examples/settings/Cargo.toml
-cargo test --locked --manifest-path examples/gpui-settings/Cargo.toml
+cargo run --manifest-path examples/gpui-settings/Cargo.toml    # styled components, GPUI
+cargo run --manifest-path examples/settings/Cargo.toml         # styled components, Rune
+cargo run -p leno-rune --example dropdown                      # bindings only
+cargo run -p leno --example menu                               # logic only, in the terminal
 ```
 
-- [How the repo works](AGENTS.md), with all checks
-- Kit guides: [Rune](crates/leno-rune-ui/docs/architecture.md), [Rune styling](crates/leno-rune-ui/docs/styling.md), [GPUI](crates/leno-gpui-ui/README.md)
-- [Security](SECURITY.md)
+## Development
+
+[AGENTS.md](AGENTS.md) describes the layout of the repository and the checks. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-The crates are under [Apache-2.0](LICENSE-APACHE). Copied components are under [MIT-0](LICENSE-MIT-0), so your app needs no notice for them. The icon file is the exception and keeps a short notice. See [LICENSE.md](LICENSE.md) and [third-party notices](THIRD-PARTY.md).
+The crates are licensed under [Apache-2.0](LICENSE-APACHE), and the copied components under [MIT-0](LICENSE-MIT-0). `icons.rs` keeps the MIT notice of its icons. See [LICENSE.md](LICENSE.md) and [THIRD-PARTY.md](THIRD-PARTY.md).
