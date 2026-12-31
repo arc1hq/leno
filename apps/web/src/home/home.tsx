@@ -130,6 +130,7 @@ const styles = stylex.create({
   },
   pressed: { scale: 0.92 },
   links: { display: "flex", columnGap: space.s5, marginBlockStart: space.s6 },
+  end: { marginInlineStart: "auto" },
   link: {
     color: color.foreground,
     textDecorationLine: "underline",
@@ -512,7 +513,7 @@ export function Home() {
           <PageLink href={componentPath(renderer, "components")} {...stylex.props(styles.link)}>
             Components
           </PageLink>
-          <a href={repository} {...stylex.props(styles.link)}>
+          <a href={repository} {...stylex.props(styles.link, styles.end)}>
             GitHub
           </a>
         </nav>
