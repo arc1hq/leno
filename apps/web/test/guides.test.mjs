@@ -40,6 +40,8 @@ test("read the core guides, follow section links and open a generated API page",
   const page = await open(t)
   await page.getByRole("heading", { name: "Introduction", level: 1 }).waitFor()
   await page.setViewportSize({ width: 320, height: 800 })
+  // A tap before React has taken over the page would be lost.
+  await page.waitForFunction(() => Object.keys(document.querySelector("#menu")).some((key) => key.startsWith("__react")))
   for (const guide of guides) {
     await page.locator("#menu").click()
     await page.locator('#list a[data-slug="' + guide.slug + '"]').click()
