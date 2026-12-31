@@ -56,19 +56,22 @@ const requestsOf = (server) => {
 }
 // The file with the content of a page has the name of the page.
 const contentOf = (paths, name) => paths.filter((path) => path.startsWith("/assets/" + name + "-"))
+async function loadsOnce(paths, name) {
+  for (let tries = 0; tries < 100 && !contentOf(paths, name).length; tries++) await pause(50)
+  await pause(300)
+  assert.equal(contentOf(paths, name).length, 1)
+}
 const wasmOf = (paths) => paths.filter((path) => path.endsWith(".wasm"))
 
 test("links in view load their page once, and never a preview", async (t) => {
   const { page, server, errors } = await setup(t)
   const requests = requestsOf(server)
   await page.goto("http://leno.localhost/docs/host")
-  await pause(1000)
-  assert.equal(contentOf(requests, "compose").length, 1)
+  await loadsOnce(requests, "compose")
   // Links below the fold wait until they are seen.
   assert.equal(contentOf(requests, "connect").length, 0)
   await page.locator('#list a[href="/docs/behaviors/connect"]').scrollIntoViewIfNeeded()
-  await pause(500)
-  assert.equal(contentOf(requests, "connect").length, 1)
+  await loadsOnce(requests, "connect")
   await page.locator('#list a[href="/docs/behaviors/connect"]').hover()
   requests.length = 0
   await page.locator('#guide footer a[href="/docs/compose"]').click()
