@@ -13,12 +13,15 @@ status() { get -o "$page" -w '%{http_code}' "$base$1" || true; }
 header() { get -o "$page" -D - "${@:3}" "$base$1" | tr -d '\r' | awk -v n="$2:" 'tolower($1) == n {sub(/^[^:]*: */, ""); print}'; }
 live() { once -f "$base/version.json" 2>/dev/null | jq -r .commit 2>/dev/null || true; }
 
-# A deployment takes a few seconds to reach every location.
-for _ in {1..30}; do
-  if [[ $(live) == "$commit" ]]; then break; fi
-  sleep "${SMOKE_WAIT:-2}"
+# A deployment takes a few seconds to reach every location, and until then old and new answers take turns.
+# So the new one has to answer several times in a row.
+row=0
+for _ in {1..60}; do
+  if [[ $(live) == "$commit" ]]; then row=$((row + 1)); else row=0; fi
+  if ((row == 5)); then break; fi
+  sleep "${SMOKE_WAIT:-1}"
 done
-[[ $(live) == "$commit" ]] || fail "version.json does not name commit $commit"
+((row == 5)) || fail "version.json does not name commit $commit"
 
 # Every page in the sitemap answers 200 on its own address and carries its text without JavaScript.
 pages=$(get -f "$base/sitemap.xml" | grep -o '<loc>[^<]*' | sed -E 's#<loc>https?://[^/]*##')
