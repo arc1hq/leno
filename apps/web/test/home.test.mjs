@@ -57,6 +57,8 @@ test("the page is complete at once with less motion, and without JavaScript", as
     const page = await open(t, options)
     assert.equal(await page.getByRole("button", { name: "Skip" }).count(), 0)
     assert.ok(await page.getByRole("link", { name: "Docs" }).isVisible())
+    const source = page.getByRole("link", { name: "GitHub" })
+    assert.equal(await source.getAttribute("href"), "https://github.com/arc1hq/leno")
     assert.ok(await page.getByText("For any renderer").isVisible())
     if (options.reducedMotion) assert.deepEqual(await petals(page), four)
     else {

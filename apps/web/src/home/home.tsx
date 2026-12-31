@@ -5,7 +5,7 @@ import { PageLink } from "@/components/page-link"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { componentPath, type Framework, frameworks } from "@/content"
+import { componentPath, type Framework, frameworks, repository } from "@/content"
 import { Flower, least, most, petal } from "@/home/flower"
 import { Ink } from "@/home/ink"
 import { Install } from "@/home/install"
@@ -512,6 +512,9 @@ export function Home() {
           <PageLink href={componentPath(renderer, "components")} {...stylex.props(styles.link)}>
             Components
           </PageLink>
+          <a href={repository} {...stylex.props(styles.link)}>
+            GitHub
+          </a>
         </nav>
       </div>
       <span ref={drip} data-drip={playing && !inked ? "on" : ""} aria-hidden="true" />
