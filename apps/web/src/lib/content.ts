@@ -1,19 +1,28 @@
 import { use } from "react"
 import { notFound } from "@tanstack/react-router"
 import contents from "virtual:contents"
+import type Lab from "@/components/lab"
 import type { Content } from "@/content"
 import { findPage } from "@/lib/pages"
 
+let lab: typeof Lab | undefined
 const loaded = new Map<string, Content>()
 const pending = new Map<string, Promise<Content>>()
 
+async function loadLab() {
+  lab = (await import("@/components/lab")).default
+}
+/** The live example of the behavior guides. It comes with their content, so the page never waits for it halfway. */
+export const loadedLab = () => lab
+
 // Content is not loader data, because the router would write that into the HTML a second time.
 export function loadContent(pathname: string) {
-  const path = findPage(pathname)?.path
-  if (!path) return Promise.reject(notFound())
+  const page = findPage(pathname)
+  if (!page) return Promise.reject(notFound())
+  const { path } = page
   let promise = pending.get(path)
   if (!promise) {
-    promise = contents[path]!().then((module) => {
+    promise = Promise.all([contents[path]!(), page.module && loadLab()]).then(([module]) => {
       loaded.set(path, module.default)
       return module.default
     })

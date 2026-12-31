@@ -224,6 +224,7 @@ test("keyboard search follows the ranked result and keeps focus in the input", a
   await page.keyboard.press("Enter")
   await page.waitForURL("**/docs/popup")
   await page.keyboard.press("/")
+  await palette.locator("input:focus").waitFor()
   await field.fill("no-such-control-xyz")
   await palette
     .getByRole("status")
@@ -296,6 +297,60 @@ test("a search asked for before the page has started opens once it has", async (
     assert.equal(await page.evaluate(() => "early" in window), false)
     assert.deepEqual(errors, [])
   }
+})
+
+test("a search asked for while the page is starting opens too", async (t) => {
+  const { page, errors } = await setup(t)
+  // React stops events on their way up while it starts. This does the same.
+  await page.addInitScript(() =>
+    document.addEventListener("keydown", (event) => window.early && event.stopPropagation()),
+  )
+  let start
+  const started = new Promise((resolve) => (start = resolve))
+  await page.route("**/assets/*.js", async (route) => {
+    await started
+    await route.continue()
+  })
+  await page.goto("http://leno.localhost/docs", { waitUntil: "commit" })
+  await page.locator("#search").waitFor()
+  await page.keyboard.press("Control+k")
+  start()
+  await page.locator("#search-dialog").getByRole("combobox").waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test("the page stays on screen while the live example of the next one loads", async (t) => {
+  const { page, errors } = await setup(t)
+  let start
+  const started = new Promise((resolve) => (start = resolve))
+  await page.route("**/assets/lab-*.js", async (route) => {
+    await started
+    await route.continue()
+  })
+  await page.goto("http://leno.localhost/docs")
+  await page.keyboard.press("Control+k")
+  const field = page.locator("#search-dialog").getByRole("combobox")
+  await field.fill("popup")
+  await page.keyboard.press("Enter")
+  await page.waitForURL("**/docs/popup")
+  await page.keyboard.press("/")
+  await page.locator("#search-dialog input:focus").waitFor()
+  await page.evaluate(() => {
+    window.gone = 0
+    const look = () => {
+      if (!document.querySelector("#list")?.offsetHeight) window.gone++
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await field.pressSequentially("tree")
+  start()
+  await page.locator("h1").filter({ hasText: "Popup" }).waitFor()
+  await page.locator(".lab").waitFor()
+  assert.equal(await page.evaluate(() => window.gone), 0)
+  assert.equal(await field.inputValue(), "tree")
+  assert.equal(await field.evaluate((el) => el === document.activeElement), true)
+  assert.deepEqual(errors, [])
 })
 
 test("component headings support links, reloads and scoped search", async (t) => {

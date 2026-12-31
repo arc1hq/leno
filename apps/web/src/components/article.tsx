@@ -1,14 +1,12 @@
-import { type ComponentType, createElement, Fragment, lazy, type ReactNode } from "react"
+import { type ComponentType, createElement, Fragment, type ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
 import { Icon } from "@/components/icon"
 import { PageLink } from "@/components/page-link"
 import { Snippet } from "@/components/snippet"
 import type { Node } from "@/content"
-import { useContent } from "@/lib/content"
+import { loadedLab, useContent } from "@/lib/content"
 import { useCurrentPage } from "@/lib/pages"
 import { color, leading, line, radius, shadow, space, text } from "@/theme/tokens.stylex"
-
-const Lab = lazy(() => import("@/components/lab"))
 
 const small = "@media (width < 48rem)"
 export const styles = stylex.create({
@@ -140,6 +138,7 @@ export const Description = ({ nodes }: { nodes: Node[] }) => (
 export function Article() {
   const page = useCurrentPage()!
   const { body, related } = useContent(page.path)
+  const Lab = loadedLab()
   return (
     <article
       key={page.path}
@@ -148,7 +147,7 @@ export function Article() {
       tabIndex={-1}
       {...stylex.props(styles.article)}
     >
-      {page.module && <Lab slug={page.slug} module={page.module} />}
+      {page.module && Lab && <Lab slug={page.slug} module={page.module} />}
       <Nodes nodes={body} />
       {related.length > 0 && (
         <footer {...stylex.props(styles.footer)}>
