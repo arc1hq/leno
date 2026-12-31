@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       rust: ${{ steps.plan.outputs.rust }}
+      install: ${{ steps.plan.outputs.install }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,10 +109,13 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test the CLI
         run: cargo test --locked -p leno-cli --no-fail-fast
+      # Starting PowerShell again and again takes more than a minute, so only when it may matter.
       - name: Test the install script
+        if: needs.plan.outputs.install == 'true'
         run: LENO_BIN=target/debug/leno.exe LENO_TARGET=x86_64-pc-windows-msvc release/tests/run.sh install
 
-  # Two jobs per renderer: our crates, and the apps that use them.
+  # Jobs per renderer: our crates, the example app, and what "leno add" makes. The example of GPUI turns on other
+  # features of its dependencies, so it has a job and a build folder of its own. That of Rune shares them.
   renderer:
     name: ${{ matrix.kit }} (${{ matrix.part }})
     needs: plan
@@ -121,11 +125,13 @@ jobs:
       matrix:
         kit: [rune, gpui]
         part: [crates, apps]
+        include:
+          - { kit: gpui, part: example }
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       # The apps share the build folder of the crates, so the renderer compiles once.
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      CARGO_TARGET_DIR: ${{ github.workspace }}/${{ matrix.part == 'example' && 'examples/gpui-settings/' || '' }}target
       KIT: ${{ matrix.kit }}
       EXAMPLE: ${{ matrix.kit == 'rune' && 'settings' || 'gpui-settings' }}
     steps:
@@ -143,6 +149,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ matrix.kit }}-${{ matrix.part }}
+          workspaces: ${{ matrix.part == 'example' && 'examples/gpui-settings' || '.' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Lint, test and document the crates
@@ -153,7 +160,7 @@ jobs:
           cargo doc --locked --no-deps -p "leno-$KIT" -p "leno-$KIT-ui"
 
       - name: Test the example app
-        if: matrix.part == 'apps'
+        if: matrix.part == 'example' || (matrix.part == 'apps' && matrix.kit == 'rune')
         run: |
           cd "examples/$EXAMPLE"
           cargo clippy --locked --all-targets -- -D warnings
@@ -169,7 +176,7 @@ jobs:
         if: matrix.part == 'apps' && matrix.kit == 'gpui'
         run: release/package.sh
       - name: Check with the oldest supported Rust
-        if: matrix.part == 'apps'
+        if: matrix.part == 'crates'
         run: |
           crates=("leno-$KIT-ui" "leno-$KIT")
           if [[ $KIT == gpui ]]; then crates+=(leno leno-theme leno-cli); fi
