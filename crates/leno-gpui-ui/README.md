@@ -1,8 +1,8 @@
 # GPUI controls
 
-`leno-gpui-ui` provides styled controls for GPUI. It re-exports the bindings as `primitives` and the shared theme as `theme`.
+Styled GPUI controls in the `ui` module of your app. The module re-exports the bindings as `primitives` and the shared theme as `theme`.
 
-The source is in `crates/leno-cli/kits/gpui`. The `leno` command copies those files into apps, so they name each other only with `super::`. This folder holds the tests, the examples and the guides.
+Run [`leno add`](https://leno.rs/docs/installation) with the names of the controls you want. The files it copies are yours to edit.
 
 ## Build a view
 
@@ -82,13 +82,13 @@ Give each control a stable ID. Create these values once in the view and reuse th
 
 Route unhandled Tab and Shift+Tab to `Window::focus_next` and `Window::focus_prev` at the view root.
 
-Mount the `Toaster` once, as a child of the window’s root element. Its timers, F6 and window activation need no other wiring. See `examples::toast`.
+Mount the `Toaster` once, as a child of the window’s root element. Its timers, F6 and window activation need no other wiring. See the [toast example](https://leno.rs/components/gpui/toast).
 
 ## Form fields
 
 `Input`, `Textarea`, `PasswordInput`, `NumberInput`, `OtpInput`, `Combobox` and `Autocomplete` draw their own label, description and error. Wrap other controls in a `Field` for the same layout. A `Select` inside a `Field` needs the message too, so that it draws the invalid border.
 
-An error replaces the description. An empty string clears it. `primitives::field` decides when to show one, as in `examples::field`.
+An error replaces the description. An empty string clears it. `primitives::field` decides when to show one, as in the [field example](https://leno.rs/components/gpui/field).
 
 ## Theme
 

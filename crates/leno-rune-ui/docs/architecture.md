@@ -47,7 +47,7 @@ let style = Theme::new(Palette::new(false))
 
 ## Styled Rune control
 
-`leno-rune-ui` builds the mark, label, hover and focus feedback, then binds the same headless checkbox. `palette` converts the shared colors to Rune colors. Reuse the resolved controls across the view.
+The checkbox in your `ui` module builds the mark, label, hover and focus feedback, then binds the same headless checkbox. `palette` converts the shared colors to Rune colors. Reuse the resolved controls across the view.
 
 ```rust
 use leno_rune_ui::{Controls, palette, theme::Theme};
@@ -63,7 +63,7 @@ fn sync(settings: &Settings, style: Theme) -> El {
 }
 ```
 
-For custom controls, use the bindings in `leno_rune`. `leno_rune_ui::theme` re-exports `leno_theme`. GPUI uses the same behavior and theme through `leno-gpui` and `leno-gpui-ui`.
+For custom controls, use the bindings in `leno_rune`. `leno_rune_ui::theme` re-exports `leno_theme`. GPUI uses the same behavior and theme through `leno-gpui` and its own controls.
 
 ## Selection model
 

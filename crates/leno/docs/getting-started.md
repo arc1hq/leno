@@ -31,13 +31,13 @@ fn main() {
 | Text matching, gesture math or time | A helper in `leno::util` |
 | A control wired to real Rune elements | A primitive in `leno_rune` |
 | A light or dark palette for your renderer | `leno_theme::Palette` |
-| A styled Rune control | `leno_rune_ui` |
+| A styled Rune or GPUI control | [`leno add`](https://leno.rs/docs/installation), which copies it into your app |
 
 For a custom searchable picker, pair `leno::pattern::combobox::Combobox` with your renderer’s input, list and selection display.
 
 ## Run the examples
 
-From the workspace root, test the core guides and drive the menu example with simulated key presses.
+In a clone of the [repository](https://github.com/arc1hq/leno), test the core guides and drive the menu example with simulated key presses.
 
 ```sh
 cargo test -p leno --doc

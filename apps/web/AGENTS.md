@@ -38,4 +38,4 @@ Write it in `crates/leno/docs`, include it from its module, add it to a group in
 - Rune takes browser input at the previous frame's time. Previews with springs queue changes until the next `poll`.
 - The page hides the focus and blur that Rune's canvas and text editor trade, because they can panic the renderer. The GPUI frame sends a last pointer move on exit. Test whether both are still needed when a renderer is updated.
 - The host refuses files over 25 MiB. The build stops at 23.
-- `LENO_API=1 npm run build`, then `npm run api`, adds rustdoc with full source. Publish that only when the repo is public.
+- `LENO_API=1 npm run build`, then `npm run api`, adds rustdoc with full source.

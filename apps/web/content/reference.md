@@ -8,8 +8,8 @@
 
 | Framework | Bindings | Styled controls |
 | --- | --- | --- |
-| Rune | [`leno-rune`](./api/leno_rune/index.html) | [`leno-rune-ui`](./api/leno_rune_ui/index.html) |
-| GPUI | [`leno-gpui`](./api/leno_gpui/index.html) | [`leno-gpui-ui`](./api/leno_gpui_ui/index.html) |
+| Rune | [`leno-rune`](./api/leno_rune/index.html) | [Rune UI](./api/leno_rune_ui/index.html) |
+| GPUI | [`leno-gpui`](./api/leno_gpui/index.html) | [GPUI controls](./api/leno_gpui_ui/index.html) |
 
 ## Components
 

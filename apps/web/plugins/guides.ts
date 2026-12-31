@@ -38,7 +38,7 @@ function behaviorIndex() {
   const lines = [
     "# All behaviors",
     "",
-    behaviors.length + " renderer-independent behaviors with Rust examples and API references.",
+    "Behaviors that need no renderer, with Rust examples and API references.",
   ]
   for (const [group, items] of Map.groupBy(behaviors, (item) => item.group)) {
     lines.push("", "## " + group, "", "| Behavior | Function |", "| --- | --- |")

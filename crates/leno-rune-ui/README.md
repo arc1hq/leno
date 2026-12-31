@@ -1,8 +1,8 @@
 # Rune UI
 
-`leno-rune-ui` provides styled Rune controls. Keep values, editors and popup models in application state. Give each interactive element a stable, unique key.
+Styled Rune controls in the `ui` module of your app. Keep values, editors and popup models in application state. Give each interactive element a stable, unique key.
 
-The source is in `crates/leno-cli/kits/rune`. The `leno` command copies those files into apps, so they name each other only with `super::`. This folder holds the tests, the examples and the guides.
+Run [`leno add`](https://leno.rs/docs/installation) with the names of the controls you want. The files it copies are yours to edit.
 
 ## Build a view
 
@@ -99,7 +99,7 @@ fn view(state: &Settings, _: &mut Cx<Settings>) -> El {
 
 ## Validation
 
-Text fields, from `Input` to `Combobox`, take a description, an error and a required flag. Wrap other controls in a `Field` built with the same key. Decide when an error shows with `leno_rune::field::Form` and pass an empty string while the value is valid. See `examples::field` for a complete form.
+Text fields, from `Input` to `Combobox`, take a description, an error and a required flag. Wrap other controls in a `Field` built with the same key. Decide when an error shows with `leno_rune::field::Form` and pass an empty string while the value is valid. See the [field example](https://leno.rs/components/rune/field) for a complete form.
 
 ## Overlays
 
@@ -114,13 +114,13 @@ fn root(content: El) -> El {
 }
 ```
 
-Close a combobox or autocomplete with its model’s `close` when you disable it. Keep one `command::Palette` per window and toggle it from `App::on_key_capture`, so the shortcut works wherever focus is. See `examples::command`.
+Close a combobox or autocomplete with its model’s `close` when you disable it. Keep one `command::Palette` per window and toggle it from `App::on_key_capture`, so the shortcut works wherever focus is. See the [command example](https://leno.rs/components/rune/command).
 
-Store one `tooltip::Model` per view and pass it to every `Tooltip` there. Call `Model::poll` from Rune’s poll hook, or hints open only on keyboard focus. See `examples::tooltip`.
+Store one `tooltip::Model` per view and pass it to every `Tooltip` there. Call `Model::poll` from Rune’s poll hook, or hints open only on keyboard focus. See the [tooltip example](https://leno.rs/components/rune/tooltip).
 
-Store one `hover_card::Model` per view in the same way, and poll it too. Without the poll its cards never open. See `examples::hover_card`.
+Store one `hover_card::Model` per view in the same way, and poll it too. Without the poll its cards never open. See the [hover card example](https://leno.rs/components/rune/hover-card).
 
-Store one `Toasts` per window and mount its `Toaster` last in the overlay root. Call `Toasts::poll` from the poll hook, or toasts never close. Call `Toasts::jump` from `App::on_key_capture` so F6 reaches them, and `Toasts::window` from `App::on_focus` so timers wait while the window is in the background. See `examples::toast`.
+Store one `Toasts` per window and mount its `Toaster` last in the overlay root. Call `Toasts::poll` from the poll hook, or toasts never close. Call `Toasts::jump` from `App::on_key_capture` so F6 reaches them, and `Toasts::window` from `App::on_focus` so timers wait while the window is in the background. See the [toast example](https://leno.rs/components/rune/toast).
 
 ## Customization
 
