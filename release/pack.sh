@@ -3,8 +3,11 @@
 set -euo pipefail
 binary=$1 target=$2 out=$3
 version=$(release/version.sh)
-found=$("$binary" --version | tr -d '\r')
-[[ $found == "leno $version" ]] || { echo "::error::The binary says '$found', not 'leno $version'" >&2; exit 1; }
+# The one for a Mac is built on Linux, which cannot run it.
+if [[ $target != *-apple-darwin || $(uname) == Darwin ]]; then
+  found=$("$binary" --version | tr -d '\r')
+  [[ $found == "leno $version" ]] || { echo "::error::The binary says '$found', not 'leno $version'" >&2; exit 1; }
+fi
 
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT

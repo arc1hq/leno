@@ -58,3 +58,27 @@ passes "becomes the latest" test "$(cat "$FAKE/latest")" = v0.2.0
 passes "the same one again" release/announce.sh 0.2.0
 passes "an older release" release/announce.sh 0.1.0
 passes "leaves the newer one there" test "$(cat "$FAKE/latest")" = v0.2.0
+
+# Which checks a push needs, and waiting for them.
+export BEFORE=$head AFTER=$head
+rust() { passes "$2: rust=$3" test "$(printf '%s\n' "$1" > "$FAKE/changed"; release/changed.sh)" = "rust=$3"; }
+rm -f "$FAKE/tags/v0.2.0"
+rust apps/web/src/a.css "the site, before a release" true
+echo "$head" > "$FAKE/tags/v0.2.0"
+rust apps/web/src/a.css "only the site" false
+rust $'apps/web/src/a.css\nrelease/AGENTS.md' "the site and notes for agents" false
+rust $'apps/web/src/a.css\ncrates/leno/src/lib.rs' "the site and a crate" true
+rust .github/workflows/check.yml "a workflow" true
+rust "$(for i in {1..300}; do echo "apps/web/$i"; done)" "more files than GitHub names" true
+BEFORE=0000000000000000000000000000000000000000 rust apps/web/src/a.css "a new branch" true
+BEFORE='' rust apps/web/src/a.css "a run by hand" true
+
+export PASSED_WAIT=0
+echo "completed success https://run" > "$FAKE/run"
+passes "checks that passed" release/passed.sh "$head"
+echo "completed failure https://run" > "$FAKE/run"
+refuses "checks that failed" "did not pass: https://run" release/passed.sh "$head"
+echo "completed cancelled https://run" > "$FAKE/run"
+refuses "checks that were cancelled" "did not pass" release/passed.sh "$head"
+echo "in_progress  https://run" > "$FAKE/run"
+refuses "checks that never finish" "in time" release/passed.sh "$head"

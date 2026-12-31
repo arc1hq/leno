@@ -37,6 +37,7 @@ Test through the public interface: feed inputs and assert effects in the core, p
 
 ## Conventions
 
+- Commit messages follow Conventional Commits: `feat(web): add a spinning 404`, `fix(gpui): …`, `ci: …`.
 - `leno`, `leno-theme` and `leno-cli` support Rust 1.89, the Rune crates 1.99, the GPUI crates 1.100. CI uses `release/rust-version`.
 - Comments are short and say why. Text for users is plain, and names no other product as inspiration.
 - The Markdown in `crates/*/docs` and the crate READMEs is compiled into rustdoc and the site.

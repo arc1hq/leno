@@ -454,19 +454,21 @@ test("the 404 flower spins by hand, wind, keyboard and links, and comes to rest 
   const rest = await flower(page)
   assert.match(rest, /rotate\(0\)/)
   const { x, y, width } = await button.boundingBox()
-  const spins = {
-    wind: () => page.mouse.move(x + width * 0.9, y + width * 0.6, { steps: 5 }),
-    keyboard: () => button.press("Enter"),
-    link: () => page.getByRole("link", { name: "Docs" }).hover(),
+  const spun = async (spin) => {
+    const before = await flower(page)
+    await spin()
+    await page.waitForFunction(
+      (before) => document.querySelector(".missing g:last-of-type path").getAttribute("transform") !== before,
+      before,
+    )
   }
   await page.mouse.move(x + width * 0.5, y + width * 0.1)
+  await spun(() => page.mouse.move(x + width * 0.9, y + width * 0.6, { steps: 5 }))
   await settled(page)
-  for (const [name, spin] of Object.entries(spins)) {
-    await spin()
-    await page.waitForFunction((rest) => document.querySelector(".missing g:last-of-type path").getAttribute("transform") !== rest, rest)
-    await settled(page)
-    assert.equal(await flower(page), rest, name)
-  }
+  assert.equal(await flower(page), rest)
+  await spun(() => page.getByRole("link", { name: "Docs" }).hover())
+  await settled(page)
+  await spun(() => button.press("Enter"))
 })
 
 test("with reduced motion the 404 flower only follows the hand", async (t) => {

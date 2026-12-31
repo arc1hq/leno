@@ -4,7 +4,8 @@ One version and one tag cover everything. Each script here says what it does in 
 
 | Workflow | Starts | Does |
 | --- | --- | --- |
-| `check.yml` | Every push to main and pull request | Tests everything. Mac jobs only by hand while the repo is private |
+| `check.yml` | Every push to main and pull request | Tests everything on Linux and Windows. The Rust jobs are skipped when only the site changed |
+| `mac.yml` | A push to main that changes the crates | Tests on a Mac. Nothing waits for it, so look at it before approving a release |
 | `site.yml` | By hand | Builds the site, and puts it on leno.rs with "publish" |
 | `release.yml` | By hand: a rehearsal that publishes nothing. A new version on main: a release | |
 

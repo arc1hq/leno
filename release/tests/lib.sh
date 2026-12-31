@@ -62,6 +62,8 @@ archives() { mkdir -p "$1"; for target in $targets; do echo "$target" > "$1/leno
 # $FAKE/releases/TAG/{state,files/}  a release: draft or published
 # $FAKE/latest                       the tag of the latest release
 # $FAKE/tags/TAG                     the commit of a tag on GitHub. The file $FAKE/protected makes it refuse new ones
+# $FAKE/run                          the newest run of the checks: "STATUS CONCLUSION URL"
+# $FAKE/changed                      the files that a push changed
 # $FAKE/down                         exists while GitHub does not answer
 # $FAKE/gh.log                       every call, one per line
 fake_gh() {
@@ -74,6 +76,8 @@ if [[ -f $FAKE/down ]]; then echo "error connecting to api.github.com" >&2; exit
 release=$FAKE/releases/${3:-}
 known() { if [[ ! -d $release ]]; then echo "release not found" >&2; exit 1; fi; }
 case "$1 $2" in
+  "run list") cat "$FAKE/run" 2>/dev/null || true ;;
+  "api "*/compare/*) cat "$FAKE/changed" ;;
   "release list") cat "$FAKE/latest" 2>/dev/null || true ;;
   "release view") known; if [[ $(cat "$release/state") == draft ]]; then echo true; else echo false; fi ;;
   "release download") known; cp "$release/files/$5" "$7/" ;;

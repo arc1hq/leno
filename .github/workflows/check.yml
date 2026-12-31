@@ -1,9 +1,8 @@
-# Tests every change. release.yml calls this same file, so a release passes exactly these jobs.
+# Tests every change, on Linux and Windows. release.yml waits for this run, so it tests nothing again.
 #
-# A Mac minute costs ten Linux minutes while the repo is private, so the Mac jobs then wait for a person:
-# Actions > Check > Run workflow > "Also run the Mac jobs". In a public repo they are free and always run.
-# What needs a Mac: the Mac build of the CLI, the kits on the platform most people use them on,
-# and the screenshots, because their reference images were made on one.
+# Nothing here waits for a Mac: GitHub can take half an hour to find one. mac.yml tests there, on its own.
+# Every job keeps its compiled dependencies in a cache of its own, so a normal run compiles only our crates.
+# Only main writes the caches. After a change of Cargo.lock or of the Rust version, one run is slower.
 name: Check
 
 on:
@@ -11,23 +10,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      mac:
-        description: Also run the Mac jobs (ten times the minutes in a private repo)
-        type: boolean
-        default: false
-  workflow_call:
-    inputs:
-      mac:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -38,36 +27,37 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  # Scripts, workflows, formatting, the registry, and the crates that need no renderer. Fails first and cheaply.
+  # A change of only the site does not need the Rust jobs.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.plan.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: release/changed.sh >> "$GITHUB_OUTPUT"
+
+  # Scripts, workflows, formatting, the registry, and the crates that need no renderer.
   core:
-    name: core (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        name: ${{ fromJSON((inputs.mac || !github.event.repository.private) && '["linux", "windows", "mac"]' || '["linux", "windows"]') }}
-        include:
-          - { name: linux, os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
-          - { name: windows, os: windows-2025, target: x86_64-pc-windows-msvc }
-    runs-on: ${{ matrix.name == 'mac' && 'macos-15' || matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    env:
-      TARGET: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin' || matrix.target }}
+    name: core (linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Rust
         run: release/rust.sh --component rustfmt,clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check scripts, workflows and formatting
-        if: runner.os == 'Linux'
         run: |
-          shellcheck -x release/*.sh release/tests/*.sh apps/web/deploy/*.sh
+          shellcheck -x release/*.sh release/tests/*.sh apps/web/deploy/*.sh .github/actions/*/*.sh
           curl -fsSL --retry 3 -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c --quiet
           tar -xzf actionlint.tar.gz actionlint
@@ -75,44 +65,66 @@ jobs:
           release/keys.sh check
           cargo fmt --all --check
           for app in examples/*/; do (cd "$app" && cargo fmt --check); done
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: core
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Fails when a generated file is older than the component files, or a component breaks a rule of the registry.
       - name: Check the registry
-        if: runner.os == 'Linux'
         run: cargo registry check
-      - name: Lint and test the crates and the CLI
+      - name: Lint, test and document the crates and the CLI
         run: |
           cargo clippy --locked -p leno -p leno-theme -p leno-cli --all-targets -- -D warnings
           cargo clippy --locked -p leno-cli --features build --all-targets -- -D warnings
           cargo test --locked -p leno -p leno-theme --no-fail-fast
-          cargo test --locked -p leno-cli --no-fail-fast
           cargo test --locked -p leno-cli --features build --no-fail-fast
-      - name: Document the crates
-        if: runner.os == 'Linux'
-        run: cargo doc --locked --no-deps -p leno -p leno-theme
+          cargo doc --locked --no-deps -p leno -p leno-theme
+      # With the real command, from a server on this machine. Builds first, because "cargo registry" leaves a command
+      # without components in the same place.
       - name: Test the release scripts
-        if: runner.os == 'Linux'
-        run: release/tests/run.sh
-      # The real command and install script, from a server on this machine. On Windows with PowerShell 5.1 and 7.
-      # Builds first, because "cargo registry" leaves a command without components in the same place.
-      - name: Test the install script
         run: |
           cargo build --locked -p leno-cli
-          LENO_BIN=target/debug/leno
-          if [[ $RUNNER_OS == Windows ]]; then LENO_BIN=$LENO_BIN.exe; fi
-          LENO_BIN=$LENO_BIN LENO_TARGET=$TARGET release/tests/run.sh install
+          LENO_BIN=target/debug/leno LENO_TARGET=x86_64-unknown-linux-musl release/tests/run.sh
 
-  # One job per renderer. They share no dependencies worth caching together. Both build and test on Linux.
+  # The command and its install script, with PowerShell 5.1 and 7.
+  windows:
+    name: core (windows)
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: release/rust.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: windows
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Test the CLI
+        run: cargo test --locked -p leno-cli --no-fail-fast
+      - name: Test the install script
+        run: LENO_BIN=target/debug/leno.exe LENO_TARGET=x86_64-pc-windows-msvc release/tests/run.sh install
+
+  # Two jobs per renderer: our crates, and the apps that use them.
   renderer:
-    name: ${{ matrix.kit }} (${{ matrix.system }})
+    name: ${{ matrix.kit }} (${{ matrix.part }})
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
         kit: [rune, gpui]
-        system: ${{ fromJSON((inputs.mac || !github.event.repository.private) && '["linux", "mac"]' || '["linux"]') }}
-    runs-on: ${{ matrix.system == 'mac' && 'macos-15' || 'ubuntu-24.04' }}
-    timeout-minutes: 60
+        part: [crates, apps]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
-      # The example and the single components share the crates' build folder, so the renderer compiles once.
+      # The apps share the build folder of the crates, so the renderer compiles once.
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
       KIT: ${{ matrix.kit }}
       EXAMPLE: ${{ matrix.kit == 'rune' && 'settings' || 'gpui-settings' }}
@@ -121,42 +133,44 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust
-        run: release/rust.sh --component rustfmt,clippy --target wasm32-unknown-unknown
-      - name: Install the window libraries of Linux
-        if: runner.os == 'Linux'
+        run: release/rust.sh --component clippy --target wasm32-unknown-unknown
+      - name: Install the window libraries
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends \
-            libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev
+          # Indexing the manuals takes longer than the libraries.
+          sudo rm -f /var/lib/man-db/auto-update
+          libraries=(libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev)
+          install=(sudo apt-get install -y -qq --no-install-recommends "${libraries[@]}")
+          "${install[@]}" || { sudo apt-get update -qq && "${install[@]}"; }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          shared-key: ${{ matrix.kit }}-${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Lint and test the crates
+
+      - name: Lint, test and document the crates
+        if: matrix.part == 'crates'
         run: |
-          cargo check --locked -p "leno-$KIT-ui" --lib
           cargo clippy --locked -p "leno-$KIT" -p "leno-$KIT-ui" --all-targets -- -D warnings
           cargo test --locked -p "leno-$KIT" -p "leno-$KIT-ui"
+          cargo doc --locked --no-deps -p "leno-$KIT" -p "leno-$KIT-ui"
+
       - name: Test the example app
+        if: matrix.part == 'apps'
         run: |
           cd "examples/$EXAMPLE"
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
-      # The rest gives the same answer on every system.
-      - name: Document the crates
-        if: runner.os == 'Linux'
-        run: cargo doc --locked --no-deps -p "leno-$KIT" -p "leno-$KIT-ui"
       - name: Compile every component alone, natively and for the browser
-        if: runner.os == 'Linux'
+        if: matrix.part == 'apps'
         run: release/items.sh "$KIT"
       - name: Compile a real app after "leno init" and "leno add"
-        if: runner.os == 'Linux'
+        if: matrix.part == 'apps'
         run: cargo test --locked -p leno-cli --test cli "real::$KIT" -- --ignored --test-threads 1
       # Builds each crate from its package, so a file missing from the package fails here and not after a release.
       - name: Package the published crates
-        if: runner.os == 'Linux' && matrix.kit == 'gpui'
+        if: matrix.part == 'apps' && matrix.kit == 'gpui'
         run: release/package.sh
       - name: Check with the oldest supported Rust
-        if: runner.os == 'Linux'
+        if: matrix.part == 'apps'
         run: |
           crates=("leno-$KIT-ui" "leno-$KIT")
           if [[ $KIT == gpui ]]; then crates+=(leno leno-theme leno-cli); fi
@@ -164,7 +178,7 @@ jobs:
 
   site:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -173,36 +187,3 @@ jobs:
         with:
           api: ${{ !github.event.repository.private }}
           test: true
-
-  # Compares the site that Linux built with reference images from a Mac. Builds nothing, so it takes a few minutes.
-  screenshots:
-    needs: site
-    if: inputs.mac || !github.event.repository.private
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: site
-          path: apps/web/dist/client
-      - name: Compare
-        working-directory: apps/web
-        run: |
-          npm ci
-          npx --no-install playwright install --only-shell chromium
-          npm run screenshots
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: preview-screenshots
-          path: target/web-screenshots
-          if-no-files-found: ignore
-          retention-days: 3

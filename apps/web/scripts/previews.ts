@@ -35,7 +35,7 @@ function compile() {
   execFileSync(
     "cargo",
     [
-      ...["build", "--locked", "-j", "2", "--profile", "web", "--target", target],
+      ...["build", "--locked", "--profile", "web", "--target", target],
       ...packages.flatMap((name) => ["-p", name]),
     ],
     { stdio: "inherit", env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: rustFlags } },

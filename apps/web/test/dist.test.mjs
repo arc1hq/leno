@@ -139,8 +139,7 @@ test("the host removes slashes, moves short addresses and answers 404", () => {
 })
 
 // Runs `visit` for each page, a few at once. Each worker has its own small in-memory cache.
-async function visitAll(page, visit, options) {
-  const queue = [...pages]
+async function visitAll(page, visit, options, queue = [...pages]) {
   const browser = page.context().browser()
   const work = async () => {
     const tab = await browser.newPage(options)
@@ -195,6 +194,9 @@ test("without JavaScript every page shows its text, its code, its image and work
   assert.deepEqual(failures, [])
 })
 
+// Each preview starts a renderer, and site.test.mjs opens them all. A few are enough here.
+const some = pages.filter(({ framework, slug }, index) => !framework || slug === "components" || index % 8 === 0)
+
 test("with JavaScript no page repeats content, breaks a policy or asks for a missing file", async (t) => {
   const { page, server } = await setup(t)
   const failures = watchFailures(server)
@@ -218,6 +220,6 @@ test("with JavaScript no page repeats content, breaks a policy or asks for a mis
     )
     assert.deepEqual(errors, [], path)
     tab.removeAllListeners()
-  })
+  }, {}, some)
   assert.deepEqual(failures, [])
 })

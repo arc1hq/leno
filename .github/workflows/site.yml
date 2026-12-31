@@ -1,6 +1,6 @@
 # Publishes leno.rs. Only by hand: Actions > Site > Run workflow.
 #
-# Builds the pages and uploads them: a few minutes, or about 20 when the code of the live previews changed.
+# Builds the pages and uploads them: about a minute, or several when the code of the live previews changed.
 # The browser tests are in check.yml, which every commit of main goes through. After publishing, this only checks that
 # the live site answers as it should, and goes back to the one before if not.
 #

@@ -9,7 +9,7 @@
     "previews": "node scripts/previews.ts",
     "api": "node scripts/api.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-timeout=120000 test/*.test.mjs",
+    "test": "node --test --test-concurrency=4 --test-timeout=120000 test/*.test.mjs",
     "screenshots": "node --test test/screenshots.mjs",
     "posters": "node --test test/posters.mjs"
   },

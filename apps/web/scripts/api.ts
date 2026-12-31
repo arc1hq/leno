@@ -10,7 +10,7 @@ const crates = ["leno", "leno-theme", "leno-rune", "leno-rune-ui", "leno-gpui", 
 execFileSync(
   "cargo",
   [
-    ...["doc", "--locked", "--no-deps", "--target-dir", target, "-j", "2"],
+    ...["doc", "--locked", "--no-deps", "--target-dir", target],
     ...crates.flatMap((name) => ["-p", name]),
   ],
   { stdio: "inherit" },

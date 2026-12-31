@@ -15,11 +15,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      check:
-        description: Also run every check first, with the Mac jobs
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -52,14 +47,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: release/plan.sh >> "$GITHUB_OUTPUT"
 
+  # The run of check.yml that the same push started.
   check:
     needs: plan
-    if: needs.plan.outputs.mode == 'release' || (needs.plan.outputs.mode == 'rehearsal' && inputs.check)
+    if: needs.plan.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     permissions:
       contents: read
-    uses: ./.github/workflows/check.yml
-    with:
-      mac: true
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: release
+      - name: Wait for the checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: release/passed.sh "$GITHUB_SHA"
 
   # Runs third-party build scripts, so it has no secrets and no write access.
   build:
@@ -68,7 +74,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { target: aarch64-apple-darwin, os: macos-15 }
+          # On Linux, because GitHub can take half an hour to find a Mac. The job "try" runs it on one.
+          - { target: aarch64-apple-darwin, os: ubuntu-24.04 }
           - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04 }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
           - { target: x86_64-pc-windows-msvc, os: windows-2025 }
@@ -94,9 +101,18 @@ jobs:
       # No build cache: a release must not contain anything an earlier run left behind.
       - name: Install Rust
         run: release/rust.sh --target "$TARGET"
+      # Links for a Mac without Apple's tools. The file names one exact version of each tool.
+      - name: Install the linker for a Mac
+        if: endsWith(matrix.target, 'apple-darwin')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet --no-deps --only-binary :all: --require-hashes -r release/zig.txt
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
       - name: Build
         run: |
-          CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p leno-cli --target "$TARGET"
+          build=build
+          if [[ $TARGET == *-apple-darwin ]]; then build=zigbuild; fi
+          CARGO_PROFILE_RELEASE_STRIP=symbols cargo "$build" --release --locked -p leno-cli --target "$TARGET"
       - name: Pack
         id: pack
         run: |
