@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react"
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
 import * as stylex from "@stylexjs/stylex"
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText"
 import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo"
@@ -129,6 +129,11 @@ interface SearchProps {
 
 export function Search({ page, copy, label, close }: SearchProps) {
   const [input, setInput] = useState("")
+  const rows = useRef<HTMLDivElement>(null)
+  // The best match comes first, so a list that was scrolled goes back to its start.
+  useLayoutEffect(() => {
+    if (rows.current) rows.current.scrollTop = 0
+  }, [input])
   const dark = useDark()
   const Scheme = dark ? SunIcon : MoonIcon
   const list = page.framework ?? "guides"
@@ -195,7 +200,7 @@ export function Search({ page, copy, label, close }: SearchProps) {
           </InputGroupAddon>
         </CommandInput>
         <CommandEmpty role="status">No results for “{input.trim()}”.</CommandEmpty>
-        <CommandList id="results">
+        <CommandList ref={rows} id="results">
           {(group: Group) => (
             <CommandGroup key={group.value} items={group.items} heading={group.value}>
               {(entry: Entry) => (
