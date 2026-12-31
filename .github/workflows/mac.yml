@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust
-        run: release/rust.sh
+        run: release/rust.sh --component rustfmt
       - name: Test the CLI and its install script
         run: |
           cargo test --locked -p leno-cli
