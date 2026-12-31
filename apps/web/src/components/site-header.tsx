@@ -96,7 +96,6 @@ export function ThemeButton() {
   )
 }
 
-/** The page that nobody can hydrate, 404, leaves out what needs a script. */
 export function SiteHeader({ page, menu, children }: { page?: Page; menu?: ReactNode; children?: ReactNode }) {
   const area = page && (page.framework ? "components" : "docs")
   const link = (name: string, href: string, title: string) => (

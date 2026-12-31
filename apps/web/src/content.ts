@@ -9,6 +9,10 @@ export const componentPath = (framework: Framework, slug: string) =>
 /** Where the Markdown copy of a page is. */
 export const markdownPath = (path: string) => path + ".md"
 
+/** The image that chat apps and social networks show for a page. */
+export const socialPath = (path: string) =>
+  path === "/" ? "/social.png" : path === "/404" ? "/404.png" : "/docs.png"
+
 /** Text, or an element with its tag, props and children. */
 export type Node = string | [tag: string, props: Record<string, unknown> | null, ...Node[]]
 

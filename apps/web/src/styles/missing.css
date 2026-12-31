@@ -1,0 +1,58 @@
+.missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100svh;
+  margin-top: calc(-1 * var(--header));
+  padding: 1rem;
+}
+.missing > div {
+  position: relative;
+  width: min(30rem, 78vw, 90svh);
+}
+.missing svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* Over the flower, which is 100 of the 271 units wide and starts at 90. */
+.missing button {
+  position: absolute;
+  inset: 0 auto 0 calc(100% * 90 / 271);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+/* Its script shows it. */
+.missing button[hidden] {
+  display: none;
+}
+.missing button:active {
+  cursor: grabbing;
+}
+.missing h1 {
+  margin-top: min(3.5rem, 8svh);
+  font-size: clamp(1.5rem, 6.5vw, 2rem);
+  letter-spacing: -0.043em;
+  line-height: 1.1;
+}
+.missing nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  letter-spacing: -0.006em;
+}
+.missing a {
+  min-height: 44px;
+  text-decoration: underline color-mix(in oklab, var(--muted) 50%, transparent);
+  text-underline-offset: 4px;
+}
+.missing a:hover {
+  text-decoration-color: currentColor;
+}

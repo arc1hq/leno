@@ -1,5 +1,5 @@
 /* A script in the head adds the class. Without it, hide what needs a script and open what a script would. */
-:root:not(.js) {
+:root:not(.js):not([data-theme]) {
   color-scheme: light dark;
 }
 :root:not(.js)

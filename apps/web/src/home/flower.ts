@@ -1,6 +1,6 @@
 import { Spring } from "@/home/spring"
 
-export const petal = "M47 46C47 20 44 5 29 5C19 5 12 12 12 22C12 35 27 46 47 46Z"
+export { petal } from "@/ink-shapes"
 export const most = 8
 export const least = 4
 // Where the petal points, seen from the middle of the logo.

@@ -430,6 +430,76 @@ test("an unknown address shows the 404 page with a way back", async (t) => {
   const response = await page.goto("http://leno.localhost/docs/nothing/here")
   assert.equal(response.status(), 404)
   await page.getByRole("heading", { name: "Page not found", level: 1 }).waitFor()
-  await page.locator("#guide").getByText("Installation").click()
-  await page.getByRole("heading", { name: "Installation", level: 1 }).waitFor()
+  const links = page.getByRole("navigation").getByRole("link")
+  assert.deepEqual(await links.allTextContents(), ["Home", "Docs", "Components"])
+  assert.deepEqual(await links.evaluateAll((items) => items.map((a) => a.pathname)), ["/", "/docs", "/components/rune"])
+  await page.getByRole("link", { name: "Docs" }).click()
+  await page.getByRole("heading", { name: "Introduction", level: 1 }).waitFor()
+})
+
+const flower = (page) => page.locator(".missing g").last().locator("path").first().getAttribute("transform")
+const settled = (page) =>
+  page.waitForFunction(() => {
+    const now = document.querySelector(".missing svg").innerHTML
+    const same = now === window.before
+    window.before = now
+    return same
+  }, undefined, { polling: 150, timeout: 15_000 })
+
+test("the 404 flower spins by hand, wind, keyboard and links, and comes to rest as the logo", async (t) => {
+  const { page } = await setup(t)
+  await page.goto("http://leno.localhost/missing")
+  const button = page.getByRole("button", { name: "Spin the flower" })
+  await settled(page)
+  const rest = await flower(page)
+  assert.match(rest, /rotate\(0\)/)
+  const { x, y, width } = await button.boundingBox()
+  const spins = {
+    wind: () => page.mouse.move(x + width * 0.9, y + width * 0.6, { steps: 5 }),
+    keyboard: () => button.press("Enter"),
+    link: () => page.getByRole("link", { name: "Docs" }).hover(),
+  }
+  await page.mouse.move(x + width * 0.5, y + width * 0.1)
+  await settled(page)
+  for (const [name, spin] of Object.entries(spins)) {
+    await spin()
+    await page.waitForFunction((rest) => document.querySelector(".missing g:last-of-type path").getAttribute("transform") !== rest, rest)
+    await settled(page)
+    assert.equal(await flower(page), rest, name)
+  }
+})
+
+test("with reduced motion the 404 flower only follows the hand", async (t) => {
+  const { page } = await setup(t, { reducedMotion: "reduce" })
+  await page.goto("http://leno.localhost/missing")
+  const button = page.getByRole("button", { name: "Spin the flower" })
+  const { x, y, width } = await button.boundingBox()
+  const rest = await flower(page)
+  await button.press("Enter")
+  assert.equal(await flower(page), rest)
+  await page.mouse.move(x + width * 0.9, y + width * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.8, y + width * 0.8)
+  assert.match(await flower(page), /rotate\(45/)
+  await page.mouse.up()
+  assert.match(await flower(page), /rotate\((0|90)\)/)
+})
+
+test("the 404 fits on a small phone without scripts or motion", async (t) => {
+  const { page } = await setup(t, {
+    javaScriptEnabled: false,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+    viewport: { width: 320, height: 568 },
+  })
+  await page.goto("http://leno.localhost/a/deep/missing/path")
+  await page.evaluate(() => document.fonts.ready)
+  const size = await page.evaluate(() => {
+    const root = document.documentElement
+    return [root.scrollWidth, root.scrollHeight, document.getAnimations().length]
+  })
+  assert.deepEqual(size, [320, 568, 0])
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
+  await page.waitForURL("http://leno.localhost/")
 })

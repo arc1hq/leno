@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { components } from "../plugins/catalog.ts"
 import { createHost } from "../host.mjs"
 import { dist, setup } from "./browser.mjs"
@@ -46,11 +46,34 @@ test("each page has its own heading, title, description, address and content", (
     seen.title.add(name)
     seen.summary.add(summary)
     assert.equal(one(head, /<link rel="canonical" href="([^"]+)"/g), "https://leno.rs" + path)
-    const image = one(head, /<meta property="og:image" content="https:\/\/leno\.rs([^"]+)"/g)
-    assert.equal(respond(image).headers["Content-Type"], "image/png", image)
     assert.doesNotMatch(html, /\{\{[\w.]+\}\}/, path)
     if (framework && slug !== "components")
       assert.ok(text(main).replaceAll(" ", "").includes("lenoadd" + path.split("/").at(-1)), path)
+  }
+})
+
+test("the home page, the docs and the 404 page each share a full-size image", () => {
+  const missing = read("/404.html")
+  assert.match(missing, /<meta name="robots" content="noindex"/)
+  for (const { path, html, image = "/docs.png" } of [
+    ...pages,
+    { path: "/", html: home, image: "/social.png" },
+    { path: "/404", html: missing, image: "/404.png" },
+  ]) {
+    const head = inside(html, "head")
+    const alt = one(head, /<meta property="og:image:alt" content="([^"]+)"/g)
+    assert.equal(one(head, /<meta property="og:image" content="([^"]+)"/g), "https://leno.rs" + image, path)
+    assert.equal(one(head, /<meta name="twitter:card" content="([^"]+)"/g), "summary_large_image")
+    assert.equal(one(head, /<meta name="twitter:image" content="([^"]+)"/g), "https://leno.rs" + image, path)
+    assert.equal(one(head, /<meta name="twitter:image:alt" content="([^"]+)"/g), alt)
+  }
+  for (const image of ["/social.png", "/docs.png", "/404.png"]) {
+    const { status, headers, file } = respond(image)
+    assert.equal(status, 200, image)
+    assert.equal(headers["Content-Type"], "image/png", image)
+    const png = readFileSync(file)
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], image)
+    assert.ok(png.length < 100_000, image)
   }
 })
 
