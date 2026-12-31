@@ -21,6 +21,7 @@ import { useContent } from "@/lib/content"
 import { takeEarlySearch } from "@/lib/early"
 import { useMedia } from "@/lib/media"
 import { hasPreview, useCurrentPage } from "@/lib/pages"
+import { rememberPage } from "@/lib/recent"
 
 export const Route = createFileRoute("/_site")({
   component: function Site() {
@@ -51,6 +52,8 @@ function SiteLayout({ page }: { page: Page }) {
   useEffect(() => {
     document.body.classList.toggle("collapsed", collapsed)
   }, [collapsed])
+
+  useEffect(() => rememberPage(page.path), [page.path])
 
   const [Search, setSearch] = useState<typeof SearchDialog>()
   const [searching, setSearching] = useState(false)

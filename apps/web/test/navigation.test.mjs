@@ -233,6 +233,47 @@ test("keyboard search follows the ranked result and keeps focus in the input", a
   await palette.waitFor({ state: "hidden" })
 })
 
+test("the pointer and the arrow keys move one highlight through the search results", async (t) => {
+  const page = await open(t, "components/rune")
+  for (const name of ["slider", "tabs"]) {
+    await page.locator(`#list a[href="/components/rune/${name}"]`).click()
+    await page.waitForURL("**/components/rune/" + name)
+    await page.locator("h1").filter({ hasText: new RegExp(name, "i") }).waitFor()
+  }
+  await page.locator("#search").click()
+  const palette = page.locator("#search-dialog")
+  const highlighted = (title) =>
+    page.waitForFunction((title) => {
+      const rows = [...document.querySelectorAll("#results [data-highlighted]")]
+      return rows.length === 1 && rows[0].innerText.split("\n")[0] === title
+    }, title)
+  const row = (name) => palette.locator(`a[href="/components/rune/${name}"]`).last()
+  assert.match(await palette.locator("#results").innerText(), /^Recent\nSlider\n/)
+  await highlighted("Slider")
+  await row("toolbar").hover()
+  await highlighted("Toolbar")
+  await page.keyboard.press("ArrowDown")
+  await highlighted("Toggle")
+  await row("tooltip").hover()
+  await highlighted("Tooltip")
+  await palette.getByRole("combobox").fill("tab")
+  await highlighted("Tabs")
+  await row("table").hover()
+  await highlighted("Table")
+  await page.keyboard.press("Enter")
+  await page.waitForURL("**/components/rune/table")
+})
+
+test("the search in the docs finds components of both frameworks", async (t) => {
+  const page = await open(t, "docs")
+  await page.locator("#search").click()
+  await page.locator("#search-dialog").getByRole("combobox").fill("button")
+  const results = page.locator("#results")
+  await results.locator('a[href="/components/rune/button"]').waitFor()
+  await results.locator('a[href="/components/gpui/button"]').click()
+  await page.waitForURL("**/components/gpui/button")
+})
+
 test("a search asked for before the page has started opens once it has", async (t) => {
   for (const ask of [
     (page) => page.keyboard.press("Control+k"),

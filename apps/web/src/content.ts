@@ -1,5 +1,6 @@
 // What the build and the pages agree on. The build makes the content in plugins/pages.ts.
 export const origin = "https://leno.rs"
+export const repository = "https://github.com/arc1hq/leno"
 export const frameworks = { rune: "Rune", gpui: "GPUI" }
 export type Framework = keyof typeof frameworks
 

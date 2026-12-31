@@ -159,7 +159,6 @@ test("the index connects every behavior to its own page and distinguishes Rune c
     await listbox.locator("small").textContent(),
     await page.locator("#description").textContent(),
   )
-  assert.equal(await page.locator('#results a[href*="components/"]').count(), 0)
   await page.keyboard.press("Escape")
   await page.locator("#components-nav").click()
   await page.locator("#search").click()

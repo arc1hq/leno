@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react"
 import * as stylex from "@stylexjs/stylex"
 import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText"
+import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo"
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon"
 import { SunIcon } from "@phosphor-icons/react/dist/csr/Sun"
 import index from "virtual:search"
@@ -18,8 +19,9 @@ import {
 } from "@/components/ui/command"
 import { DialogClose } from "@/components/ui/dialog"
 import { InputGroupAddon, InputGroupButton } from "@/components/ui/input-group"
-import type { Framework, Page } from "@/content"
+import { type Page, repository } from "@/content"
 import type { Copy } from "@/lib/clipboard"
+import { recentPages } from "@/lib/recent"
 import { toggleTheme, useDark } from "@/lib/theme"
 import { breakpoints } from "@/theme/breakpoints.stylex"
 import { color, leading, text, width } from "@/theme/tokens.stylex"
@@ -36,6 +38,7 @@ const styles = stylex.create({
   },
   text: { display: "flex", flexDirection: "column", minWidth: 0 },
   truncate: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  icon: { display: "flex", flexShrink: 0, color: color.mutedForeground },
   detail: { fontSize: text.xs, lineHeight: leading.xs, color: color.mutedForeground },
 })
 
@@ -50,24 +53,34 @@ interface Entry {
   heading?: boolean
   action?: () => void
 }
-type Ranked = Entry & { score: number; index: number }
 interface Group {
   value: string
-  items: Ranked[]
+  score: number
+  items: Entry[]
 }
 
-function entriesOf(framework: Framework | undefined): Entry[] {
-  return index[framework ?? "guides"].flatMap(({ path, icon, sections, ...page }) => [
-    { ...page, href: path, icon: <Icon paths={index.icons[icon]!} /> },
-    ...sections.map(({ id, label }) => ({
+const limit = 8
+const lists = { guides: "Docs", rune: "Rune components", gpui: "GPUI components" }
+type List = keyof typeof lists
+
+const pagesOf = (list: List, group?: string): Entry[] =>
+  index[list].map(({ path, icon, sections: _, ...page }) => ({
+    ...page,
+    group: group ?? page.group,
+    href: path,
+    icon: list === "guides" ? undefined : <Icon paths={index.icons[icon]!} />,
+  }))
+
+const headingsOf = (list: List): Entry[] =>
+  index[list].flatMap(({ path, title, sections }) =>
+    sections.map(({ id, label }) => ({
       title: label,
-      detail: page.title,
+      detail: title,
       href: path + "#" + id,
       group: "Headings",
       heading: true,
     })),
-  ])
-}
+  )
 
 const normalize = (text: string) =>
   text
@@ -75,34 +88,36 @@ const normalize = (text: string) =>
     .replace(/[-_\s]+/g, " ")
     .trim()
 
-function rank(title: string, phrase: string, heading?: boolean) {
-  if (!phrase || title === phrase) return 0
+/** How well an entry fits, from 0 for its exact title. Nothing when it does not fit. */
+function rank(entry: Entry, phrase: string) {
+  const title = normalize(entry.title)
+  const terms = phrase.split(" ")
+  const context = normalize([entry.detail, entry.keywords, entry.group].join(" "))
+  if (!terms.every((term) => (title + " " + context).includes(term))) return
+  if (entry.heading && !terms.some((term) => title.includes(term))) return
+  if (title === phrase) return 0
   if (title.startsWith(phrase)) return 1
-  if (title.includes(phrase)) return 2
-  return heading ? 3 : 4
+  if ((" " + title).includes(" " + phrase)) return 2
+  if (title.includes(phrase)) return 3
+  return entry.heading ? 4 : 5
+}
+
+function grouped(entries: (Entry & { score: number })[]) {
+  return [...Map.groupBy(entries, (entry) => entry.group)].map(([value, items]): Group => {
+    items.sort((a, b) => a.score - b.score)
+    return { value, score: items[0]!.score, items }
+  })
 }
 
 function results(entries: Entry[], input: string) {
   const phrase = normalize(input)
-  const terms = phrase.split(" ")
-  const groups = new Map<string, Group>()
-  for (const entry of entries) {
-    if (!phrase && entry.heading) continue
-    const title = normalize(entry.title)
-    const context = normalize([entry.detail, entry.keywords, entry.group].join(" "))
-    if (entry.heading && !terms.some((term) => title.includes(term))) continue
-    if (!terms.every((term) => (title + " " + context).includes(term))) continue
-    const group = groups.get(entry.group) ?? { value: entry.group, items: [] }
-    groups.set(entry.group, group)
-    group.items.push({ ...entry, score: rank(title, phrase, entry.heading), index: 0 })
-  }
-  for (const group of groups.values()) {
-    group.items.sort((a, b) => a.score - b.score)
-    if (phrase) group.items = group.items.slice(0, 8)
-  }
-  const sorted = [...groups.values()].sort((a, b) => a.items[0]!.score - b.items[0]!.score)
-  sorted.flatMap(({ items }) => items).forEach((item, index) => (item.index = index))
-  return sorted
+  const found = entries.flatMap((entry) => {
+    const score = rank(entry, phrase)
+    return score === undefined ? [] : [{ ...entry, score }]
+  })
+  return grouped(found)
+    .map((group) => ({ ...group, items: group.items.slice(0, limit) }))
+    .sort((a, b) => a.score - b.score)
 }
 
 interface SearchProps {
@@ -116,23 +131,46 @@ export function Search({ page, copy, label, close }: SearchProps) {
   const [input, setInput] = useState("")
   const dark = useDark()
   const Scheme = dark ? SunIcon : MoonIcon
-  const entries = useMemo(() => entriesOf(page.framework), [page.framework])
-  const commands: Entry[] = [
-    {
-      title: dark ? "Switch to light theme" : "Switch to dark theme",
-      group: "Commands",
-      icon: <Scheme aria-hidden="true" />,
-      keywords: "mode appearance",
-      action: toggleTheme,
-    },
-    {
-      title: "Copy page as Markdown",
-      group: "Commands",
-      icon: <ClipboardTextIcon aria-hidden="true" />,
-      action: () => void copy(fetchMarkdown(page)),
-    },
-  ]
-  const items = useMemo(() => results([...entries, ...commands], input), [entries, input, dark])
+  const list = page.framework ?? "guides"
+  const [recent] = useState(recentPages)
+  const items = useMemo(() => {
+    const pages = pagesOf(list)
+    const commands: Entry[] = [
+      {
+        title: dark ? "Switch to light theme" : "Switch to dark theme",
+        group: "Commands",
+        icon: <Scheme />,
+        keywords: "mode appearance",
+        action: toggleTheme,
+      },
+      {
+        title: "Copy page as Markdown",
+        group: "Commands",
+        icon: <ClipboardTextIcon />,
+        action: () => void copy(fetchMarkdown(page)),
+      },
+      {
+        title: "Open GitHub",
+        group: "Commands",
+        icon: <GithubLogoIcon />,
+        keywords: "source code repository",
+        href: repository,
+      },
+    ]
+    if (normalize(input)) {
+      const others: List[] = list === "guides" ? ["rune", "gpui"] : ["guides"]
+      const elsewhere = others.flatMap((other) => pagesOf(other, lists[other]))
+      return results([...pages, ...elsewhere, ...headingsOf(list), ...commands], input)
+    }
+    const visited = recent.flatMap((path) =>
+      path === page.path ? [] : pages.filter(({ href }) => href === path),
+    )
+    return grouped(
+      [...visited.map((entry) => ({ ...entry, group: "Recent" })), ...pages, ...commands].map(
+        (entry) => ({ ...entry, score: 0 }),
+      ),
+    )
+  }, [page, list, recent, input, dark])
   return (
     <CommandDialog
       open
@@ -149,7 +187,7 @@ export function Search({ page, copy, label, close }: SearchProps) {
         items={items}
         value={input}
         onValueChange={setInput}
-        itemToStringValue={(entry: Ranked) => entry.title}
+        itemToStringValue={(entry: Entry) => entry.title}
       >
         <CommandInput placeholder={label + "…"} aria-label={label} spellCheck={false}>
           <InputGroupAddon align="inline-end" xstyle={visibility.flexBelowMd}>
@@ -160,18 +198,21 @@ export function Search({ page, copy, label, close }: SearchProps) {
         <CommandList id="results">
           {(group: Group) => (
             <CommandGroup key={group.value} items={group.items} heading={group.value}>
-              {(entry: Ranked) => (
+              {(entry: Entry) => (
                 <CommandItem
                   key={entry.href ?? entry.title}
                   value={entry}
-                  index={entry.index}
                   render={entry.href ? <PageLink href={entry.href} /> : <div />}
                   onClick={() => {
                     close()
                     entry.action?.()
                   }}
                 >
-                  {entry.icon}
+                  {entry.icon && (
+                    <span aria-hidden="true" {...stylex.props(styles.icon)}>
+                      {entry.icon}
+                    </span>
+                  )}
                   <span {...stylex.props(styles.text)}>
                     <span {...stylex.props(styles.truncate)}>{entry.title}</span>
                     {entry.detail && (
