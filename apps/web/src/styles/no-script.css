@@ -13,10 +13,15 @@
     .lab,
     #replay,
     .home dd:last-child,
+    .home [data-part="install"] svg,
     .snippet button,
     #source > :last-child
   ) {
   display: none;
+}
+:root:not(.js) .home [data-part="install"] {
+  cursor: text;
+  user-select: text;
 }
 :root:not(.js) #source [data-slot="code-block-viewport"] {
   max-height: none;

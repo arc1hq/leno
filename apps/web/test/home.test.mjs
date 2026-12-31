@@ -54,7 +54,12 @@ test("the page is complete at once with less motion, and without JavaScript", as
     assert.ok(await page.getByRole("link", { name: "Docs" }).isVisible())
     assert.ok(await page.getByText("For any renderer").isVisible())
     if (options.reducedMotion) assert.deepEqual(await petals(page), four)
-    else assert.equal(await page.locator("button:visible, input:visible").count(), 0)
+    else {
+      // The command can still be read, but nothing offers to copy it.
+      assert.equal(await page.locator("button:visible:not([data-part=install]), input:visible").count(), 0)
+      assert.equal(await page.locator("[data-part=install] svg:visible").count(), 0)
+    }
+    assert.ok(await page.getByText("cargo install leno-cli").isVisible())
   }
 })
 
@@ -215,4 +220,12 @@ test("the opening can be skipped before the font is there", async (t) => {
   await page.getByRole("button", { name: "Replay" }).waitFor()
   assert.equal(await page.getByRole("button", { name: "Skip" }).count(), 0)
   assert.deepEqual(errors, [])
+})
+
+test("a click on the install command copies it", async (t) => {
+  const page = await open(t, { permissions: ["clipboard-read", "clipboard-write"] })
+  await page.getByRole("button", { name: "Replay" }).waitFor()
+  await page.getByRole("button", { name: "Copy “cargo install leno-cli”" }).click()
+  await page.getByText("Copied", { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "cargo install leno-cli")
 })

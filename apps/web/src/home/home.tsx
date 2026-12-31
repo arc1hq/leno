@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { componentPath, type Framework, frameworks } from "@/content"
 import { Flower, least, most, petal } from "@/home/flower"
 import { Ink } from "@/home/ink"
+import { Install } from "@/home/install"
 import { type Box, playIntro, throwDrop } from "@/home/intro"
 import { markSeen, playsIntro, reveal, waitScript } from "@/home/visit"
 import { takeEarlySearch } from "@/lib/early"
@@ -60,7 +61,7 @@ const styles = stylex.create({
     touchAction: "pan-y",
     userSelect: "none",
   },
-  list: { margin: 0, marginBlockStart: space.s7 },
+  list: { margin: 0, marginBlockStart: space.s6 },
   row: {
     display: "grid",
     gridTemplateColumns: { default: "6.5rem minmax(0, 1fr) auto", [phone]: "5.25rem minmax(0, 1fr) auto" },
@@ -409,6 +410,7 @@ export function Home() {
       </div>
     )
   }
+  const started = shows(3)
   const ended = shows(4)
 
   return (
@@ -443,6 +445,7 @@ export function Home() {
         >
           Leno is a UI SDK for Rust
         </h1>
+        <Install typed={playing && started} xstyle={[styles.snaps, !started && styles.hidden]} />
         <dl {...stylex.props(styles.list)}>
           {row(
             0,
