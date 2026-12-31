@@ -26,7 +26,7 @@ const until = async (page, expected) => {
 }
 const four = Array(4).fill("full")
 
-test("the opening builds the page once per visit, and can be skipped and replayed", async (t) => {
+test("the opening builds the page once per browser, and can be skipped and replayed", async (t) => {
   const page = await open(t)
   const skip = page.getByRole("button", { name: "Skip" })
   const replay = page.getByRole("button", { name: "Replay" })
@@ -37,6 +37,11 @@ test("the opening builds the page once per visit, and can be skipped and replaye
   await replay.waitFor()
   assert.equal(await skip.count(), 0)
   await until(page, four)
+  const tab = await page.context().newPage()
+  await tab.goto(url)
+  await tab.getByRole("button", { name: "Replay" }).waitFor()
+  assert.equal(await tab.getByRole("button", { name: "Skip" }).count(), 0)
+  await tab.close()
   await replay.click()
   await skip.click()
   await replay.waitFor()
