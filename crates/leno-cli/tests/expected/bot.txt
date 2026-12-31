@@ -1,0 +1,6 @@
+$ leno add button
+error: Cargo.toml has leno-gpui 0.2.0, newer than Leno 0.1.0
+  Move the copied files too:  leno update, with leno-cli 0.2.0 or newer
+  Or go back:                leno-gpui = "0.1.0"
+[exit 1]
+

@@ -1,0 +1,203 @@
+:root {
+  --code-highlight: light-dark(oklch(0.52 0.16 262), oklch(0.72 0.14 262));
+  --code-add: light-dark(oklch(0.53 0.13 152), oklch(0.76 0.16 155));
+  --code-remove: light-dark(oklch(0.56 0.21 25), oklch(0.71 0.19 25));
+}
+
+.highlights {
+  --code-gutter: 1.75rem;
+}
+
+.highlights code span {
+  color: light-dark(var(--hls-light), var(--hls-dark));
+  font-style: var(--hls-light-font-style, normal);
+  font-weight: var(--hls-light-font-weight, inherit);
+}
+
+.dark .highlights code span {
+  font-style: var(--hls-dark-font-style, normal);
+  font-weight: var(--hls-dark-font-weight, inherit);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .highlights code span {
+    font-style: var(--hls-dark-font-style, normal);
+    font-weight: var(--hls-dark-font-weight, inherit);
+  }
+}
+
+.highlights .line {
+  position: relative;
+  padding-inline: var(--code-pad-start, var(--code-pad-x)) var(--code-pad-end, var(--code-pad-x));
+}
+
+[data-slot="code-block-prefixed"] .line > span:first-child {
+  display: none;
+}
+
+[data-slot="code-block-prefixed"] [data-slot="code-block-pre"] {
+  min-width: 0;
+}
+
+[data-slot="code-block-pre"] > code {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-slot="code-block-panel"][data-keep-background="true"] {
+  background-color: light-dark(var(--hls-light-bg), var(--hls-dark-bg));
+}
+
+.highlights [data-slot="code-block-pre"] {
+  padding-inline: 0;
+}
+
+.highlights[data-slot="code-block"][data-wrap="true"] [data-slot="code-block-prefixed"] code,
+.highlights[data-slot="code-block"][data-wrap="true"] [data-slot="code-block-prefixed"] .line {
+  display: block;
+}
+
+.highlights[data-slot="code-block"][data-wrap="true"]
+  [data-slot="code-block-prefixed"]
+  .line
+  > span {
+  white-space: pre;
+}
+
+.highlights[data-slot="code-block"][data-wrap="true"] [data-slot="code-block-prefixed"] .line {
+  padding-inline-start: 0.25rem;
+  text-indent: -0.25rem;
+}
+
+.highlights .line:empty {
+  height: 1.6em;
+  height: 1lh;
+}
+
+.highlights .highlighted {
+  --code-marker: var(--code-highlight);
+  background-color: light-dark(
+    color-mix(in oklab, var(--code-highlight) 5%, transparent),
+    color-mix(in oklab, var(--code-highlight) 9%, transparent)
+  );
+  box-shadow: inset 2px 0 0 color-mix(in oklab, var(--code-highlight) 55%, transparent);
+}
+
+.highlights .highlighted-word {
+  padding: 0.125em 0.2em;
+  margin-inline: -0.2em;
+  border-radius: 0.25rem;
+  background-color: light-dark(
+    color-mix(in oklab, var(--code-highlight) 5%, transparent),
+    color-mix(in oklab, var(--code-highlight) 14%, transparent)
+  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--code-highlight) 30%, transparent);
+}
+
+.highlights .diff::before {
+  position: absolute;
+  left: 0.375rem;
+  font-weight: 500;
+}
+
+.highlights .diff.add {
+  --code-marker: var(--code-add);
+  background-color: light-dark(
+    color-mix(in oklab, var(--code-add) 5%, transparent),
+    color-mix(in oklab, var(--code-add) 12%, transparent)
+  );
+}
+
+.highlights .diff.add::before {
+  content: "+";
+  color: var(--code-add);
+}
+
+.highlights .diff.remove {
+  --code-marker: var(--code-remove);
+  background-color: light-dark(
+    color-mix(in oklab, var(--code-remove) 5%, transparent),
+    color-mix(in oklab, var(--code-remove) 12%, transparent)
+  );
+}
+
+.highlights .diff.remove::before {
+  content: "-";
+  color: var(--code-remove);
+}
+
+.highlights.has-focused .line:not(.focused) {
+  filter: blur(2px);
+  opacity: 0.55;
+  transition:
+    filter 200ms,
+    opacity 200ms;
+}
+
+.highlights.has-focused:hover .line:not(.focused) {
+  filter: blur(0);
+  opacity: 1;
+}
+
+.highlights[data-line-numbers="true"] .line {
+  counter-increment: line;
+  padding-left: calc(var(--code-pad-x) + var(--code-gutter));
+}
+
+.highlights[data-line-numbers="true"] .line:only-child {
+  padding-left: var(--code-pad-start, var(--code-pad-x));
+}
+
+.highlights[data-line-numbers="true"] .line:only-child::after {
+  content: none;
+}
+
+.highlights[data-line-numbers="true"] .line::after {
+  content: counter(line);
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(var(--code-pad-x) + var(--code-gutter) - 0.75rem);
+  text-align: right;
+  color: color-mix(in oklab, var(--code-marker, var(--muted-foreground)) 60%, transparent);
+  user-select: none;
+}
+
+.mdx-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+.mdx-scrollbar::-webkit-scrollbar {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+
+.mdx-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mdx-scrollbar::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+  background-color: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+
+.mdx-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+}
+
+.snippet {
+  margin-block: 1.5rem;
+}
+/* Room for the button that floats over the code. */
+@media (width >= 48rem) {
+  .snippet [data-slot="code-block-viewport"] {
+    --code-pad-end: 2.75rem;
+  }
+}
+.restart svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}

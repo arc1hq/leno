@@ -1,0 +1,33 @@
+$ leno add buton
+error: no item called "buton" in Leno 0.1.0 for GPUI
+  Did you mean button?
+[exit 1]
+
+$ leno add slect chart
+error: no item called "slect" or "chart" in Leno 0.1.0 for GPUI
+  Did you mean select for "slect"?
+[exit 1]
+
+$ leno add @acme/chart
+error: components from other registries need a newer leno
+[exit 1]
+
+$ leno add button@0.2.0
+error: an app has one Leno version, for all its components
+  leno add button
+[exit 1]
+
+$ leno add
+error: the following required arguments were not provided:
+  <COMPONENT>...
+
+Usage: leno add <COMPONENT>...
+
+For more information, try '--help'.
+[exit 2]
+
+$ leno diff chart
+error: chart is not installed
+  See what is:  leno list
+[exit 1]
+

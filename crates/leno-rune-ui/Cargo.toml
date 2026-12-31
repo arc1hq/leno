@@ -1,0 +1,23 @@
+[package]
+name = "leno-rune-ui"
+description = "Styled Rune controls built from Leno primitives and theme tokens"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.99"
+publish = false
+license = "MIT-0 AND MIT"
+readme = "README.md"
+
+[lib]
+path = "../leno-cli/kits/rune/lib.rs"
+
+[dependencies]
+leno-rune.workspace = true
+leno-theme.workspace = true
+rune.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+rune = { workspace = true, features = ["embedded-fonts", "metal-backend", "metal-wgsl-compiler", "x11"] }
+
+[lints]
+workspace = true

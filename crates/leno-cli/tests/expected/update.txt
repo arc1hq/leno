@@ -1,0 +1,119 @@
+$ leno update --dry-run
+Leno 0.1.0 -> 0.2.0, GPUI
+
+  replace  src/ui/button.rs
+  replace  src/ui/controls.rs
+  create   src/ui/row.rs   new
+  replace  src/ui/select.rs
+  edit     src/ui/mod.rs   1 module
+  edit     Cargo.toml      gpui 0.3.0 -> 0.4.0, gpui_platform 0.3.0 -> 0.4.0, leno-gpui 0.1.0 -> 0.2.0, leno-theme 0.1.0 -> 0.2.0
+  edit     leno.lock
+
+ticker is no longer part of Leno. Its file stays, and is yours now.
+button: `button` is taller.
+
+Dry run. Nothing was written.
+
+$ leno update
+Leno 0.1.0 -> 0.2.0, GPUI
+
+  replace  src/ui/button.rs
+  replace  src/ui/controls.rs
+  create   src/ui/row.rs   new
+  replace  src/ui/select.rs
+  edit     src/ui/mod.rs   1 module
+  edit     Cargo.toml      gpui 0.3.0 -> 0.4.0, gpui_platform 0.3.0 -> 0.4.0, leno-gpui 0.1.0 -> 0.2.0, leno-theme 0.1.0 -> 0.2.0
+  edit     leno.lock
+
+ticker is no longer part of Leno. Its file stays, and is yours now.
+button: `button` is taller.
+
+Updated. Next: cargo check
+
+$ cat Cargo.toml
+[package]
+name = "my-app"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.leno]
+renderer = "gpui"
+path = "src/ui"
+
+[dependencies]
+gpui = { version = "0.4.0", default-features = false }
+gpui_platform = { version = "0.4.0", features = ["x11"] }
+leno-gpui = "0.2.0"
+leno-theme = "=0.2.0"
+
+$ cat src/ui/mod.rs
+#![allow(
+    dead_code,
+    missing_docs,
+    unreachable_pub,
+    unused_imports,
+    unused_macros,
+    clippy::nursery,
+    clippy::pedantic,
+    reason = "copied components"
+)]
+
+pub mod button;
+mod controls;
+mod row;
+pub mod select;
+pub mod style;
+pub mod theme;
+pub mod ticker;
+
+pub use button::{button, label};
+pub use controls::Controls;
+pub use row::Row;
+pub use select::Select;
+pub use style::Theme;
+pub use theme::theme;
+
+$ cat leno.lock
+# Written by leno. Commit this file. Do not edit it by hand.
+schema = 1
+renderer = "gpui"
+
+[registry.leno]
+version = "0.2.0"
+
+[[item]]
+name = "button"
+requested = true
+needs = ["controls", "style", "theme"]
+crates = [{ name = "leno-gpui", version = "0.2.0" }]
+files = [{ path = "button.rs", sha256 = "00d133282733e9203d667fe6b0fae077c037385b8b34ee748ab97620d040b722", module = { public = true, exports = ["button", "label"] } }]
+
+[[item]]
+name = "controls"
+needs = ["style"]
+files = [{ path = "controls.rs", sha256 = "f9dadd44801825ca2c51df397df3a40805a026b179d050aac08318ef6f82c7b4", module = { public = false, exports = ["Controls"] } }]
+
+[[item]]
+name = "row"
+files = [{ path = "row.rs", sha256 = "3dea3f50bcaa4ff2aa9d323108df706212a5307115a8891781b986a1d7f5fa3b", module = { public = false, exports = ["Row"] } }]
+
+[[item]]
+name = "select"
+requested = true
+needs = ["row", "style"]
+files = [{ path = "select.rs", sha256 = "bfe7b184b9650915819c277f34312d47e7defafdfbe028974873cf97f2cfddc8", module = { public = true, exports = ["Select"] } }]
+
+[[item]]
+name = "style"
+needs = ["theme"]
+crates = [{ name = "gpui", version = "0.4.0", default_features = false }, { name = "gpui_platform", version = "0.4.0", features = ["x11"], when = "new-app" }, { name = "leno-theme", version = "=0.2.0" }]
+files = [{ path = "style.rs", sha256 = "6962c6ea3b8520052a81775bfca17beb10e0ac065b6cf951e7dcbabac5803a0e", module = { public = true, exports = ["Theme"] } }]
+
+[[item]]
+name = "theme"
+needs = ["style"]
+files = [{ path = "theme.rs", sha256 = "fb8c13501625916105f7fd274940df5a9225a7f7a30d32c19bc5d443fc749723", module = { public = true, exports = ["theme"] } }]
+
+$ leno update
+my-app uses Leno 0.2.0, the newest this leno has. Nothing to update.
+

@@ -1,0 +1,2 @@
+[alias]
+registry = "run --quiet --profile registry --package leno-cli --no-default-features --features build -- registry"

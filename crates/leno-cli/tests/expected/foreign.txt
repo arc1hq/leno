@@ -1,0 +1,5 @@
+$ leno add select
+error: src/ui/select.rs exists and did not come from Leno
+  Replace it:  leno add select --overwrite
+[exit 4]
+

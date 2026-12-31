@@ -1,0 +1,28 @@
+$ leno init
+Found GPUI in my-app.
+
+  create  src/ui/style.rs
+  create  src/ui/theme.rs   your colors and sizes
+  create  src/ui/mod.rs
+  edit    src/main.rs       mod ui;
+  edit    Cargo.toml        + leno-theme 0.1.0
+  create  leno.lock
+
+Leno 0.1.0 is set up for GPUI.
+
+Next: leno add button
+
+$ cat Cargo.toml
+[package]
+name = "my-app"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.leno]
+renderer = "gpui"
+path = "src/ui"
+
+[dependencies]
+gpui = { version = "0.3.1", features = ["mine"] } # keep
+leno-theme = "=0.1.0"
+

@@ -1,0 +1,41 @@
+/* A script in the head adds the class. Without it, hide what needs a script and open what a script would. */
+:root:not(.js) {
+  color-scheme: light dark;
+}
+:root:not(.js)
+  :is(
+    #menu,
+    #search,
+    #scheme,
+    #page-actions > :first-child,
+    .stage-tools,
+    .props,
+    .lab,
+    #replay,
+    .home dd:last-child,
+    .snippet button,
+    #source > :last-child
+  ) {
+  display: none;
+}
+:root:not(.js) #source [data-slot="code-block-viewport"] {
+  max-height: none;
+  overflow: auto;
+  user-select: text;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.js) #first-frame {
+    background-color: #1c1c1c;
+    background-image: var(--dark);
+  }
+}
+@media (width < 48rem) {
+  :root:not(.js) #side {
+    display: block;
+    position: static;
+    order: 1;
+    width: auto;
+    margin-top: 3rem;
+    border: 0;
+  }
+}

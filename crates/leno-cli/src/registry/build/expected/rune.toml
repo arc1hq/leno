@@ -1,0 +1,4 @@
+[dependencies]
+leno-rune = { git = "https://github.com/arc1hq/leno", tag = "v1.2.3" }
+leno-theme = { version = "=1.2.3" }
+rune = { git = "https://github.com/anomalyco/rune.git", rev = "61d168cd43dfa68c2396da70f32c6c43adcbeb22", default-features = false, features = ["desktop-shell", "embedded-fonts", "metal-backend", "metal-wgsl-compiler", "x11"] }

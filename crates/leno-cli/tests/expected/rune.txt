@@ -1,0 +1,15 @@
+$ cat Cargo.toml
+[package]
+name = "my-app"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.leno]
+renderer = "rune"
+path = "src/ui"
+
+[dependencies]
+leno-rune = { git = "https://example.com/leno", tag = "v0.1.0" }
+leno-theme = "=0.1.0"
+rune = { git = "https://example.com/rune.git", rev = "61d168cd43dfa68c2396da70f32c6c43adcbeb22", default-features = false, features = ["x11"] }
+

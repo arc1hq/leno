@@ -1,0 +1,6 @@
+[dependencies]
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["runtime_shaders", "wayland", "x11"] }
+leno-gpui = { version = "1.2.3" }
+leno-theme = { version = "=1.2.3" }
+web-time = { version = "1.1.0" }

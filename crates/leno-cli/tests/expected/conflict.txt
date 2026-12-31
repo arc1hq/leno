@@ -1,0 +1,18 @@
+$ cat src/ui/button.rs
+use super::style::Theme;
+
+pub fn button(theme: &Theme) -> u32 {
+<<<<<<< yours
+    let height = 26;
+||||||| button 0.1.0
+    let height = 28;
+=======
+    let height = 32;
+>>>>>>> button 0.2.0
+    theme.size + height
+}
+
+pub fn label() -> &'static str {
+    "new"
+}
+

@@ -1,0 +1,51 @@
+/* While the opening waits for its script. If that never comes, the page shows itself. */
+[data-intro] .home {
+  visibility: hidden;
+  animation: show-home 0s 4s forwards;
+}
+@keyframes show-home {
+  to {
+    visibility: visible;
+  }
+}
+/* The first drop hangs here from the first paint on, before any script. Then the canvas takes it over. */
+.home {
+  --title: min(2rem, (100vw - 3rem) * 0.078);
+}
+.home [data-drip] {
+  display: none;
+  position: absolute;
+  top: -15px;
+  left: calc(max(1.5rem, 50% - 13.5rem) + 4.6 * var(--title) - 15px);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: hang 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+[data-intro] .home [data-drip],
+.home [data-drip="on"] {
+  display: block;
+  visibility: visible;
+}
+@keyframes hang {
+  from {
+    transform: translateY(-16px);
+  }
+  to {
+    transform: translateY(11px);
+  }
+}
+.home path[data-outline] {
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+/* The canvas draws these. The elements stay for the pointer, for reading aloud and for finding text. */
+.home[data-ink] h1 {
+  color: transparent;
+}
+.home[data-ink] path[d][transform] {
+  fill: transparent;
+  stroke: none;
+}

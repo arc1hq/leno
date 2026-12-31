@@ -1,0 +1,12 @@
+# Keeps the pinned actions and wrangler current. Crates and the site's packages are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: npm
+    directory: /apps/web/deploy
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }

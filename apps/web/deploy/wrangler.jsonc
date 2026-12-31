@@ -1,0 +1,17 @@
+{
+  // Production. Static assets only: no Worker script runs, so requests are free.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "leno-site",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "../dist/client",
+    // foo.html is served at /foo, and other spellings get a 307 to that. So no page ends in a slash.
+    // Only the API docs do: foo/index.html is at /foo/, which their relative links need.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get the nearest 404.html with status 404.
+    "not_found_handling": "404-page"
+  },
+  // leno.rs is attached in the dashboard. With "routes" here, the deployment token could need access to the domain.
+  "workers_dev": false,
+  "preview_urls": false
+}

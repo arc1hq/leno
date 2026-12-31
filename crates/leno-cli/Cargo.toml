@@ -1,0 +1,57 @@
+[package]
+name = "leno-cli"
+description = "Adds Leno components to a Rust app and keeps them up to date"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# The CLI is Apache-2.0, the components it copies are MIT-0 and their Phosphor icons are MIT.
+license = "Apache-2.0 AND MIT-0 AND MIT"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["ui", "components", "cli", "gpui", "accessibility"]
+categories = ["command-line-utilities", "gui", "development-tools"]
+include = ["/src", "/kits", "!/kits/*/lib.rs", "/README.md", "/LICENSE-*", "/keys"]
+
+[package.metadata.binstall]
+pkg-url = "https://github.com/arc1hq/leno/releases/download/v{ version }/leno-{ version }-{ target }.tar.gz"
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+disabled-strategies = ["quick-install"]
+
+[package.metadata.binstall.signing]
+algorithm = "minisign"
+pubkey = "RWT9R6MJZJS6mWoVdTqy2g0Se77XpdLVl897amWz4edMOkhSrlJNCs3l"
+file = "{ url }.minisig"
+
+[[bin]]
+name = "leno"
+path = "src/main.rs"
+doc = false
+
+[features]
+default = ["bundle"]
+# The components of this version, compiled in.
+bundle = []
+# `leno registry`, the generator. Must also compile without `bundle`.
+build = ["dep:quote", "dep:toml", "syn/visit"]
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = { version = "1", optional = true }
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+# Keeps field order the same in every build.
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+similar = "3.3"
+syn = { version = "3", features = ["full"] }
+toml = { version = "1.2", optional = true }
+toml_edit = { version = "0.25.22", features = ["serde"] }
+
+[dev-dependencies]
+jsonschema = { version = "0.61", default-features = false }
+
+[lints]
+workspace = true

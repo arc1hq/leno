@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="currentColor">
+  <title>Leno · Rosette</title>
+  <style>
+    svg { color: #171717 }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #fafafa }
+    }
+  </style>
+  <path d="M47 46C47 20 44 5 29 5C19 5 12 12 12 22C12 35 27 46 47 46Z"/>
+  <path transform="rotate(90 50 50)" d="M47 46C47 20 44 5 29 5C19 5 12 12 12 22C12 35 27 46 47 46Z"/>
+  <path transform="rotate(180 50 50)" d="M47 46C47 20 44 5 29 5C19 5 12 12 12 22C12 35 27 46 47 46Z"/>
+  <path transform="rotate(270 50 50)" d="M47 46C47 20 44 5 29 5C19 5 12 12 12 22C12 35 27 46 47 46Z"/>
+</svg>

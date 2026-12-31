@@ -1,0 +1,15 @@
+$ leno add select
+error: an earlier leno run was cut off, or another one is writing now
+  If it was cut off, it had changed nothing yet
+  Delete .leno-unfinished and any files named .*.leno-*, then run leno again
+[exit 1]
+
+$ leno add select
+error: an earlier leno run was cut off, or another one is writing now
+  It had begun to change these files:
+    edit    src/ui/button.rs
+  See what it did:  git diff, and git status for new files
+  Your own changes may be in the same files. Look before you reset one
+  Then delete .leno-unfinished and any files named .*.leno-*, and run leno again
+[exit 1]
+

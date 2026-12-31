@@ -1,0 +1,6 @@
+$ leno init
+error: copied files need Rust edition 2024, and my-app uses 2021
+  Update the app:  cargo fix --edition, then set edition = "2024"
+  Or a new crate:  cargo new --lib ui, then cd ui and leno init
+[exit 1]
+

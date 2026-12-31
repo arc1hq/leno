@@ -1,0 +1,16 @@
+$ leno add ticker
+error: this needs the files of Leno 0.1.0, and this leno only has 0.2.0
+  Get that leno-cli:         cargo install leno-cli --version 0.1.0
+  Or move the app to 0.2.0:  leno update
+[exit 1]
+
+$ leno list
+Leno 0.1.0, GPUI, src/ui
+
+The other components are unknown: this needs the files of Leno 0.1.0, and this leno only has 0.2.0.
+
+Installed
+  button
+  select
+  with them: controls, style, theme
+

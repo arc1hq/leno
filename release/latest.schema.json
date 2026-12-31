@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leno.rs/latest.schema.json",
+  "title": "The newest released version of Leno",
+  "description": "Served at https://leno.rs/latest.json. Clients take download addresses from it instead of building them, ignore fields they do not know, treat an unknown schema number as no information, and always check the signature.",
+  "type": "object",
+  "required": ["schema", "version", "date", "notes", "files"],
+  "properties": {
+    "schema": { "const": 1 },
+    "version": {
+      "description": "A released version, never a pre-release.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "date": { "description": "Time of the release commit, in UTC.", "type": "string", "format": "date-time", "pattern": "Z$" },
+    "notes": { "description": "Page with the release notes.", "type": "string", "format": "uri", "pattern": "^https://" },
+    "files": {
+      "description": "One archive per Rust target. A missing target has no prebuilt command.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["url", "signature"],
+        "properties": {
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "signature": { "description": "A minisign signature whose trusted comment is file:<archive name>.", "type": "string", "format": "uri", "pattern": "^https://" }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

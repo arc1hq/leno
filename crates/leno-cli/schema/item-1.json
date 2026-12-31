@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leno.rs/schema/item-1.json",
+  "title": "Leno registry item",
+  "$comment": "Readers ignore fields they do not know. This file is strict, to catch mistakes of writers",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "cli",
+    "version",
+    "renderer",
+    "name",
+    "kind",
+    "license",
+    "files"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 1
+    },
+    "cli": {
+      "$ref": "#/$defs/version",
+      "description": "The oldest leno-cli that installs this correctly"
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    },
+    "renderer": {
+      "$ref": "#/$defs/renderer"
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "kind": {
+      "$ref": "#/$defs/kind"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "description": "The group it is listed in"
+    },
+    "docs": {
+      "$ref": "#/$defs/url"
+    },
+    "edition": {
+      "enum": [
+        "2021",
+        "2024"
+      ],
+      "default": "2024",
+      "description": "The lowest edition the files compile in"
+    },
+    "rust": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+      "description": "The oldest Rust that compiles it"
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "description": "SPDX expression"
+    },
+    "needs": {
+      "$ref": "#/$defs/needs"
+    },
+    "crates": {
+      "$ref": "#/$defs/crates"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "sha256": {
+            "$ref": "#/$defs/hash",
+            "description": "Of content"
+          },
+          "content": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SPDX, if it differs from the item"
+          },
+          "module": {
+            "$ref": "#/$defs/module"
+          }
+        }
+      },
+      "minItems": 1
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "component"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "title",
+      "description",
+      "category"
+    ]
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+      "description": "A full version: 0.2.0"
+    },
+    "renderer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "not": {
+        "enum": [
+          "index",
+          "con",
+          "prn",
+          "aux",
+          "nul"
+        ]
+      }
+    },
+    "kind": {
+      "enum": [
+        "base",
+        "component",
+        "helper"
+      ],
+      "description": "base: installed by init. component: listed. helper: hidden, comes with others"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "needs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "uniqueItems": true,
+      "description": "Direct needs, by item name"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.rs$",
+      "not": {
+        "enum": [
+          "mod.rs",
+          "lib.rs",
+          "main.rs",
+          "build.rs",
+          "con.rs",
+          "prn.rs",
+          "aux.rs",
+          "nul.rs"
+        ]
+      },
+      "description": "One lower-case file name. Never a folder, never mod.rs"
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public"
+      ],
+      "properties": {
+        "public": {
+          "type": "boolean"
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "description": "The file's lines in mod.rs"
+    },
+    "crate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The key in Cargo.toml"
+        },
+        "package": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The published name, if it is different"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^=?\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
+          "description": "The lowest version tested. = pins it"
+        },
+        "git": {
+          "$ref": "#/$defs/url"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rev": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "default_features": {
+          "type": "boolean",
+          "default": true
+        },
+        "when": {
+          "enum": [
+            "always",
+            "new-app"
+          ],
+          "default": "always",
+          "description": "new-app: only when init sets up a package that did not use the renderer yet. Adds to an entry with the same name"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "version"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "git"
+                ]
+              },
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "rev"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "git",
+            "tag"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "version"
+                ]
+              },
+              {
+                "required": [
+                  "rev"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "git",
+            "rev"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "version"
+                ]
+              },
+              {
+                "required": [
+                  "tag"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "crates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/crate"
+      },
+      "description": "Entries of [dependencies]"
+    }
+  }
+}

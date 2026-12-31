@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leno.rs/schema/lock-1.json",
+  "title": "leno.lock",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "renderer",
+    "registry"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "renderer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "registry": {
+      "type": "object",
+      "minProperties": 1,
+      "required": [
+        "leno"
+      ],
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+            "description": "The one Leno version of this app. Only `leno update` changes it."
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://[^$]*$"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "files"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "maxLength": 64,
+            "not": {
+              "enum": [
+                "index",
+                "versions",
+                "con",
+                "prn",
+                "aux",
+                "nul"
+              ]
+            }
+          },
+          "registry": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "maxLength": 64,
+            "not": {
+              "enum": [
+                "index",
+                "versions",
+                "con",
+                "prn",
+                "aux",
+                "nul"
+              ]
+            },
+            "default": "leno"
+          },
+          "requested": {
+            "type": "boolean",
+            "default": false
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(@[a-z][a-z0-9]*(-[a-z0-9]+)*/)?[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+              "description": "A bare name means this registry. @leno/button and @acme/chart name another."
+            },
+            "uniqueItems": true
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*\\.(rs|wgsl|svg|png|ttf|otf|woff2|txt)$",
+                  "not": {
+                    "enum": [
+                      "mod.rs",
+                      "lib.rs",
+                      "main.rs",
+                      "build.rs",
+                      "con.rs",
+                      "prn.rs",
+                      "aux.rs",
+                      "nul.rs"
+                    ]
+                  },
+                  "description": "One lower-case file name. Never a folder, never mod.rs."
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "Of the original, not of your file"
+                },
+                "module": {
+                  "$ref": "#/$defs/module"
+                }
+              }
+            }
+          },
+          "crates": {
+            "$ref": "#/$defs/crates"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "url": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "public"
+      ],
+      "properties": {
+        "public": {
+          "type": "boolean"
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "description": "The file's lines in mod.rs"
+    },
+    "crate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The key in Cargo.toml"
+        },
+        "package": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+          "description": "The published name, if it is different"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^=?\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
+          "description": "The lowest version tested. = pins it"
+        },
+        "git": {
+          "$ref": "#/$defs/url"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rev": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "default_features": {
+          "type": "boolean",
+          "default": true
+        },
+        "when": {
+          "enum": [
+            "always",
+            "new-app"
+          ],
+          "default": "always",
+          "description": "new-app: only when init sets up a package that did not use the renderer yet. Adds to an entry with the same name"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "version"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "git"
+                ]
+              },
+              {
+                "required": [
+                  "tag"
+                ]
+              },
+              {
+                "required": [
+                  "rev"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "git",
+            "tag"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "version"
+                ]
+              },
+              {
+                "required": [
+                  "rev"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "git",
+            "rev"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "version"
+                ]
+              },
+              {
+                "required": [
+                  "tag"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "crates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/crate"
+      },
+      "description": "Entries of [dependencies]"
+    }
+  }
+}

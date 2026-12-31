@@ -1,0 +1,36 @@
+[package]
+name = "leno-rune"
+description = "Rune bindings for Leno's headless UI patterns"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.99"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://leno.rs/api/leno_rune/"
+readme = "README.md"
+keywords = ["rune", "ui", "headless", "accessibility", "components"]
+categories = ["gui", "accessibility"]
+include = ["/src", "/examples", "/tests", "/components.md", "/README.md", "/LICENSE-*"]
+# Rune is a Git dependency, and crates.io accepts only crates.io dependencies.
+# Remove this line once Rune is published there. Until then, apps use a release tag.
+publish = false
+
+[dependencies]
+leno.workspace = true
+rune = { workspace = true, features = ["accessibility", "text-edit"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+rune = { workspace = true, features = ["embedded-fonts", "headless", "metal-backend", "metal-wgsl-compiler", "x11"] }
+
+[lints]
+workspace = true
+
+[[example]]
+name = "dropdown"
+test = true
+
+[[example]]
+name = "studio"
+path = "examples/studio/main.rs"
+test = true

@@ -1,0 +1,133 @@
+#guide h3,
+#guide strong {
+  font-weight: 560;
+  color: var(--ink);
+}
+#guide :is(p, ul, ol) {
+  max-inline-size: 44.35em;
+  margin-block: var(--typeset-flow) 0;
+}
+#guide li {
+  margin-block: 0.375em;
+}
+#guide :is(ol, ul) {
+  padding-left: 1.4em;
+}
+#guide :is(ul, ol) li::marker {
+  color: var(--muted);
+}
+#guide:not([data-page="components"]) a:not(footer a) {
+  display: inline;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line);
+}
+#guide a:hover {
+  text-decoration-color: currentColor;
+}
+#guide .table-wrap {
+  margin: 18px 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+#guide table {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.6;
+  border-spacing: 0;
+  text-align: left;
+}
+#guide td,
+#guide th {
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px 10px 0;
+}
+#guide th {
+  color: var(--ink);
+  font-weight: 540;
+}
+#guide td:first-child {
+  width: 34%;
+}
+#guide[data-page="getting-started"] td:first-child {
+  width: 24%;
+  min-width: 8rem;
+}
+#guide :is(td, th) kbd {
+  display: inline-block;
+  white-space: nowrap;
+}
+#guide td > a > code {
+  overflow-wrap: anywhere;
+}
+#guide th:last-child,
+#guide td:last-child {
+  padding-right: 0;
+}
+#guide footer strong {
+  width: 100%;
+}
+.lab .items :is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--accent);
+  color: var(--page);
+}
+.lab .items[role="toolbar"] {
+  gap: 0;
+}
+.lab .items[role="toolbar"] button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.lab .items[role="toolbar"] button:first-child {
+  border-radius: 8px 0 0 8px;
+  font-weight: 700;
+}
+.lab .items[role="toolbar"] button:nth-child(2) {
+  font-style: italic;
+}
+.lab .items[role="toolbar"] button:last-child {
+  border-radius: 0 8px 8px 0;
+  text-decoration: underline;
+}
+.lab[data-lab="popup"] .try {
+  padding-bottom: 56px;
+}
+.file-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  top: 88px;
+  padding: 6px 6px 6px 14px;
+  background: var(--page);
+  width: 186px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 5px 18px #0001,
+    0 1px 3px #0001;
+  border-radius: 10px;
+  font-size: 13px;
+}
+@media (width < 420px) {
+  #guide table {
+    font-size: 13px;
+  }
+  #guide[data-page="all-behaviors"] thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #guide[data-page="all-behaviors"] :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  #guide[data-page="all-behaviors"] td:first-child {
+    border: 0;
+    padding-bottom: 0;
+    font-weight: 500;
+  }
+  #guide[data-page="all-behaviors"] td:last-child {
+    padding-top: 4px;
+    color: var(--sub);
+  }
+}

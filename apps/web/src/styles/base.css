@@ -1,0 +1,182 @@
+@font-face {
+  font-family: "Geist Sans";
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --sub: color-mix(in oklab, var(--ink) 45%, var(--muted));
+  --stage: light-dark(oklch(0.985 0 0), oklch(0.235 0 0));
+  --tint: light-dark(oklch(0 0 0 / 4%), oklch(1 0 0 / 7%));
+  --overlay: light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%));
+  --header: 56px;
+
+  scroll-padding-top: 94px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+.switching-theme,
+.switching-theme *,
+.switching-theme *::before,
+.switching-theme *::after {
+  transition: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  font:
+    14px/1.43 "Geist Sans",
+    system-ui,
+    sans-serif;
+  line-height: 20px;
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+a,
+input,
+select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button:where(:not([data-slot])),
+a:where(:not([data-slot])) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+button:hover,
+a:hover {
+  color: var(--ink);
+}
+input[type="search"] {
+  cursor: text;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex: none;
+}
+i {
+  display: contents;
+}
+.icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  flex: none;
+}
+.icon:hover,
+.small:hover,
+#search:hover {
+  background: var(--soft);
+}
+.skip {
+  position: fixed;
+  top: -80px;
+  z-index: 9;
+  background: var(--page);
+  padding: 10px;
+}
+.skip:focus {
+  top: 0;
+}
+#scrim {
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+}
+#notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--page);
+  padding: 9px 17px;
+  border-radius: 9px;
+  z-index: 12;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+h1,
+h2,
+p,
+pre {
+  margin: 0;
+}
+pre,
+code,
+kbd {
+  font:
+    13px/21px "Geist Mono",
+    ui-monospace,
+    monospace;
+}
+pre {
+  overflow: auto;
+}
+kbd {
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title actions" "sub sub";
+  row-gap: 8px;
+  align-items: center;
+}
+h1,
+h2 {
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.025em;
+}
+h1 {
+  grid-area: title;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  grid-area: actions;
+  gap: 8px;
+}
+@media (width < 48rem) {
+  .intro {
+    display: block;
+  }
+  .actions {
+    margin-top: 16px;
+  }
+}

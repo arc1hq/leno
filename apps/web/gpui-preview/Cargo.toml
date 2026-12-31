@@ -1,0 +1,22 @@
+[package]
+name = "leno-gpui-preview"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gpui.workspace = true
+leno-gpui-ui.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+gpui_platform_web = { version = "0.3.0", default-features = false }
+wasm-bindgen = "0.2"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

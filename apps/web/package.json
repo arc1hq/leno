@@ -1,0 +1,45 @@
+{
+  "name": "leno-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "serve": "node serve.mjs",
+    "previews": "node scripts/previews.ts",
+    "api": "node scripts/api.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-timeout=120000 test/*.test.mjs",
+    "screenshots": "node --test test/screenshots.mjs",
+    "posters": "node --test test/posters.mjs"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.6.0",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
+    "@phosphor-icons/core": "^2.1.1",
+    "@phosphor-icons/react": "^2.1.10",
+    "@pierre/highlights": "0.3.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "@stylexjs/unplugin": "^0.19.2",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "clsx": "^2.1.1",
+    "marked": "^18.4.5",
+    "playwright": "1.65.2",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "browserslist": [
+    "chrome >= 123",
+    "edge >= 123",
+    "firefox >= 120",
+    "safari >= 17.5"
+  ]
+}

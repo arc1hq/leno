@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leno.rs/schema/output-1.json",
+  "title": "Output of leno --json",
+  "type": "object",
+  "required": [
+    "schema",
+    "command",
+    "status",
+    "exit_code",
+    "actions"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "command": {
+      "enum": [
+        "init",
+        "add",
+        "list",
+        "diff",
+        "update"
+      ]
+    },
+    "status": {
+      "enum": [
+        "done",
+        "nothing",
+        "attention",
+        "needs_answer",
+        "failed"
+      ]
+    },
+    "exit_code": {
+      "enum": [
+        0,
+        1,
+        3,
+        4
+      ]
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "package": {
+      "type": "string"
+    },
+    "from": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+      "description": "Only for update: the version before"
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+      "description": "The Leno version of the app after the command"
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "action",
+          "path"
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "replace",
+              "merge",
+              "conflict",
+              "edit",
+              "keep"
+            ],
+            "description": "keep: listed, but not written"
+          },
+          "path": {
+            "type": "string",
+            "description": "As you would type it in the current folder"
+          },
+          "item": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Where each conflict starts"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "text",
+          "answers"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "flag",
+                "effect",
+                "run"
+              ],
+              "properties": {
+                "flag": {
+                  "type": "string"
+                },
+                "effect": {
+                  "type": "string"
+                },
+                "run": {
+                  "type": "string",
+                  "description": "The whole command, with every flag that was given"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "add: the named components. list: every component and installed helper. diff: the edited files"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        }
+      }
+    },
+    "renderer": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,24 @@
+[package]
+name = "leno-gpui-ui"
+description = "Styled GPUI controls for Leno"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.100"
+publish = false
+license = "MIT-0 AND MIT"
+readme = "README.md"
+
+[lib]
+path = "../leno-cli/kits/gpui/lib.rs"
+
+[dependencies]
+gpui.workspace = true
+web-time.workspace = true
+leno-gpui.workspace = true
+leno-theme.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

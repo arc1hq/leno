@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/web/guides", "apps/web/preview", "apps/web/gpui-preview"]
+default-members = ["crates/leno"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+repository = "https://github.com/arc1hq/leno"
+homepage = "https://leno.rs"
+
+[workspace.dependencies]
+gpui = { version = "0.3.0", default-features = false }
+leno-gpui = { version = "0.1.0", path = "crates/leno-gpui" }
+leno-gpui-ui = { path = "crates/leno-gpui-ui" }
+unicode-segmentation = "1.12"
+web-time = "1"
+rune = { git = "https://github.com/anomalyco/rune.git", rev = "61d168cd43dfa68c2396da70f32c6c43adcbeb22", default-features = false }
+leno = { version = "0.1.0", path = "crates/leno" }
+leno-rune = { version = "0.1.0", path = "crates/leno-rune" }
+leno-theme = { version = "0.1.0", path = "crates/leno-theme" }
+leno-rune-ui = { path = "crates/leno-rune-ui" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+incompatible_msrv = "deny"
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+doc_markdown = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+allow_attributes = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+wildcard_enum_match_arm = "deny"
+
+[profile.web]
+inherits = "release"
+opt-level = "s"
+strip = "debuginfo"
+
+# Keeps `cargo registry` from replacing the `leno` that tests run.
+[profile.registry]
+inherits = "dev"
+debug = false
+incremental = false

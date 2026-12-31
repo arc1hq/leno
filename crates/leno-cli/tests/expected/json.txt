@@ -1,0 +1,190 @@
+$ leno add button --json
+{
+  "schema": 1,
+  "command": "add",
+  "status": "done",
+  "exit_code": 0,
+  "package": "my-app",
+  "renderer": "gpui",
+  "to": "0.1.0",
+  "actions": [
+    {
+      "action": "create",
+      "path": "src/ui/button.rs",
+      "item": "button"
+    },
+    {
+      "action": "create",
+      "path": "src/ui/theme.rs",
+      "item": "theme",
+      "detail": "your colors and sizes"
+    },
+    {
+      "action": "create",
+      "path": "src/ui/style.rs",
+      "item": "style"
+    },
+    {
+      "action": "create",
+      "path": "src/ui/controls.rs",
+      "item": "controls",
+      "detail": "needed by button"
+    },
+    {
+      "action": "create",
+      "path": "src/ui/mod.rs"
+    },
+    {
+      "action": "edit",
+      "path": "src/main.rs",
+      "detail": "mod ui;"
+    },
+    {
+      "action": "edit",
+      "path": "Cargo.toml",
+      "detail": "+ leno-gpui 0.1.0, leno-theme 0.1.0"
+    },
+    {
+      "action": "create",
+      "path": "leno.lock"
+    }
+  ],
+  "items": [
+    {
+      "name": "button",
+      "added": true,
+      "docs": "https://leno.rs/components/gpui/button"
+    }
+  ]
+}
+
+$ leno add buton --json
+{
+  "schema": 1,
+  "command": "add",
+  "status": "failed",
+  "exit_code": 1,
+  "actions": [],
+  "error": {
+    "code": "unknown_item",
+    "message": "no item called \"buton\" in Leno 0.1.0 for GPUI",
+    "hint": "Did you mean button?"
+  }
+}
+[exit 1]
+
+$ leno add select --json
+{
+  "schema": 1,
+  "command": "add",
+  "status": "needs_answer",
+  "exit_code": 4,
+  "actions": [],
+  "questions": [
+    {
+      "code": "file_not_from_leno",
+      "text": "src/ui/select.rs exists and did not come from Leno",
+      "path": "src/ui/select.rs",
+      "answers": [
+        {
+          "flag": "--overwrite",
+          "effect": "Replace it",
+          "run": "leno add select --overwrite --json"
+        }
+      ]
+    }
+  ],
+  "error": {
+    "code": "needs_answer",
+    "message": "src/ui/select.rs exists and did not come from Leno",
+    "hint": "Replace it:  leno add select --overwrite --json"
+  }
+}
+[exit 4]
+
+$ leno list --json
+{
+  "schema": 1,
+  "command": "list",
+  "status": "done",
+  "exit_code": 0,
+  "package": "my-app",
+  "renderer": "gpui",
+  "to": "0.1.0",
+  "actions": [],
+  "items": [
+    {
+      "name": "button",
+      "installed": true,
+      "requested": true,
+      "edited": false,
+      "missing": false
+    },
+    {
+      "name": "controls",
+      "installed": true,
+      "requested": false,
+      "edited": false,
+      "missing": false
+    },
+    {
+      "name": "style",
+      "installed": true,
+      "requested": false,
+      "edited": false,
+      "missing": false
+    },
+    {
+      "name": "theme",
+      "installed": true,
+      "requested": false,
+      "edited": false,
+      "missing": false
+    },
+    {
+      "name": "button-group",
+      "installed": false,
+      "title": "button-group",
+      "category": "Forms",
+      "description": "What button-group does.",
+      "docs": "https://leno.rs/components/gpui/button-group"
+    },
+    {
+      "name": "select",
+      "installed": false,
+      "title": "select",
+      "category": "Forms",
+      "description": "What select does.",
+      "docs": "https://leno.rs/components/gpui/select"
+    },
+    {
+      "name": "ticker",
+      "installed": false,
+      "title": "ticker",
+      "category": "Forms",
+      "description": "What ticker does.",
+      "docs": "https://leno.rs/components/gpui/ticker"
+    }
+  ]
+}
+
+$ leno diff --json
+{
+  "schema": 1,
+  "command": "diff",
+  "status": "done",
+  "exit_code": 0,
+  "package": "my-app",
+  "renderer": "gpui",
+  "to": "0.1.0",
+  "actions": [],
+  "items": [
+    {
+      "name": "button",
+      "path": "src/ui/button.rs",
+      "missing": false,
+      "diff": "--- button 0.1.0\n+++ src/ui/button.rs\n@@ -1,7 +1,7 @@\n use super::style::Theme;\n \n pub fn button(theme: &Theme) -> u32 {\n-    let height = 28;\n+    let height = 26;\n     theme.size + height\n }\n \n"
+    }
+  ]
+}
+

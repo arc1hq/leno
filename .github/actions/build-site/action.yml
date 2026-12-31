@@ -1,0 +1,99 @@
+# Builds apps/web and uploads it as the artifact "site". Used by check.yml and site.yml.
+# The pages take seconds. The live previews are Rust compiled for the browser, which takes 15 minutes, so they
+# stay in a cache and are only built again when their code changed.
+name: Build site
+description: Build the site, and upload it as the artifact "site"
+
+inputs:
+  api:
+    description: Whether to include the API docs. They hold the full source, so only a public repo may.
+    required: true
+  test:
+    description: Whether to run the browser tests too
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: |
+          apps/web/package-lock.json
+          apps/web/deploy/package-lock.json
+    - name: Install the packages
+      shell: bash
+      run: npm ci --prefix apps/web
+    # Everything that ends up in the WebAssembly files. A path that is missing here would leave old previews online.
+    - name: Find the previews
+      id: previews
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/web-wasm
+        key: previews-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/config.toml', 'release/rust-version', 'crates/*/Cargo.toml', 'crates/*/src/**', 'crates/leno-cli/kits/**/*.rs', '!crates/leno-cli/src/**', 'apps/web/*/Cargo.toml', 'apps/web/**/*.rs', '!apps/web/node_modules/**', 'apps/web/scripts/previews.ts', 'docs/rust-licenses.mjs') }}
+
+    - name: Install Rust
+      if: steps.previews.outputs.cache-hit != 'true' || inputs.api == 'true'
+      shell: bash
+      run: release/rust.sh --component clippy --target wasm32-unknown-unknown
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      if: steps.previews.outputs.cache-hit != 'true' || inputs.api == 'true'
+      with:
+        shared-key: site
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - name: Build the previews
+      if: steps.previews.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: apps/web
+      run: |
+        cargo clippy --locked -p leno-preview -p leno-gpui-preview -p leno-guides --target wasm32-unknown-unknown -- -D warnings
+        # The version the build asks for. Finishes at once when the cache holds it.
+        version=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/[^0-9.]/, ""); print}' ../../Cargo.lock)
+        cargo install wasm-bindgen-cli --locked --version "$version"
+        npm run previews
+    # Before the tests, so that a failing test does not cost 15 minutes again.
+    - name: Keep the previews
+      if: steps.previews.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/web-wasm
+        key: ${{ steps.previews.outputs.cache-primary-key }}
+
+    - name: Build the pages
+      shell: bash
+      working-directory: apps/web
+      env:
+        API: ${{ inputs.api }}
+        RUSTDOCFLAGS: -D warnings
+      run: |
+        if [[ $API == true ]]; then
+          LENO_API=1 npm run build
+          npm run api
+        else
+          npm run build
+        fi
+
+    - name: Test
+      if: inputs.test == 'true'
+      shell: bash
+      working-directory: apps/web
+      run: |
+        npm run typecheck
+        npx --no-install playwright install --with-deps --only-shell chromium
+        npm test
+    # Cloudflare's own server, on this machine: headers, redirects, 404s and every page of the sitemap.
+    - name: Test it as it will be served
+      if: inputs.test == 'true'
+      shell: bash
+      env:
+        PRIVATE: ${{ inputs.api != 'true' }}
+      run: |
+        npm ci --ignore-scripts --prefix apps/web/deploy
+        apps/web/deploy/test.sh
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: site
+        path: apps/web/dist/client
+        if-no-files-found: error
+        retention-days: 3

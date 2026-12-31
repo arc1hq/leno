@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leno.rs/schema/settings-1.json",
+  "title": "[package.metadata.leno]",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "renderer",
+    "path"
+  ],
+  "properties": {
+    "renderer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!.*(^|/)\\.)[A-Za-z0-9_][A-Za-z0-9_/-]*$",
+      "default": "src/ui",
+      "description": "Relative to this Cargo.toml, with /"
+    },
+    "registries": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+        "maxLength": 64,
+        "not": {
+          "enum": [
+            "leno",
+            "index",
+            "versions"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^https://[^$]*$"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^https://[^$]*$"
+              },
+              "versions": {
+                "type": "string",
+                "pattern": "^https://[^$]*$"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^([^$]|\\$\\{LENO_[A-Z0-9_]+\\})*$",
+                  "description": "May read ${LENO_...} variables only"
+                }
+              },
+              "public_key": {
+                "type": "string",
+                "description": "minisign"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

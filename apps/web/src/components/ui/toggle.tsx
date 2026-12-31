@@ -1,0 +1,129 @@
+"use client"
+
+import { createContext, use, type CSSProperties } from "react"
+import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
+import * as stylex from "@stylexjs/stylex"
+import type { StyleXStyles } from "@stylexjs/stylex"
+
+import { ButtonGroupContext, buttonStyles } from "@/components/ui/button"
+import { isInvalid } from "@/lib/field-state"
+import { stateStyles } from "@/lib/state-styles"
+import { states } from "@/theme/states"
+import { color, space } from "@/theme/tokens.stylex"
+
+const pressedBg = "light-dark(oklch(0.93 0 0), oklch(0.34 0 0))"
+const outlineEdge = `light-dark(${color.border}, ${color.input})`
+const outlineHoverBg = `light-dark(${color.muted}, color-mix(in oklab, ${color.input} 50%, transparent))`
+
+const styles = stylex.create({
+  outline: {
+    backgroundClip: "padding-box",
+    "--arene-border-color": outlineEdge,
+    backgroundColor: { default: color.fieldBg, ":hover": outlineHoverBg },
+    color: { default: null, ":hover": color.foreground },
+  },
+  pressed: {
+    backgroundColor: pressedBg,
+    color: color.foreground,
+    "--arene-button-highlight": color.transparent,
+    "--arene-button-drop": color.transparent,
+  },
+  pressedKey: {
+    color: color.secondaryForeground,
+    backgroundClip: "border-box",
+    "--arene-button-highlight": color.keyHighlight,
+    "--arene-button-drop": color.keyDrop,
+  },
+  onWell: { backgroundColor: { default: null, ":hover": color.itemHighlightBg } },
+})
+const minimums = stylex.create({
+  default: { minWidth: space.s8 },
+  sm: { minWidth: space.s7 },
+  lg: { minWidth: space.s9 },
+})
+const variants = { default: buttonStyles.variants.ghost, outline: styles.outline }
+const sizes = {
+  default: [buttonStyles.sizes.default, minimums.default],
+  sm: [buttonStyles.sizes.sm, minimums.sm],
+  lg: [buttonStyles.sizes.lg, minimums.lg],
+}
+const toggleStyles = {
+  base: buttonStyles.base,
+  variants,
+  sizes,
+  pressed: styles.pressed,
+  pressedKey: [states.key, states.keySurface, styles.pressedKey],
+  onWell: styles.onWell,
+  pressedOnWell: states.wellKey,
+  segment: states.wellItem,
+  invalid: states.invalidRing,
+  disabled: states.disabled,
+}
+type ToggleVariant = keyof typeof variants
+type ToggleSize = keyof typeof sizes
+
+const ToggleGroupContext = createContext<{
+  variant?: ToggleVariant
+  size?: ToggleSize
+  onWell?: boolean
+  segmented?: boolean
+} | null>(null)
+
+type ToggleProps<Value extends string = string> = Omit<
+  TogglePrimitive.Props<Value>,
+  "className" | "style"
+> & {
+  variant?: ToggleVariant
+  size?: ToggleSize
+  xstyle?: StyleXStyles
+  className?: string
+  style?: CSSProperties
+}
+
+function Toggle<Value extends string = string>({
+  variant,
+  size,
+  xstyle,
+  className,
+  style,
+  ...props
+}: ToggleProps<Value>) {
+  const group = use(ToggleGroupContext)
+  const joined = use(ButtonGroupContext)
+  const resolvedVariant = group?.variant ?? variant ?? "default"
+  const resolvedSize = group?.size ?? size ?? "default"
+  return (
+    <TogglePrimitive
+      data-slot="toggle"
+      data-variant={resolvedVariant}
+      data-size={resolvedSize}
+      {...props}
+      {...stateStyles(
+        (state) => [
+          buttonStyles.base,
+          variants[resolvedVariant],
+          sizes[resolvedSize],
+          group?.onWell && resolvedVariant === "default" && styles.onWell,
+          group?.segmented && states.wellItem,
+          state.pressed && !group?.onWell && styles.pressed,
+          state.pressed &&
+            group?.onWell && [states.key, states.keySurface, styles.pressedKey, states.wellKey],
+          isInvalid(props["aria-invalid"]) && [states.invalidRing, buttonStyles.groupInvalid],
+          state.disabled && states.disabled,
+          joined && buttonStyles.group[joined.orientation],
+          xstyle,
+        ],
+        { className, style, hook: "arene-icons" },
+      )}
+    />
+  )
+}
+
+export {
+  Toggle,
+  ToggleGroupContext,
+  toggleStyles,
+  type ToggleProps,
+  type ToggleVariant,
+  type ToggleSize,
+}

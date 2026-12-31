@@ -1,0 +1,7 @@
+/target
+*.key
+.DS_Store
+
+/apps/web/node_modules
+/apps/web/dist
+/examples/settings/target

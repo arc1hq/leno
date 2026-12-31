@@ -1,0 +1,62 @@
+$ leno init
+error: this workspace has 2 packages. Choose one
+  Use a:  leno init -p a
+  Use b:  leno init -p b
+[exit 4]
+
+$ leno init -p nope
+error: this workspace has no package `nope`
+  It has: a, b
+[exit 1]
+
+$ leno init -p a
+Found GPUI in a.
+
+  create  apps/a/src/ui/style.rs
+  create  apps/a/src/ui/theme.rs   your colors and sizes
+  create  apps/a/src/ui/mod.rs
+  edit    apps/a/src/main.rs       mod ui;
+  edit    Cargo.toml               + leno-theme 0.1.0
+  edit    apps/a/Cargo.toml
+  create  apps/a/leno.lock
+
+Leno 0.1.0 is set up for GPUI.
+
+Next: leno add button -p a
+
+$ leno add button
+  create  apps/a/src/ui/button.rs
+  create  apps/a/src/ui/controls.rs   needed by button
+  edit    apps/a/src/ui/mod.rs        2 modules
+  edit    Cargo.toml                  + leno-gpui 0.1.0
+  edit    apps/a/Cargo.toml
+  edit    apps/a/leno.lock
+
+Added button 0.1.0. Docs: https://leno.rs/components/gpui/button
+
+$ cat Cargo.toml
+[workspace]
+resolver = "3"
+members = ["apps/*"]
+
+[workspace.dependencies]
+# Shared.
+gpui = "0.3.0"
+leno-gpui = "0.1.0"
+leno-theme = "=0.1.0"
+
+$ cat apps/a/Cargo.toml
+[package]
+name = "a"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.leno]
+renderer = "gpui"
+path = "src/ui"
+
+[dependencies]
+gpui.workspace = true
+leno-gpui = { workspace = true }
+leno-theme = { workspace = true }
+

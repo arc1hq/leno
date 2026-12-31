@@ -1,0 +1,553 @@
+# What people write about the kits. Everything else is read from the source.
+# After an edit here or in a kit: cargo registry build
+
+# Helpers that apps may name, such as `ui::controls::Status`. Other helpers stay private.
+public-helpers = ["controls", "icons", "panel", "popup"]
+
+# Items of earlier releases that are gone from a kit. Their notes stay.
+removed = []
+
+# Where an app gets the crates of this repo. {version} is the version of Leno.
+[crates]
+leno-gpui = { version = "{version}" }
+# Holds default colors and sizes, so only `leno update` may move it.
+leno-theme = { version = "={version}" }
+# Its renderer is not on crates.io yet.
+leno-rune = { git = "https://github.com/arc1hq/leno", tag = "v{version}" }
+
+# `crate` tests the kit. `app` opens a window with it, so its Cargo.lock has the versions that new apps get.
+# `new-app` is what an app needs besides the kit's crates, to open a window.
+[kits.gpui]
+crate = "crates/leno-gpui-ui"
+app = "examples/gpui-settings"
+
+[kits.gpui.new-app]
+gpui_platform = { version = "0.3.0", default-features = false, features = ["runtime_shaders", "wayland", "x11"] }
+
+[kits.rune]
+crate = "crates/leno-rune-ui"
+app = "examples/settings"
+
+[kits.rune.new-app]
+rune = { features = ["desktop-shell", "embedded-fonts", "metal-backend", "metal-wgsl-compiler", "x11"] }
+
+# Needs that the source does not show.
+[also]
+button-group = ["button"]
+
+# A breaking change needs a note. `after` is the last release without it.
+# [[note]]
+# after = "0.1.0"
+# item = "select"
+# renderer = "rune"
+# text = "`width` takes pixels."
+
+# In the order the site shows them.
+
+[[component]]
+name = "button"
+title = "Button"
+category = "Actions"
+icon = "cursor-click"
+description = "Run an action by pointer, touch or keyboard."
+keys = [["Enter / Space", "Activate the button"]]
+
+[[component]]
+name = "button-group"
+title = "Button Group"
+category = "Actions"
+icon = "arrows-left-right"
+description = "Join independently enabled buttons in a single row."
+keys = [
+  ["Tab / Shift+Tab", "Move between enabled actions"],
+  ["Enter / Space", "Activate the focused action"],
+]
+
+[[component]]
+name = "toolbar"
+title = "Toolbar"
+category = "Actions"
+icon = "wrench"
+description = "Group related buttons and toggles in one bar."
+keys = [
+  ["Tab", "Enter or leave the bar"],
+  ["← / →", "Move between controls"],
+  ["Home / End", "Go to the first or last control"],
+  ["Enter / Space", "Activate the focused control"],
+]
+
+[[component]]
+name = "toggle"
+title = "Toggle"
+category = "Actions"
+icon = "text-b"
+description = "Turn a button on or off, alone or in a group."
+keys = [
+  ["Enter / Space", "Toggle the focused button"],
+  ["← / → / ↑ / ↓", "Move between the buttons of a group"],
+  ["Home / End", "Move to the first or last button of a group"],
+]
+
+[[component]]
+name = "input"
+title = "Input"
+category = "Forms"
+icon = "textbox"
+description = "Single-line text editor with selection and IME support."
+keys = [
+  ["Enter", "Submit nonempty input"],
+  ["Tab", "Focus the clear button when the field has text"],
+  ["Enter / Space", "Clear from the focused button and refocus the editor"],
+]
+
+[[component]]
+name = "password-input"
+title = "Password Input"
+category = "Forms"
+icon = "lock-key"
+description = "Enter a password and check it before sending."
+keys = [
+  ["Tab / Shift+Tab", "Move between the field and the show button"],
+  ["Enter / Space", "Show or hide the password from its button"],
+]
+
+[[component]]
+name = "number-input"
+title = "Number Input"
+category = "Forms"
+icon = "hash"
+description = "Type a number or step it up and down."
+keys = [
+  ["↑ / ↓", "Step the number up or down"],
+  ["Shift+↑ / Shift+↓ / Page Up / Page Down", "Take a larger step"],
+  ["Enter", "Check and format the text"],
+]
+
+[[component]]
+name = "otp-input"
+title = "OTP Input"
+category = "Forms"
+icon = "password"
+description = "Enter a one-time code, one character per box."
+keys = [
+  ["← / →", "Move between characters"],
+  ["Home / End", "Go to the first character or the end of the code"],
+  ["Backspace / Delete", "Remove a character"],
+]
+
+[[component]]
+name = "textarea"
+title = "Textarea"
+category = "Forms"
+icon = "article"
+description = "Multi-line text editor that wraps and scrolls at a fixed height."
+keys = [
+  ["Enter", "Insert a line break"],
+  ["⌘ Enter / Ctrl Enter", "Submit the text"],
+  ["Tab / Shift+Tab", "Leave the editor"],
+]
+
+[[component]]
+name = "field"
+title = "Field"
+category = "Forms"
+icon = "tag"
+description = "Label a control and explain or validate its value."
+keys = [["Tab / Shift+Tab", "Move between the labeled controls"]]
+
+[[component]]
+name = "checkbox"
+title = "Checkbox"
+category = "Forms"
+icon = "check-square"
+description = "Toggle an option or reflect a group’s mixed state."
+keys = [
+  ["Space", "Toggle the focused checkbox"],
+  ["Tab / Shift+Tab", "Move between checkboxes"],
+]
+
+[[component]]
+name = "radio"
+title = "Radio"
+category = "Forms"
+icon = "radio-button"
+description = "Select one value within a single tab stop."
+keys = [
+  ["Tab", "Enter the group at the selected option"],
+  ["← / ↑ / → / ↓", "Select the previous or next option with wrapping"],
+  ["Home / End", "Select the first or last option"],
+]
+
+[[component]]
+name = "switch"
+title = "Switch"
+category = "Forms"
+icon = "toggle-left"
+description = "Toggle a boolean setting."
+keys = [["Space", "Toggle the switch"]]
+
+[[component]]
+name = "segmented-control"
+title = "Segmented Control"
+category = "Forms"
+icon = "square-split-horizontal"
+description = "Choose one of a few options in a single row."
+keys = [
+  ["Tab", "Enter the control at the selected option"],
+  ["← / ↑ / → / ↓", "Select the previous or next option with wrapping"],
+  ["Home / End", "Select the first or last option"],
+]
+
+[[component]]
+name = "slider"
+title = "Slider"
+category = "Forms"
+icon = "sliders-horizontal"
+description = "Pick a number or a range by dragging or stepping."
+keys = [
+  ["← / ↓ / → / ↑", "Step down or up"],
+  ["Shift+← / Shift+→ / Page Down / Page Up", "Take a larger step"],
+  ["Home / End", "Go to the lowest or highest value"],
+  ["Tab / Shift+Tab", "Move between thumbs"],
+  ["Esc", "Undo a drag in progress"],
+]
+
+[[component]]
+name = "select"
+title = "Select"
+category = "Forms"
+icon = "caret-up-down"
+description = "Single selection with typeahead and keyboard navigation."
+keys = [
+  ["↑ / ↓", "Open the list or move between options"],
+  ["Enter / Space", "Open the list or choose the highlighted option"],
+  ["Home / End", "Highlight the first or last option"],
+  ["Type", "Match an option by prefix. Select immediately if closed"],
+  ["Esc", "Close the list"],
+]
+
+[[component]]
+name = "combobox"
+title = "Combobox"
+category = "Forms"
+icon = "magnifying-glass"
+description = "Filter a list by typing, then choose one or more options."
+keys = [
+  ["↑ / ↓", "Open the list or move between options"],
+  ["Enter", "Choose the highlighted option"],
+  ["Esc", "Close the list"],
+  ["← / Backspace", "Move into the chosen values, or remove the last one"],
+]
+
+[[component]]
+name = "autocomplete"
+title = "Autocomplete"
+category = "Forms"
+icon = "text-aa"
+description = "Type anything, with suggestions along the way."
+keys = [
+  ["↑ / ↓", "Open the suggestions or move between them"],
+  ["Enter", "Use the highlighted suggestion or keep the text"],
+  ["Esc", "Close the suggestions"],
+]
+
+[[component]]
+name = "listbox"
+title = "Listbox"
+category = "Forms"
+icon = "list-checks"
+description = "Choose from a list that stays in view."
+keys = [
+  ["↑ / ↓", "Move between options"],
+  ["Home / End", "Go to the first or last option"],
+  ["Type", "Go to an option by name"],
+  ["Enter / Space", "Choose or remove an option when several are allowed"],
+  ["Shift+↑ / Shift+↓", "Extend the choice when several are allowed"],
+]
+
+[[component]]
+name = "tabs"
+title = "Tabs"
+category = "Navigation"
+icon = "tabs"
+description = "Switch panels by stable tab key."
+keys = [
+  ["← / →", "Move between horizontal tabs"],
+  ["↑ / ↓", "Move between vertical tabs"],
+  ["Home / End", "Go to the first or last tab"],
+  ["Tab", "Move from the selected tab to its panel"],
+]
+
+[[component]]
+name = "menubar"
+title = "Menubar"
+category = "Navigation"
+icon = "dots-three-outline"
+description = "Keep an app’s menus in one bar."
+keys = [
+  ["← / →", "Move between menus"],
+  ["↓ / Enter / Space", "Open the focused menu"],
+  ["↑ / ↓", "Move between items"],
+  ["Esc", "Close the menu"],
+]
+
+[[component]]
+name = "tree"
+title = "Tree"
+category = "Navigation"
+icon = "tree-structure"
+description = "Browse items inside items, such as files in folders."
+keys = [
+  ["↑ / ↓", "Move between rows"],
+  ["→", "Open a branch or enter it"],
+  ["←", "Close a branch or go to its parent"],
+  ["Home / End", "Go to the first or last row"],
+  ["Enter / Space", "Select the row"],
+  ["Type", "Go to a row by name"],
+]
+
+[[component]]
+name = "command"
+title = "Command"
+category = "Navigation"
+icon = "command"
+description = "Find and run a command from the keyboard."
+keys = [
+  ["↑ / ↓", "Move between commands"],
+  ["Enter", "Run the highlighted command"],
+  ["Alt+↑ / Alt+↓", "Move between groups"],
+  ["Esc", "Close the palette"],
+]
+
+[[component]]
+name = "progress"
+title = "Progress"
+category = "Feedback"
+icon = "hourglass-medium"
+description = "Show how much of a task is done."
+keys = [["Tab / Shift+Tab", "Skip the bar, which takes no focus"]]
+
+[[component]]
+name = "meter"
+title = "Meter"
+category = "Feedback"
+icon = "gauge"
+description = "Show a measured amount within a known range."
+keys = [["Tab / Shift+Tab", "Skip the meter, which takes no focus"]]
+
+[[component]]
+name = "spinner"
+title = "Spinner"
+category = "Feedback"
+icon = "spinner-gap"
+description = "Show that work is running when its length is unknown."
+keys = [["Tab / Shift+Tab", "Skip the spinner, which takes no focus"]]
+
+[[component]]
+name = "skeleton"
+title = "Skeleton"
+category = "Feedback"
+icon = "rectangle-dashed"
+description = "Hold the place of content that is loading."
+keys = [["Tab / Shift+Tab", "Skip the placeholder, which takes no focus"]]
+
+[[component]]
+name = "toast"
+title = "Toast"
+category = "Feedback"
+icon = "bell-simple"
+description = "Confirm an action or report an outcome without interrupting."
+keys = [
+  ["F6", "Focus the front toast"],
+  ["Tab / Shift+Tab", "Move through the stack, then back to where you were"],
+  ["Enter / Space", "Activate the focused button"],
+  ["Esc", "Close the focused toast"],
+]
+
+[[component]]
+name = "avatar"
+title = "Avatar"
+category = "Display"
+icon = "user-circle"
+description = "Show a person as a picture or their initials."
+keys = [["Tab / Shift+Tab", "Skip the avatar, which takes no focus"]]
+
+[[component]]
+name = "badge"
+title = "Badge"
+category = "Display"
+icon = "tag"
+description = "Label an item with a short status."
+keys = [["Tab / Shift+Tab", "Skip the badge, which takes no focus"]]
+
+[[component]]
+name = "kbd"
+title = "Kbd"
+category = "Display"
+icon = "keyboard"
+description = "Show the keys of a shortcut."
+keys = [["Tab / Shift+Tab", "Skip the keys, which takes no focus"]]
+
+[[component]]
+name = "table"
+title = "Table"
+category = "Display"
+icon = "table"
+description = "Show rows and columns, with sorting and cell selection."
+keys = [
+  ["↑ / ↓ / ← / →", "Move between cells"],
+  ["Shift+↑ / Shift+↓ / Shift+← / Shift+→", "Extend the selection"],
+  ["⌘A / Ctrl+A", "Select every cell"],
+  ["⌘C / Ctrl+C", "Copy the selected cells"],
+]
+
+[[component]]
+name = "accordion"
+title = "Accordion"
+category = "Layout"
+icon = "rows"
+description = "Stack sections that open and close under their titles."
+keys = [
+  ["Enter / Space", "Open or close the focused section"],
+  ["Tab / Shift+Tab", "Move between titles and open content"],
+]
+
+[[component]]
+name = "collapsible"
+title = "Collapsible"
+category = "Layout"
+icon = "caret-circle-down"
+description = "Show or hide one section of content."
+keys = [
+  ["Enter / Space", "Open or close the section"],
+  ["Tab", "Move from the title into open content"],
+]
+
+[[component]]
+name = "resizable"
+title = "Resizable"
+category = "Layout"
+icon = "columns"
+description = "Split a space into panes that people can resize."
+keys = [
+  ["← / → / ↑ / ↓", "Move the divider"],
+  ["Shift+← / Shift+→", "Move it further"],
+  ["Home / End", "Go to the smallest or largest size"],
+  ["Enter", "Hide or restore a pane that can collapse"],
+]
+
+[[component]]
+name = "scroll-area"
+title = "Scroll Area"
+category = "Layout"
+icon = "mouse-scroll"
+description = "Scroll content behind slim bars that match the theme."
+keys = [
+  ["↑ / ↓ / ← / →", "Scroll a little"],
+  ["Page Up / Page Down / Space", "Scroll by most of a page"],
+  ["Home / End", "Go to the start or end"],
+]
+
+[[component]]
+name = "separator"
+title = "Separator"
+category = "Layout"
+icon = "minus"
+description = "Divide groups of content with a line."
+keys = [["Tab / Shift+Tab", "Skip the line, which takes no focus"]]
+
+[[component]]
+name = "dropdown"
+title = "Dropdown"
+category = "Overlays"
+icon = "list-dashes"
+description = "Trigger a menu of actions, checkboxes or radio items."
+keys = [
+  ["↑ / ↓", "Open the menu or move between items"],
+  ["Enter / Space", "Open the menu or activate the highlighted item"],
+  ["Home / End", "Move to the first or last item"],
+  ["Type", "Focus a matching item by name"],
+  ["Tab", "Dismiss the menu"],
+  ["Esc", "Close without changing the selection"],
+]
+
+[[component]]
+name = "context-menu"
+title = "Context Menu"
+category = "Overlays"
+icon = "cursor"
+description = "Offer actions for the thing under the pointer."
+keys = [
+  ["Shift+F10", "Open the menu for the focused area"],
+  ["↑ / ↓", "Move between items"],
+  ["Enter / Space", "Activate the highlighted item"],
+  ["Esc", "Close the menu"],
+]
+
+[[component]]
+name = "popover"
+title = "Popover"
+category = "Overlays"
+icon = "chat"
+description = "Anchor a nonmodal panel to a trigger."
+keys = [
+  ["Enter / Space", "Activate the trigger or the focused action"],
+  ["Esc", "Return to the trigger"],
+]
+
+[[component]]
+name = "hover-card"
+title = "Hover Card"
+category = "Overlays"
+icon = "identification-card"
+description = "Preview what a link leads to."
+keys = [
+  ["Tab / Shift+Tab", "Show the card of the focused link"],
+  ["Esc", "Hide the card"],
+]
+
+[[component]]
+name = "tooltip"
+title = "Tooltip"
+category = "Overlays"
+icon = "chat-teardrop-text"
+description = "Explain a control on hover or keyboard focus."
+keys = [
+  ["Tab / Shift+Tab", "Show the hint of the focused control"],
+  ["Esc", "Hide the hint and keep focus"],
+  ["Enter / Space", "Hide the hint and activate the control"],
+]
+
+[[component]]
+name = "dialog"
+title = "Dialog"
+category = "Overlays"
+icon = "app-window"
+description = "Trap focus in a modal panel until dismissal."
+keys = [
+  ["Enter / Space", "Activate the trigger or the focused action"],
+  ["Esc", "Dismiss and restore focus"],
+]
+
+[[component]]
+name = "drawer"
+title = "Drawer"
+category = "Overlays"
+icon = "sidebar-simple"
+description = "Slide a panel in from an edge of the window."
+keys = [
+  ["Enter / Space", "Activate the trigger or the focused action"],
+  ["Esc", "Close and restore focus"],
+]
+
+[[component]]
+name = "alert-dialog"
+title = "Alert Dialog"
+category = "Overlays"
+icon = "warning"
+description = "Require an explicit decision before a destructive action."
+keys = [
+  ["Tab / Shift+Tab", "Move between actions"],
+  ["Enter / Space", "Activate the trigger or the focused action"],
+  ["Esc", "Cancel and return focus to the trigger"],
+]

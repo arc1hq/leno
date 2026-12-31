@@ -1,0 +1,17 @@
+[package]
+name = "leno"
+description = "Headless UI behaviors and patterns for Rust, with no framework dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/leno"
+readme = "README.md"
+keywords = ["ui", "headless", "accessibility", "components", "state-machine"]
+categories = ["gui", "accessibility"]
+include = ["/src", "/docs", "/examples", "/tests", "/behaviors.md", "/README.md", "/LICENSE-*"]
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "leno-theme"
+description = "Framework-independent colors, type, dimensions and motion for Leno controls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/leno-theme"
+readme = "README.md"
+keywords = ["ui", "theme", "color", "design-tokens"]
+categories = ["gui", "no-std"]
+include = ["/src", "/tests", "/README.md", "/LICENSE-*"]
+
+[lints]
+workspace = true

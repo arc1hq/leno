@@ -1,0 +1,182 @@
+$ leno init
+error: my-app uses neither GPUI nor Rune yet. Choose what draws the components
+  Use GPUI:  leno init --renderer gpui
+  Use Rune:  leno init --renderer rune
+[exit 4]
+
+$ leno init --renderer gpui --dry-run
+  create  src/ui/style.rs
+  create  src/ui/theme.rs   your colors and sizes
+  create  src/ui/mod.rs
+  edit    src/main.rs       mod ui;
+  edit    Cargo.toml        + gpui 0.3.0, gpui_platform 0.3.0, leno-theme 0.1.0
+  create  leno.lock
+
+Dry run. Nothing was written.
+
+$ leno init --renderer gpui
+  create  src/ui/style.rs
+  create  src/ui/theme.rs   your colors and sizes
+  create  src/ui/mod.rs
+  edit    src/main.rs       mod ui;
+  edit    Cargo.toml        + gpui 0.3.0, gpui_platform 0.3.0, leno-theme 0.1.0
+  create  leno.lock
+
+Leno 0.1.0 is set up for GPUI.
+
+Next: leno add button
+
+$ cat Cargo.toml
+[package]
+name = "my-app"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.leno]
+renderer = "gpui"
+path = "src/ui"
+
+[dependencies]
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform = { version = "0.3.0", features = ["x11"] }
+leno-theme = "=0.1.0"
+
+$ cat src/main.rs
+mod ui;
+
+fn main() {}
+
+$ cat src/ui/mod.rs
+#![allow(
+    dead_code,
+    missing_docs,
+    unreachable_pub,
+    unused_imports,
+    unused_macros,
+    clippy::nursery,
+    clippy::pedantic,
+    reason = "copied components"
+)]
+
+pub mod style;
+pub mod theme;
+
+pub use style::Theme;
+pub use theme::theme;
+
+$ leno init
+my-app already uses Leno 0.1.0 (GPUI, src/ui). Nothing to do.
+
+$ leno add button
+  create  src/ui/button.rs
+  create  src/ui/controls.rs   needed by button
+  edit    src/ui/mod.rs        2 modules
+  edit    Cargo.toml           + leno-gpui 0.1.0
+  edit    leno.lock
+
+Added button 0.1.0. Docs: https://leno.rs/components/gpui/button
+
+$ leno add button
+button 0.1.0 is already here.
+
+$ leno add select button-group
+  create  src/ui/select.rs
+  create  src/ui/button_group.rs
+  edit    src/ui/mod.rs   2 modules
+  edit    leno.lock
+
+Added select and button-group 0.1.0. Docs:
+  https://leno.rs/components/gpui/select
+  https://leno.rs/components/gpui/button-group
+
+$ cat leno.lock
+# Written by leno. Commit this file. Do not edit it by hand.
+schema = 1
+renderer = "gpui"
+
+[registry.leno]
+version = "0.1.0"
+
+[[item]]
+name = "button"
+requested = true
+needs = ["controls", "style", "theme"]
+crates = [{ name = "leno-gpui", version = "0.1.0" }]
+files = [{ path = "button.rs", sha256 = "508bf6a1ab59262463049ae3637e23c3a3b8171b2a0034482415197c2b469a34", module = { public = true, exports = ["button"] } }]
+
+[[item]]
+name = "button-group"
+requested = true
+needs = ["button"]
+files = [{ path = "button_group.rs", sha256 = "a1ca9ad9c5debed5ed4bc707af804d28fe1a649a19ccb32b65255df0e8b4e861", module = { public = true } }]
+
+[[item]]
+name = "controls"
+needs = ["style"]
+files = [{ path = "controls.rs", sha256 = "efd43a2f6a1a9d9fbcd002f0b1b2d5b364df6bdf4c9fb837c0b273b878556a01", module = { public = false, exports = ["Controls"] } }]
+
+[[item]]
+name = "select"
+requested = true
+needs = ["style"]
+files = [{ path = "select.rs", sha256 = "42894eee8d0df6e5945663bb4d3a97ad41023a7d632e74ae8e12e60cba354ad7", module = { public = true, exports = ["Select"] } }]
+
+[[item]]
+name = "style"
+needs = ["theme"]
+crates = [{ name = "gpui", version = "0.3.0", default_features = false }, { name = "gpui_platform", version = "0.3.0", features = ["x11"], when = "new-app" }, { name = "leno-theme", version = "=0.1.0" }]
+files = [{ path = "style.rs", sha256 = "6962c6ea3b8520052a81775bfca17beb10e0ac065b6cf951e7dcbabac5803a0e", module = { public = true, exports = ["Theme"] } }]
+
+[[item]]
+name = "theme"
+needs = ["style"]
+files = [{ path = "theme.rs", sha256 = "fb8c13501625916105f7fd274940df5a9225a7f7a30d32c19bc5d443fc749723", module = { public = true, exports = ["theme"] } }]
+
+$ leno add button
+button 0.1.0 is already here. You edited src/ui/button.rs.
+See your edits:  leno diff button
+Start over:      leno add button --overwrite
+
+$ leno list
+Leno 0.1.0, GPUI, src/ui
+
+Installed
+  button             edited
+  button-group
+  select
+  with them: controls, style, theme (edited)
+
+Forms
+  ticker             What ticker does.
+
+$ leno diff
+  src/ui/button.rs   +1 -1
+  src/ui/theme.rs    +1 -1
+
+See one:  leno diff button
+
+$ leno diff button
+--- button 0.1.0
++++ src/ui/button.rs
+@@ -1,7 +1,7 @@
+ use super::style::Theme;
+ 
+ pub fn button(theme: &Theme) -> u32 {
+-    let height = 28;
++    let height = 26;
+     theme.size + height
+ }
+
+$ leno diff select
+No edits in select.
+
+$ leno add button --overwrite
+  replace  src/ui/button.rs   your edits are gone
+
+Added button 0.1.0. Docs: https://leno.rs/components/gpui/button
+
+$ leno diff
+  src/ui/theme.rs   +1 -1
+
+See one:  leno diff theme
+
