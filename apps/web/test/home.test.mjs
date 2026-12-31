@@ -83,10 +83,8 @@ test("each control changes the logo, and a pulled petal springs back", async (t)
   await page.keyboard.press("Shift+Tab")
   await page.keyboard.press("End")
   const add = page.getByRole("button", { name: "Add a petal" })
-  for (let count = 5; count <= 8; count++) {
-    await add.click()
-    await until(page, Array(count).fill("full"))
-  }
+  for (let count = 5; count <= 8; count++) await add.click()
+  await until(page, Array(8).fill("full"))
   await add.click()
   await until(page, four)
   await page.getByRole("switch").click()

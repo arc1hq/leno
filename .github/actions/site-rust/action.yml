@@ -1,0 +1,70 @@
+# Gets what the site takes from the Rust code: the live previews and the API docs. Needs Node, and no packages.
+# They stay in caches, and are only built again when that code changed.
+name: Rust parts of the site
+description: Build the live previews and the API docs, or take them from a cache
+
+inputs:
+  api:
+    description: Whether to include the API docs
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: keys
+      shell: bash
+      run: .github/actions/site-rust/keys.sh >> "$GITHUB_OUTPUT"
+    - name: Find the previews
+      id: previews
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/web-wasm
+        key: ${{ steps.keys.outputs.previews }}
+    - name: Find the API docs
+      id: api
+      if: inputs.api == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/site-api/doc
+        key: ${{ steps.keys.outputs.api }}
+
+    - name: Install Rust
+      if: steps.previews.outputs.cache-hit != 'true' || (inputs.api == 'true' && steps.api.outputs.cache-hit != 'true')
+      shell: bash
+      run: release/rust.sh --component clippy --target wasm32-unknown-unknown
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      if: steps.previews.outputs.cache-hit != 'true' || (inputs.api == 'true' && steps.api.outputs.cache-hit != 'true')
+      with:
+        shared-key: site
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - name: Build the previews
+      if: steps.previews.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: apps/web
+      run: |
+        cargo clippy --locked -p leno-preview -p leno-gpui-preview -p leno-guides --target wasm32-unknown-unknown -- -D warnings
+        # The version the build asks for. Finishes at once when the cache holds it.
+        version=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/[^0-9.]/, ""); print}' ../../Cargo.lock)
+        cargo install wasm-bindgen-cli --locked --version "$version"
+        npm run previews
+    # Before the tests, so that a failing test does not cost these minutes again.
+    - name: Keep the previews
+      if: steps.previews.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/web-wasm
+        key: ${{ steps.previews.outputs.cache-primary-key }}
+
+    - name: Build the API docs
+      if: inputs.api == 'true' && steps.api.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: apps/web
+      env:
+        RUSTDOCFLAGS: -D warnings
+      run: npm run api
+    - name: Keep the API docs
+      if: inputs.api == 'true' && steps.api.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: target/site-api/doc
+        key: ${{ steps.api.outputs.cache-primary-key }}

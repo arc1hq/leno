@@ -1,7 +1,7 @@
 // Adds the Rust API docs to a built site. Build that with LENO_API=1, so that its pages link to them.
 // Rustdoc includes the source, so publish this only once the source is public.
 import { execFileSync } from "node:child_process"
-import { cpSync, rmSync } from "node:fs"
+import { cpSync, existsSync, rmSync } from "node:fs"
 
 const target = "../../target/site-api"
 // Pages of deleted items stay behind otherwise.
@@ -15,4 +15,4 @@ execFileSync(
   ],
   { stdio: "inherit" },
 )
-cpSync(target + "/doc", "dist/client/api", { recursive: true })
+if (existsSync("dist/client")) cpSync(target + "/doc", "dist/client/api", { recursive: true })

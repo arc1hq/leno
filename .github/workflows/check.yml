@@ -133,14 +133,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust
-        run: release/rust.sh --component clippy --target wasm32-unknown-unknown
+        run: release/rust.sh --component rustfmt,clippy --target wasm32-unknown-unknown
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/libraries
+          key: libraries-${{ hashFiles('release/libraries.sh') }}
       - name: Install the window libraries
-        run: |
-          # Indexing the manuals takes longer than the libraries.
-          sudo rm -f /var/lib/man-db/auto-update
-          libraries=(libfontconfig-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev)
-          install=(sudo apt-get install -y -qq --no-install-recommends "${libraries[@]}")
-          "${install[@]}" || { sudo apt-get update -qq && "${install[@]}"; }
+        run: release/libraries.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ matrix.kit }}-${{ matrix.part }}
@@ -176,9 +175,36 @@ jobs:
           if [[ $KIT == gpui ]]; then crates+=(leno leno-theme leno-cli); fi
           release/msrv.sh "${crates[@]}"
 
-  site:
+  # Builds the Rust parts once, for the jobs below. Seconds, unless that code changed.
+  previews:
+    name: site (rust)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/site-rust
+        with:
+          api: ${{ !github.event.repository.private }}
+
+  # Each job builds the pages itself, which is faster than handing them over. Together they run every test file.
+  site:
+    name: site (${{ matrix.name }})
+    needs: previews
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: host, tests: docs dist prefetch }
+          - { name: home, tests: home gpui-focus }
+          - { name: controls, tests: controls gpui }
+          - { name: pages, tests: guides navigation site }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -186,4 +212,31 @@ jobs:
       - uses: ./.github/actions/build-site
         with:
           api: ${{ !github.event.repository.private }}
-          test: true
+          upload: false
+      - name: Test
+        working-directory: apps/web
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          # The machine has Chrome, and so every library that Chromium needs.
+          npx --no-install playwright install --only-shell chromium
+          read -ra tests <<<"$TESTS"
+          npm test -- "${tests[@]}"
+      - name: Check that a job runs every test file
+        if: matrix.name == 'host'
+        run: |
+          for file in apps/web/test/*.test.mjs; do
+            name=$(basename "$file" .test.mjs)
+            grep -qE "tests: .*\b$name\b" .github/workflows/check.yml || { echo "::error::No job runs $file"; exit 1; }
+          done
+      - name: Check the types
+        if: matrix.name == 'host'
+        run: npm run typecheck --prefix apps/web
+      # Cloudflare's own server, on this machine: headers, redirects, 404s and every page of the sitemap.
+      - name: Test it as it will be served
+        if: matrix.name == 'host'
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          npm ci --ignore-scripts --prefix apps/web/deploy
+          apps/web/deploy/test.sh

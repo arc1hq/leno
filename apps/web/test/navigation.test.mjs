@@ -438,16 +438,12 @@ test("an unknown address shows the 404 page with a way back", async (t) => {
 })
 
 const flower = (page) => page.locator(".missing g").last().locator("path").first().getAttribute("transform")
-const settled = (page) =>
-  page.waitForFunction(() => {
-    const now = document.querySelector(".missing svg").innerHTML
-    const same = now === window.before
-    window.before = now
-    return same
-  }, undefined, { polling: 150, timeout: 15_000 })
+// Long enough for it to come to rest.
+const settled = (page) => page.clock.runFor(9000)
 
 test("the 404 flower spins by hand, wind, keyboard and links, and comes to rest as the logo", async (t) => {
   const { page } = await setup(t)
+  await page.clock.install()
   await page.goto("http://leno.localhost/missing")
   const button = page.getByRole("button", { name: "Spin the flower" })
   await settled(page)

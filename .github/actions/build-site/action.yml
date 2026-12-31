@@ -1,16 +1,14 @@
-# Builds apps/web and uploads it as the artifact "site". Used by check.yml and site.yml.
-# The pages take seconds. The live previews and the API docs come from the Rust code and take minutes, so they stay in
-# caches and are only built again when that code changed.
+# Builds apps/web into apps/web/dist/client. Used by check.yml and site.yml. Takes seconds, except for site-rust.
 name: Build site
-description: Build the site, and upload it as the artifact "site"
+description: Build the site, and upload it
 
 inputs:
   api:
     description: Whether to include the API docs. They hold the full source, so only a public repo may.
     required: true
-  test:
-    description: Whether to run the browser tests too
-    default: "false"
+  upload:
+    description: Whether to keep the site as the artifact "site"
+    default: "true"
 
 runs:
   using: composite
@@ -25,90 +23,21 @@ runs:
     - name: Install the packages
       shell: bash
       run: npm ci --prefix apps/web
-    - id: keys
-      shell: bash
-      run: .github/actions/build-site/keys.sh >> "$GITHUB_OUTPUT"
-    - name: Find the previews
-      id: previews
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - uses: ./.github/actions/site-rust
       with:
-        path: target/web-wasm
-        key: ${{ steps.keys.outputs.previews }}
-    - name: Find the API docs
-      id: api
-      if: inputs.api == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: target/site-api/doc
-        key: ${{ steps.keys.outputs.api }}
-
-    - name: Install Rust
-      if: steps.previews.outputs.cache-hit != 'true' || (inputs.api == 'true' && steps.api.outputs.cache-hit != 'true')
-      shell: bash
-      run: release/rust.sh --component clippy --target wasm32-unknown-unknown
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      if: steps.previews.outputs.cache-hit != 'true' || (inputs.api == 'true' && steps.api.outputs.cache-hit != 'true')
-      with:
-        shared-key: site
-        save-if: ${{ github.ref == 'refs/heads/main' }}
-    - name: Build the previews
-      if: steps.previews.outputs.cache-hit != 'true'
-      shell: bash
-      working-directory: apps/web
-      run: |
-        cargo clippy --locked -p leno-preview -p leno-gpui-preview -p leno-guides --target wasm32-unknown-unknown -- -D warnings
-        # The version the build asks for. Finishes at once when the cache holds it.
-        version=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/[^0-9.]/, ""); print}' ../../Cargo.lock)
-        cargo install wasm-bindgen-cli --locked --version "$version"
-        npm run previews
-    # Before the tests, so that a failing test does not cost these minutes again.
-    - name: Keep the previews
-      if: steps.previews.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: target/web-wasm
-        key: ${{ steps.previews.outputs.cache-primary-key }}
-
+        api: ${{ inputs.api }}
     - name: Build the pages
       shell: bash
       working-directory: apps/web
       env:
         LENO_API: ${{ inputs.api == 'true' && '1' || '' }}
       run: npm run build
-    - name: Build the API docs
+    - name: Add the API docs
       if: inputs.api == 'true'
       shell: bash
-      working-directory: apps/web
-      env:
-        FOUND: ${{ steps.api.outputs.cache-hit }}
-        RUSTDOCFLAGS: -D warnings
-      run: if [[ $FOUND == true ]]; then cp -R ../../target/site-api/doc dist/client/api; else npm run api; fi
-    - name: Keep the API docs
-      if: inputs.api == 'true' && steps.api.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: target/site-api/doc
-        key: ${{ steps.api.outputs.cache-primary-key }}
-
-    - name: Test
-      if: inputs.test == 'true'
-      shell: bash
-      working-directory: apps/web
-      run: |
-        npm run typecheck
-        # The machine has Chrome, and so every library that Chromium needs.
-        npx --no-install playwright install --only-shell chromium
-        npm test
-    # Cloudflare's own server, on this machine: headers, redirects, 404s and every page of the sitemap.
-    - name: Test it as it will be served
-      if: inputs.test == 'true'
-      shell: bash
-      env:
-        PRIVATE: ${{ inputs.api != 'true' }}
-      run: |
-        npm ci --ignore-scripts --prefix apps/web/deploy
-        apps/web/deploy/test.sh
+      run: cp -R target/site-api/doc apps/web/dist/client/api
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: inputs.upload == 'true'
       with:
         name: site
         path: apps/web/dist/client
