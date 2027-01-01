@@ -47,10 +47,15 @@
 | Badge | [`Badge`](./api/leno_rune_ui/badge/struct.Badge.html) | [`Badge`](./api/leno_gpui_ui/badge/struct.Badge.html) |
 | Kbd | [`Kbd`](./api/leno_rune_ui/kbd/struct.Kbd.html) | [`Kbd`](./api/leno_gpui_ui/kbd/struct.Kbd.html) |
 | Table | [`Table`](./api/leno_rune_ui/table/struct.Table.html) | [`Table`](./api/leno_gpui_ui/table/struct.Table.html) |
+| Week View | [`WeekView`](./api/leno_rune_ui/week_view/struct.WeekView.html) | [`WeekView`](./api/leno_gpui_ui/week_view/struct.WeekView.html) |
+| Board | [`Board`](./api/leno_rune_ui/board/struct.Board.html) | [`Board`](./api/leno_gpui_ui/board/struct.Board.html) |
+| Swipe Actions | [`SwipeActions`](./api/leno_rune_ui/swipe_actions/struct.SwipeActions.html) | [`SwipeActions`](./api/leno_gpui_ui/swipe_actions/struct.SwipeActions.html) |
+| Sortable | [`Sortable`](./api/leno_rune_ui/sortable/struct.Sortable.html) | [`Sortable`](./api/leno_gpui_ui/sortable/struct.Sortable.html) |
 | Accordion | [`Accordion`](./api/leno_rune_ui/accordion/struct.Accordion.html) | [`Accordion`](./api/leno_gpui_ui/accordion/struct.Accordion.html) |
 | Collapsible | [`Collapsible`](./api/leno_rune_ui/collapsible/struct.Collapsible.html) | [`Collapsible`](./api/leno_gpui_ui/collapsible/struct.Collapsible.html) |
 | Resizable | [`Resizable`](./api/leno_rune_ui/resizable/struct.Resizable.html) | [`Resizable`](./api/leno_gpui_ui/resizable/struct.Resizable.html) |
 | Scroll area | [`ScrollArea`](./api/leno_rune_ui/scroll_area/struct.ScrollArea.html) | [`ScrollArea`](./api/leno_gpui_ui/scroll_area/struct.ScrollArea.html) |
+| Canvas | [`Canvas`](./api/leno_rune_ui/canvas/struct.Canvas.html) | [`Canvas`](./api/leno_gpui_ui/canvas/struct.Canvas.html) |
 | Separator | [`Separator`](./api/leno_rune_ui/separator/struct.Separator.html) | [`Separator`](./api/leno_gpui_ui/separator/struct.Separator.html) |
 | Dropdown | [`Menu`](./api/leno_rune_ui/dropdown/struct.Menu.html) | [`Menu`](./api/leno_gpui_ui/dropdown/struct.Menu.html) |
 | Context menu | [`ContextMenu`](./api/leno_rune_ui/context_menu/struct.ContextMenu.html) | [`ContextMenu`](./api/leno_gpui_ui/context_menu/struct.ContextMenu.html) |
