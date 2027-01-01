@@ -146,6 +146,8 @@ pub fn control<S: 'static>(
     if disabled || area.read_only {
         return element.disabled(disabled);
     }
+    // The thumb takes focus. Letting go of it first would close a popover around it.
+    let element = element.preserve_focus_on_press(true);
     element.on_drag(move |s: &mut S, drag: &mut Drag, tx| {
         let at = [along(drag.x, drag.w), along(drag.y, drag.h)];
         let event = match drag.phase {
