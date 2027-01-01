@@ -5,6 +5,7 @@ mod display;
 mod feedback;
 mod fields;
 mod inputs;
+mod journey;
 mod lists;
 mod moves;
 #[path = "../../moving.rs"]
@@ -15,7 +16,10 @@ mod plans;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
+mod values;
 mod workspace;
+
+use std::cell::Cell;
 
 use leno_rune_ui as ui;
 use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, theme};
@@ -43,8 +47,10 @@ pub struct State {
     selected: &'static str,
     pub fields: fields::Fields,
     pub inputs: inputs::Inputs,
+    pub journey: journey::Journey,
     pub lists: lists::Lists,
     pub overlays: overlays::Overlays,
+    pub values: values::Values,
     pub workspace: workspace::Workspace,
     pub plans: plans::Plans,
     pub moves: moves::Moves,
@@ -52,6 +58,8 @@ pub struct State {
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
+    /// The width of the stage, for demos that have a narrow form.
+    width: Cell<f32>,
 }
 
 type Demo = (&'static str, fn(&State) -> El);
@@ -107,6 +115,12 @@ const DEMOS: &[Demo] = &[
     ("sortable", moves::sortable),
     ("swipe-actions", moves::swipe_actions),
     ("canvas", diagram::canvas),
+    ("rating", values::rating),
+    ("color-picker", values::color_picker),
+    ("editable", values::editable),
+    ("pagination", journey::pagination),
+    ("stepper", journey::stepper),
+    ("timeline", journey::timeline),
 ];
 
 impl State {
@@ -124,8 +138,10 @@ impl State {
             selected: samples::ROLES[0],
             fields: fields::Fields::default(),
             inputs: inputs::Inputs::default(),
+            journey: journey::Journey::default(),
             lists: lists::Lists::default(),
             overlays: overlays::Overlays::default(),
+            values: values::Values::default(),
             workspace: workspace::Workspace::default(),
             plans: plans::Plans::default(),
             moves: moves::Moves::default(),
@@ -133,6 +149,7 @@ impl State {
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
+            width: Cell::default(),
         }
     }
 
@@ -197,7 +214,8 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     true
 }
 
-pub fn view(s: &State, _: &mut Cx<State>) -> El {
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    s.width.set(cx.window_size().0);
     leno_rune::overlay::root(
         col()
             .w_full()

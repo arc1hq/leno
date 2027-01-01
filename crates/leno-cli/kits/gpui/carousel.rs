@@ -196,7 +196,12 @@ impl Carousel {
             (false, false) => el,
         };
         let dots = self.dots.then(|| {
-            let root = flow(div().flex().items_center());
+            let key = part("dots");
+            let root = flow(div().flex().items_center())
+                .debug_selector(move || key.to_string())
+                .min_w_0()
+                // Many dots take more lines in a narrow carousel.
+                .when(!vertical, |el| el.flex_wrap().justify_center());
             shown.dots(part("dots"), "Slides", root, |dot, on| {
                 let color = if on { t.ink } else { t.choice_edge };
                 dot.flex()
@@ -224,6 +229,7 @@ impl Carousel {
         });
         (self.dots || play.is_some()).then(|| {
             flow(div().flex().items_center())
+                .max_w_full()
                 .gap(px(SPACE.inline))
                 .children(dots)
                 .children(play)

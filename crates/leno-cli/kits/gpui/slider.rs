@@ -119,7 +119,6 @@ impl Slider {
                     el.w_full().h(px(m.thumb))
                 }
             })
-            .when(model.is_disabled(), |el| el.opacity(DISABLED))
             .child(self.track(model, vertical))
             .children((0..model.values().len()).map(|at| {
                 let thumb = self.thumb(model, at, vertical, window);
@@ -166,11 +165,16 @@ impl Slider {
         };
         let range = restyle(range, &self.range_style);
         let edge = px((m.thumb - m.track) / 2.);
-        let track = div().absolute().rounded_full().bg(t.well).shadow(vec![
-            BoxShadow::new(px(0.), px(1.), t.groove)
-                .blur_radius(px(1.))
-                .inset(),
-        ]);
+        let track = div()
+            .absolute()
+            .rounded_full()
+            .bg(t.well)
+            .shadow(vec![
+                BoxShadow::new(px(0.), px(1.), t.groove)
+                    .blur_radius(px(1.))
+                    .inset(),
+            ])
+            .when(model.is_disabled(), |el| el.opacity(DISABLED));
         let track = if vertical {
             track.left(edge).w(px(m.track)).h_full()
         } else {
@@ -213,7 +217,11 @@ impl Slider {
             ])
             .when(live && !ringed, |el| {
                 el.group_hover(group.clone(), |s| s.border_color(t.thumb_edge_hover))
-            });
+            })
+            .when(model.is_disabled(), |el| el.opacity(DISABLED));
+        // GPUI fades each part on its own, so the track would show through the face.
+        let back =
+            (model.is_disabled()).then(|| div().absolute().inset_0().rounded_full().bg(t.bg));
         let f = model.fraction(at).unwrap_or_default();
         let shift = px(m.inset() * (1. - 2. * f) - m.hit() / 2.);
         let text = self.text.as_ref().zip(model.values().get(at).copied());
@@ -237,6 +245,11 @@ impl Slider {
                 }
             })
             .when(ringed, |el| el.child(halo))
-            .child(restyle(face, &self.thumb_style))
+            .child(
+                div()
+                    .relative()
+                    .children(back)
+                    .child(restyle(face, &self.thumb_style)),
+            )
     }
 }

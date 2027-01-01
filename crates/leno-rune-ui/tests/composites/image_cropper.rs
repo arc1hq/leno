@@ -199,3 +199,22 @@ fn controls_mirror_and_a_round_dark_cropper_draws() {
     assert!(left(&rt, "photo-zoom-thumb-0") > left(&rt, "photo-zoom") + 50.0);
     assert!(close(rect(&rt, "photo-frame")[0], frame[0]));
 }
+
+#[test]
+fn a_drag_that_was_disabled_does_not_come_back() {
+    let mut rt = open();
+    let frame = rect(&rt, "photo-frame");
+    let (x, y) = center(&rt, "photo-frame");
+    down(&mut rt, (x, y));
+    slide(&mut rt, (x + 40.0, y));
+    change(&mut rt, |s| s.options.disabled = true);
+    rt.frame(1.0);
+    assert!(rt.presented("photo-thirds").is_none());
+    assert!(close(rect(&rt, "photo-frame")[0], frame[0]));
+    up(&mut rt, (x + 40.0, y));
+    change(&mut rt, |s| s.options.disabled = false);
+    rt.frame(1.0);
+    assert!(rt.presented("photo-thirds").is_none());
+    assert!(close(rect(&rt, "photo-frame")[0], frame[0]));
+    assert_eq!(rt.state.crop, START);
+}

@@ -4,7 +4,7 @@
 //! [`Model`] in app state. The app keeps the files and the messages.
 
 use super::button::ButtonKind;
-use super::controls::{ButtonSize, Controls, Status};
+use super::controls::{ButtonSize, Controls};
 use super::field::Field;
 use super::field_box::{Look, field_box};
 use super::file_input::{
@@ -13,7 +13,7 @@ use super::file_input::{
 use super::icons;
 use super::style::{Part, Theme, disable_if, label, restyle};
 use super::textarea::text;
-use super::theme::{Density, SPACE};
+use super::theme::{DISABLED, Density, SPACE};
 use super::token_input::{IconOf, TokenText, chips};
 use leno_rune::composer::{Options, Shown};
 use rune::{Align, El, ScrollSpec, Tx, col, row};
@@ -119,7 +119,8 @@ impl<'a, S: 'static> Composer<'a, S> {
         self
     }
 
-    /// Add a control of your own to the start of the row below the text.
+    /// Add a control of your own to the start of the row below the text. Disable it
+    /// yourself when you disable the composer.
     pub fn start(mut self, control: El) -> Self {
         self.start.push(control);
         self
@@ -198,18 +199,25 @@ impl<'a, S: 'static> Composer<'a, S> {
         let surface = field_box(&t, line, model.key(), look)
             .label(self.field.name())
             .radius(t.radii.xl);
+        // Each part dims itself, and your own controls in the box stay as they are.
+        let surface = if self.field.disabled {
+            let edge = t.field_edge;
+            surface.border(1.0, edge.alpha(edge.a * DISABLED))
+        } else {
+            surface
+        };
         let surface = restyle(surface, self.box_style)
             .children(self.attached(&t, &shown))
             .child(self.text(&t, model, &shown))
             .child(self.bar(&t, &shown))
             .children(model.dragged().map(|over| self.veil(&t, over)));
-        let root = col()
+        let message = self.field.message_line(&t);
+        col()
             .w_full()
             .min_w(0.0)
             .gap(SPACE.inline)
             .child(shown.field(surface))
-            .children(self.field.message_line(&t));
-        disable_if(root, self.field.disabled)
+            .children(message.map(|line| disable_if(line, self.field.disabled)))
     }
 
     fn attached(&self, t: &Theme, shown: &Shown<S>) -> Option<El> {
@@ -222,7 +230,8 @@ impl<'a, S: 'static> Composer<'a, S> {
         let rows = self.files.rows(&t, shown.files());
         let rows = rows.into_iter().map(|row| row.w(m.file).shrink());
         let list = row().label("Files").w_full().flex_wrap().gap(m.gap);
-        Some(shown.files().list(list).children(rows))
+        let list = shown.files().list(list).children(rows);
+        Some(disable_if(list, self.field.disabled))
     }
 
     fn text(&mut self, t: &Theme, model: &Model, shown: &Shown<S>) -> El {
@@ -238,13 +247,14 @@ impl<'a, S: 'static> Composer<'a, S> {
             .max_h(font.line_height * rows)
             .scroll(ScrollSpec::default())
             .child(restyle(shown.text(editor), self.bind));
-        col()
+        let around = col()
             // Files that come and go above it leave its scroll position.
             .key(format!("{}-text", model.key()))
             .w_full()
             .px(SPACE.tight)
             .pt(SPACE.tight)
-            .child(viewport)
+            .child(viewport);
+        disable_if(around, self.field.disabled)
     }
 
     fn bar(&mut self, t: &Theme, shown: &Shown<S>) -> El {
@@ -256,6 +266,7 @@ impl<'a, S: 'static> Composer<'a, S> {
         // The binding gives each button its key.
         let attach = self.rules.is_some().then(|| {
             let (kind, symbol) = (ButtonKind::Ghost, &icons::PAPERCLIP);
+            let controls = controls.disabled(self.field.disabled);
             let face = controls.symbol_button("", "Attach files", kind, symbol);
             shown.files().choose(face)
         });
@@ -264,13 +275,7 @@ impl<'a, S: 'static> Composer<'a, S> {
             Some(_) => ("Stop", &icons::STOP_FILL),
             None => ("Send", &icons::ARROW_UP),
         };
-        // A disabled composer is dim as a whole.
-        let status = if self.field.disabled {
-            Status::Enabled
-        } else {
-            shown.status()
-        };
-        let controls = controls.status(status);
+        let controls = controls.status(shown.status());
         let face = controls.symbol_button("", name, ButtonKind::Primary, symbol);
         let on_stop = move |s: &mut S, tx: &mut Tx| {
             if let Some(stop) = &stop {

@@ -61,6 +61,8 @@ struct State {
     key: String,
     rules: RefCell<Rules>,
     files: RefCell<Vec<String>>,
+    /// The files with a button that removes them.
+    removable: RefCell<Vec<String>>,
     home: RefCell<Option<String>>,
     disabled: Cell<bool>,
     /// The file that contains focus.
@@ -103,6 +105,7 @@ impl FileInput {
             key: key.into(),
             rules: RefCell::default(),
             files: RefCell::default(),
+            removable: RefCell::default(),
             home: RefCell::default(),
             disabled: Cell::default(),
             holding: RefCell::default(),
@@ -159,15 +162,15 @@ impl FileInput {
     fn keep_files(&self, files: &[String], home: Option<&str>) {
         let state = &self.0;
         let before = state.files.replace(files.to_vec());
+        let removable = !state.removable.take().is_empty();
         let mut holding = state.holding.borrow_mut();
         let lost = holding.take_if(|key| !files.contains(key));
         let focus = lost.map(|lost| {
             let at = before.iter().position(|key| *key == lost);
             let next = at.and_then(|at| files.get(at)).or(files.last());
-            match (next, home) {
-                (Some(key), _) => self.remove_key(key),
-                (None, Some(home)) => home.to_owned(),
-                (None, None) => self.choose_key(),
+            match next.filter(|_| removable) {
+                Some(key) => self.remove_key(key),
+                None => home.map_or_else(|| self.choose_key(), ToOwned::to_owned),
             }
         });
         let took = files.len() > before.len() || before.iter().any(|key| !files.contains(key));
@@ -392,6 +395,8 @@ impl<S: 'static> Shown<S> {
         on_remove: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
         let element = element.key(self.input.remove_key(key));
+        let removable = &self.input.0.removable;
+        removable.borrow_mut().push(key.to_owned());
         let input = self.input.clone();
         button::bind(element, self.status(), move |s: &mut S, tx| {
             input.goes_home(tx);
@@ -400,19 +405,27 @@ impl<S: 'static> Shown<S> {
     }
 
     /// Bind the button that tries a failed file again. Name it after the file. It may go
-    /// away when pressed: focus moves to the button that removes the file.
+    /// away when pressed: focus moves to the button that removes the file, or
+    /// without one to where it goes after the last file.
     pub fn retry(
         &self,
         element: El,
         key: &str,
         on_retry: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
-        let (item, remove) = (self.item_key(key), self.input.remove_key(key));
+        let (item, file) = (self.item_key(key), key.to_owned());
         let element = element.key(format!("{}-retry-{key}", self.input.0.key));
         let input = self.input.clone();
         button::bind(element, self.status(), move |s: &mut S, tx| {
             if !input.goes_home(tx) && tx.focus_within(&item) {
-                tx.focus(remove.clone(), tx.focus_visible());
+                let state = &input.0;
+                let key = if state.removable.borrow().contains(&file) {
+                    input.remove_key(&file)
+                } else {
+                    let home = state.home.borrow().clone();
+                    home.unwrap_or_else(|| input.choose_key())
+                };
+                tx.focus(key, tx.focus_visible());
             }
             on_retry(s, tx);
         })

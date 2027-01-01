@@ -306,6 +306,8 @@ impl ColorPicker {
             }
         };
         let layer = |fill: Background| div().absolute().inset_0().rounded(px(t.radii.md)).bg(fill);
+        // In browsers and on Linux, GPUI mixes two colors wrongly, but not one color
+        // that fades.
         let fade = |angle, from: Color, to: Color| {
             linear_gradient(
                 angle,
@@ -366,7 +368,8 @@ impl ColorPicker {
             .flex_none()
             .w_full()
             .h(px(m.height))
-            .child(layer(fade(across, white, pure)))
+            .child(layer(ink(pure).into()))
+            .child(layer(fade(across, white, white.with_alpha(0.))))
             .child(layer(fade(180., black.with_alpha(0.), black)))
             .child(
                 div()
@@ -430,11 +433,16 @@ impl ColorPicker {
             .mx(px(m.inset()))
             .flex()
             .children(strip.into_iter().map(|[from, to]| {
-                div().flex_1().h_full().bg(linear_gradient(
-                    90.,
-                    linear_color_stop(from, 0.),
-                    linear_color_stop(to, 1.),
-                ))
+                let solid = from.a >= 1. && to.a >= 1.;
+                let (under, start) = if solid {
+                    (from, to.alpha(0.))
+                } else {
+                    (none, from)
+                };
+                let fade =
+                    linear_gradient(90., linear_color_stop(start, 0.), linear_color_stop(to, 1.));
+                let over = div().size_full().bg(fade);
+                div().flex_1().h_full().bg(under).child(over)
             }));
         let colors = div()
             .absolute()

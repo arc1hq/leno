@@ -84,6 +84,12 @@ const controls = {
   "context-menu": ["group", "Clip"],
   "hover-card": ["button", "Grace Hopper"],
   drawer: ["button", "Filters"],
+  rating: ["slider", "Your rating"],
+  "color-picker": ["radio", "Blue"],
+  editable: ["button", "Title"],
+  pagination: ["button", "Next"],
+  stepper: ["button", "Plan"],
+  timeline: ["listitem", "Order placed"],
 }
 
 export async function waitForPreview(page, slug) {

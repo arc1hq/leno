@@ -13,6 +13,8 @@ struct App {
     options: Options,
     /// Keeps the page it has.
     refuses: bool,
+    /// Keeps it without drawing again.
+    silent: bool,
     turns: Vec<usize>,
     pressed: usize,
 }
@@ -67,6 +69,7 @@ fn runtime(pages: Pages, page: usize, change: impl FnOnce(&mut Options)) -> Runt
         carousel: Carousel::new("photos"),
         options,
         refuses: false,
+        silent: false,
         turns: Vec::new(),
         pressed: 0,
     };
@@ -76,7 +79,7 @@ fn runtime(pages: Pages, page: usize, change: impl FnOnce(&mut Options)) -> Runt
         if let Some(page) = page {
             s.turn(page);
         }
-        page.is_some()
+        page.is_some() && !s.silent
     });
     rt.window_focus(true);
     rt.pointer_move(AWAY.0, AWAY.1);
@@ -381,6 +384,37 @@ fn autoplay_turns_pages_starts_over_and_stays_silent() {
     wait(&mut rt, 5.0);
     assert_eq!(rt.state.turns, [2, 0]);
     assert_eq!(rt.take_announcements().len(), 0);
+}
+
+#[test]
+fn autoplay_goes_on_after_an_app_refuses_without_drawing() {
+    let mut rt = runtime(Pages::new(3), 0, autoplay);
+    rt.check_live_only(false);
+    rt.update(|s, _| (s.refuses, s.silent) = (true, true));
+    settle(&mut rt);
+    wait(&mut rt, 5.5);
+    assert_eq!(rt.state.turns, [1]);
+    assert_eq!(rect(&rt, 0)[0], 0.0, "the slides move back");
+    wait(&mut rt, 5.0);
+    assert_eq!(rt.state.turns, [1, 1], "it asks for the same page again");
+    rt.update(|s, _| (s.refuses, s.silent) = (false, false));
+    wait(&mut rt, 5.0);
+    assert_eq!(rt.state.turns, [1, 1, 1]);
+    assert_eq!(rect(&rt, 1)[0], 0.0);
+}
+
+#[test]
+fn autoplay_of_a_late_carousel_waits_its_full_time() {
+    let mut rt = runtime(Pages::new(3), 0, |_| {});
+    wait(&mut rt, 30.0);
+    rt.update(|s, _| {
+        s.carousel = Carousel::new("photos");
+        autoplay(&mut s.options);
+    });
+    wait(&mut rt, 4.5);
+    assert_eq!(rt.state.turns, [0; 0]);
+    wait(&mut rt, 1.0);
+    assert_eq!(rt.state.turns, [1]);
 }
 
 #[test]

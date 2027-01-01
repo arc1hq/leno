@@ -14,6 +14,8 @@ struct App {
     disabled: bool,
     /// Takes no new files.
     refuses: bool,
+    /// Shows no button that removes a file.
+    keeps: bool,
     retried: usize,
 }
 
@@ -49,7 +51,7 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
         shown
             .item(row().label(key.clone()), key, gone())
             .child(shown.retry(button("Retry"), key, |s: &mut App, _| s.retried += 1))
-            .child(shown.remove(button("Remove"), key, gone()))
+            .children((!s.keeps).then(|| shown.remove(button("Remove"), key, gone())))
     });
     let choose = shown.choose(row().label("Choose files").size(20.0, 20.0));
     let field = col()
@@ -87,6 +89,7 @@ impl Test {
             chosen: Vec::new(),
             disabled: false,
             refuses: false,
+            keeps: false,
             retried: 0,
         };
         let rt = Runtime::new(app, view, (480.0, 480.0), Env::default());
@@ -325,6 +328,16 @@ fn focus_stays_in_the_file_after_a_retry() {
     test.press(&[Key::Tab, Key::Tab, Key::Enter]);
     assert_eq!(test.rt.state.retried, 1);
     assert_eq!(test.rt.presented_focus_key(), Some("photos-remove-a.png"));
+}
+
+#[test]
+fn focus_goes_to_the_field_after_a_retry_of_a_file_that_stays() {
+    let mut test = Test::new("retry-keeps", many());
+    test.rt.state.keeps = true;
+    test.drop_files(&["a.png"]);
+    test.press(&[Key::Tab, Key::Tab, Key::Enter]);
+    assert_eq!(test.rt.state.retried, 1);
+    assert_eq!(test.rt.presented_focus_key(), Some("photos-choose"));
 }
 
 #[test]
