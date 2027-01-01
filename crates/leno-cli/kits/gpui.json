@@ -1347,6 +1347,36 @@
       ]
     },
     {
+      "name": "sortable",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "sortable.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Sortable"
+        ]
+      },
+      "needs": [
+        "icons",
+        "popup",
+        "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "spinner",
       "kind": "component",
       "license": "MIT-0",
@@ -1794,6 +1824,7 @@
       },
       "needs": [
         "icons",
+        "popup",
         "scroll-area",
         "style",
         "theme"

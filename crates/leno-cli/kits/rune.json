@@ -1434,6 +1434,38 @@
       ]
     },
     {
+      "name": "sortable",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "sortable.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Sortable"
+        ]
+      },
+      "needs": [
+        "icons",
+        "popup",
+        "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "spinner",
       "kind": "component",
       "license": "MIT-0",
@@ -1921,6 +1953,7 @@
       },
       "needs": [
         "icons",
+        "popup",
         "scroll-area",
         "style",
         "theme"

@@ -15,7 +15,7 @@ use leno_gpui::trigger_menu::{Choice, Popup};
 use super::{
     list_row::{option, option_row},
     menu_row::panel,
-    options::{Options, list_options},
+    options::{Below, Options, list_options},
     popup::GAP,
     style::{Theme, restyle, typography},
     theme::{Density, SPACE, TYPE},
@@ -196,8 +196,13 @@ impl TriggerMenu {
             },
             |base, view| {
                 let base = restyle(base, &panel(t, room.width.as_f32()).style().clone());
+                let below = if state.is_empty() {
+                    Below::Empty
+                } else {
+                    Below::Nothing
+                };
                 self.options
-                    .list(t, base, view, state.area(), most, state.is_empty())
+                    .list(t, base, view, state.area(), most, below)
                     .into_any_element()
             },
             window,

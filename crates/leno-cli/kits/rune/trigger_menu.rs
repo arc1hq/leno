@@ -3,7 +3,7 @@
 //! Suggestions that open at the caret after `@`, `/` or another trigger.
 
 use super::list_row::{LIST_GAP, option, option_row};
-use super::options::{Options, frame};
+use super::options::{Loads, Options, frame};
 use super::popup::{self, surface};
 use super::style::{Part, Theme, label, restyle, text_style};
 use super::theme::{Density, SPACE, TYPE};
@@ -225,6 +225,7 @@ impl<'a> TriggerMenu<'a> {
             (id, &theme),
             model.area(),
             shown.rows(),
+            Loads::default(),
             |row| {
                 let item = items.iter().find(|item| item.key == row.key);
                 entry(&theme, row, item, lit.as_ref() == Some(&row.key))
