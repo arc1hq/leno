@@ -8,8 +8,8 @@ mod theme;
 
 pub use metrics::{
     Avatar, Avatars, Badge, Bar, Board, Buttons, Canvas, Carousel, Chip, ColorPicker, Command,
-    Disclosure, Divider, Drawer, FileInput, HoverCard, Kbd, List, METRICS, Meter, Metrics,
-    ScrollArea, Size, Sizes, Skeleton, Slot, Stars, Stepper, Table, Timeline, Tree,
+    Composer, Disclosure, Divider, Drawer, FileInput, HoverCard, Kbd, List, METRICS, Meter,
+    Metrics, ScrollArea, Size, Sizes, Skeleton, Slot, Stars, Stepper, Table, Timeline, Tree,
 };
 pub use palette::{Color, Palette};
 pub use scale::*;
