@@ -7,6 +7,7 @@
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
+//! | Lay out a calendar | [week] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -54,3 +55,4 @@ pub mod table;
 pub mod toast;
 pub mod tooltip;
 pub mod tree;
+pub mod week;
