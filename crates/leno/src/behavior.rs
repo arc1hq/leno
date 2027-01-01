@@ -40,5 +40,6 @@ pub mod swipe_actions;
 pub mod transfer;
 pub mod tree_collection;
 pub mod tree_reorder;
+pub mod trigger;
 pub mod typeahead;
 pub mod viewport;
