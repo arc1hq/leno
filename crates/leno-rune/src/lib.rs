@@ -7,6 +7,7 @@ pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
 pub mod button;
+pub mod carousel;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
@@ -14,6 +15,8 @@ pub mod dialog;
 pub mod disclosure;
 pub mod drawer;
 pub mod dropdown;
+mod errand;
+pub mod file_input;
 pub mod hover_card;
 pub mod input;
 pub mod label;
