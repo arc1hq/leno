@@ -27,6 +27,11 @@
 | Password input | [`PasswordInput`](./api/leno_rune_ui/password_input/struct.PasswordInput.html) | [`PasswordInput`](./api/leno_gpui_ui/password_input/struct.PasswordInput.html) |
 | Number input | [`NumberInput`](./api/leno_rune_ui/number_input/struct.NumberInput.html) | [`NumberInput`](./api/leno_gpui_ui/number_input/struct.NumberInput.html) |
 | OTP input | [`OtpInput`](./api/leno_rune_ui/otp_input/struct.OtpInput.html) | [`OtpInput`](./api/leno_gpui_ui/otp_input/struct.OtpInput.html) |
+| Calendar | [`Calendar`](./api/leno_rune_ui/calendar/struct.Calendar.html) | [`Calendar`](./api/leno_gpui_ui/calendar/struct.Calendar.html) |
+| Date picker | [`DatePicker`](./api/leno_rune_ui/date_picker/struct.DatePicker.html) | [`DatePicker`](./api/leno_gpui_ui/date_picker/struct.DatePicker.html) |
+| Date input | [`DateInput`](./api/leno_rune_ui/date_input/struct.DateInput.html) | [`DateInput`](./api/leno_gpui_ui/date_input/struct.DateInput.html) |
+| Time input | [`TimeInput`](./api/leno_rune_ui/time_input/struct.TimeInput.html) | [`TimeInput`](./api/leno_gpui_ui/time_input/struct.TimeInput.html) |
+| Wheel picker | [`WheelPicker`](./api/leno_rune_ui/wheel_picker/struct.WheelPicker.html) | [`WheelPicker`](./api/leno_gpui_ui/wheel_picker/struct.WheelPicker.html) |
 | Textarea | [`Textarea`](./api/leno_rune_ui/textarea/struct.Textarea.html) | [`Textarea`](./api/leno_gpui_ui/textarea/struct.Textarea.html) |
 | Composer | [`Composer`](./api/leno_rune_ui/composer/struct.Composer.html) | [`Composer`](./api/leno_gpui_ui/composer/struct.Composer.html) |
 | Token input | [`TokenInput`](./api/leno_rune_ui/token_input/struct.TokenInput.html) | [`TokenInput`](./api/leno_gpui_ui/token_input/struct.TokenInput.html) |
@@ -57,12 +62,17 @@
 | Badge | [`Badge`](./api/leno_rune_ui/badge/struct.Badge.html) | [`Badge`](./api/leno_gpui_ui/badge/struct.Badge.html) |
 | Kbd | [`Kbd`](./api/leno_rune_ui/kbd/struct.Kbd.html) | [`Kbd`](./api/leno_gpui_ui/kbd/struct.Kbd.html) |
 | Table | [`Table`](./api/leno_rune_ui/table/struct.Table.html) | [`Table`](./api/leno_gpui_ui/table/struct.Table.html) |
+| Week View | [`WeekView`](./api/leno_rune_ui/week_view/struct.WeekView.html) | [`WeekView`](./api/leno_gpui_ui/week_view/struct.WeekView.html) |
+| Board | [`Board`](./api/leno_rune_ui/board/struct.Board.html) | [`Board`](./api/leno_gpui_ui/board/struct.Board.html) |
+| Swipe Actions | [`SwipeActions`](./api/leno_rune_ui/swipe_actions/struct.SwipeActions.html) | [`SwipeActions`](./api/leno_gpui_ui/swipe_actions/struct.SwipeActions.html) |
+| Sortable | [`Sortable`](./api/leno_rune_ui/sortable/struct.Sortable.html) | [`Sortable`](./api/leno_gpui_ui/sortable/struct.Sortable.html) |
 | Timeline | [`Timeline`](./api/leno_rune_ui/timeline/struct.Timeline.html) | [`Timeline`](./api/leno_gpui_ui/timeline/struct.Timeline.html) |
 | Accordion | [`Accordion`](./api/leno_rune_ui/accordion/struct.Accordion.html) | [`Accordion`](./api/leno_gpui_ui/accordion/struct.Accordion.html) |
 | Collapsible | [`Collapsible`](./api/leno_rune_ui/collapsible/struct.Collapsible.html) | [`Collapsible`](./api/leno_gpui_ui/collapsible/struct.Collapsible.html) |
 | Resizable | [`Resizable`](./api/leno_rune_ui/resizable/struct.Resizable.html) | [`Resizable`](./api/leno_gpui_ui/resizable/struct.Resizable.html) |
 | Carousel | [`Carousel`](./api/leno_rune_ui/carousel/struct.Carousel.html) | [`Carousel`](./api/leno_gpui_ui/carousel/struct.Carousel.html) |
 | Scroll area | [`ScrollArea`](./api/leno_rune_ui/scroll_area/struct.ScrollArea.html) | [`ScrollArea`](./api/leno_gpui_ui/scroll_area/struct.ScrollArea.html) |
+| Canvas | [`Canvas`](./api/leno_rune_ui/canvas/struct.Canvas.html) | [`Canvas`](./api/leno_gpui_ui/canvas/struct.Canvas.html) |
 | Separator | [`Separator`](./api/leno_rune_ui/separator/struct.Separator.html) | [`Separator`](./api/leno_gpui_ui/separator/struct.Separator.html) |
 | Dropdown | [`Menu`](./api/leno_rune_ui/dropdown/struct.Menu.html) | [`Menu`](./api/leno_gpui_ui/dropdown/struct.Menu.html) |
 | Context menu | [`ContextMenu`](./api/leno_rune_ui/context_menu/struct.ContextMenu.html) | [`ContextMenu`](./api/leno_gpui_ui/context_menu/struct.ContextMenu.html) |

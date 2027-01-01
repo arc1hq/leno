@@ -84,6 +84,9 @@ pub fn toast(s: &State) -> El {
 /// The one stack that every preview shares.
 pub fn toaster(s: &State) -> El {
     Toaster::new(s.theme)
-        .on_action(|s: &mut State, id, tx| s.feedback.toasts.close(id, tx))
+        .on_action(|s: &mut State, id, tx| {
+            s.moves.mail.undo(id);
+            s.feedback.toasts.close(id, tx);
+        })
         .build(&s.feedback.toasts, |s: &mut State| &mut s.feedback.toasts)
 }

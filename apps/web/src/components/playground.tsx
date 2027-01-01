@@ -17,7 +17,7 @@ interface StageProps {
 }
 
 // What these open, or show side by side, needs a taller stage.
-const tall = ["composer", "file-input", "image-cropper"]
+const tall = ["calendar", "composer", "date-picker", "drawer", "file-input", "image-cropper"]
 
 // The canvas and the frame stay in the page, so a renderer goes on when the reader opens another
 // component. A picture is there from the start, until the renderer has drawn the control.

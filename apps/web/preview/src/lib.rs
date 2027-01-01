@@ -1,5 +1,7 @@
 mod chats;
 mod choices;
+mod dates;
+mod diagram;
 mod disclosures;
 mod display;
 mod feedback;
@@ -8,10 +10,14 @@ mod inputs;
 mod journey;
 mod lists;
 mod media;
+mod moves;
+#[path = "../../moving.rs"]
+mod moving;
 mod overlays;
 mod panels;
 #[path = "../../picture.rs"]
 mod picture;
+mod plans;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
@@ -20,13 +26,14 @@ mod uploads;
 mod values;
 mod workspace;
 
-use std::cell::Cell;
-
-use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, theme};
+use leno_rune_ui as ui;
+use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, calendar, theme};
 use rune::{Cx, El, col};
+use std::cell::Cell;
 
 enum Change {
     AutoSave(bool),
+    Mode(String),
     Question(String),
     Range(String),
     Recovery(bool),
@@ -57,8 +64,12 @@ pub struct State {
     /// Draws a frame when something outside the app is done.
     #[cfg(any(test, target_arch = "wasm32"))]
     waker: Option<rune::Waker>,
+    pub dates: dates::Dates,
     /// The width and height of the stage, for demos that need to know.
     pub stage: Cell<(f32, f32)>,
+    pub plans: plans::Plans,
+    pub moves: moves::Moves,
+    pub diagram: diagram::Diagram,
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
@@ -142,6 +153,16 @@ const DEMOS: &[Demo] = demos![
     ("file-input", media::file_input),
     ("image-cropper", media::image_cropper),
     ("carousel", media::carousel),
+    ("calendar", dates::calendar),
+    ("date-picker", dates::date_picker),
+    ("date-input", dates::date_input),
+    ("time-input", dates::time_input),
+    ("wheel-picker", dates::wheel_picker),
+    ("week-view", plans::week_view),
+    ("board", plans::board),
+    ("sortable", moves::sortable),
+    ("swipe-actions", moves::swipe_actions),
+    ("canvas", diagram::canvas),
     ("rating", values::rating),
     ("color-picker", values::color_picker),
     ("editable", values::editable),
@@ -174,7 +195,11 @@ impl State {
             media: media::Media::default(),
             #[cfg(any(test, target_arch = "wasm32"))]
             waker: None,
+            dates: dates::Dates::default(),
             stage: Cell::default(),
+            plans: plans::Plans::default(),
+            moves: moves::Moves::default(),
+            diagram: diagram::Diagram::default(),
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
@@ -225,6 +250,7 @@ impl State {
                 menu.close(leno_rune::Reason::Disabled);
             }
         }
+        self.dates.set_disabled(disabled, tx);
         self.theme = samples::preview_theme(dark, compact, options);
         self.disabled = disabled;
         let options = samples::Options::from_bits(options);
@@ -248,13 +274,17 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
         | s.feedback.poll(now, tx)
         | s.lists.poll(tx)
         | s.chats.poll(moves, tx)
-        | s.media.poll(moves, tx);
+        | s.media.poll(moves, tx)
+        | s.dates.poll(tx)
+        | s.plans.board.poll(tx)
+        | s.moves.swipes.poll(tx);
     let Some((change, _)) = s.pending.take_if(|(_, queued)| now > *queued) else {
         return changed;
     };
     tx.animated();
     match change {
         Change::AutoSave(on) => s.choices.paused = !on,
+        Change::Mode(mode) => s.dates.set_mode(mode),
         Change::Question(key) => {
             s.disclosures.questions.on(&key, Input::Toggle);
         }

@@ -1,6 +1,8 @@
 use super::{Draft, Gallery};
 use gpui::{KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
 
+mod moving;
+
 fn enter(cx: &mut VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_event(KeyUpEvent {
@@ -385,7 +387,11 @@ fn leaving_or_disabling_a_demo_closes_its_panel(cx: &mut TestAppContext) {
     cx.update(|window, _| window.activate_window());
     let open = |cx: &mut VisualTestContext| {
         view.read_with(cx, |s, _| {
-            s.popup.is_open() || s.clip.is_open() || s.menus.open().is_some() || s.card.is_open()
+            let drawers = [&s.popup, &s.map.places];
+            drawers.iter().any(|drawer| drawer.is_open())
+                || s.clip.is_open()
+                || s.menus.open().is_some()
+                || s.card.is_open()
         })
     };
     for (slug, key) in [
@@ -501,6 +507,8 @@ fn files_open_and_the_pane_hides_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 mod chats;
+mod dates;
 mod journey;
+mod map;
 mod media;
 mod values;

@@ -7,10 +7,10 @@ use gpui::{
 };
 use leno_gpui_ui::{
     Accordion, Avatar, AvatarGroup, AvatarSize, Badge, BadgeKind, ButtonKind, ButtonSize,
-    CheckboxGroup, Collapsible, ContextMenu, Controls, Density, Drawer, Editor, Field, HoverCard,
-    Input, InputEvent, Kbd, Menubar, Meter, Orientation, Panel, Popup, Progress, RadioGroup,
-    Resizable, ScrollArea, SegmentedControl, Separator, Skeleton, Slider, Spinner, Status, Table,
-    Textarea, Theme, Toast, Toaster, Toasts, ToggleGroup, Toolbar, Tooltip, Tree, accordion,
+    CheckboxGroup, Collapsible, ContextMenu, Controls, Density, Editor, Field, HoverCard, Input,
+    InputEvent, Kbd, Menubar, Meter, Orientation, Panel, Popup, Progress, RadioGroup, Resizable,
+    ScrollArea, SegmentedControl, Separator, Skeleton, Slider, Spinner, Status, Table, Textarea,
+    Theme, Toast, Toaster, Toasts, ToggleGroup, Toolbar, Tooltip, Tree, accordion, calendar,
     dropdown::{Dropdown, Menu, Row, Selection},
     hover_card, menubar,
     primitives::Reason,
@@ -29,12 +29,22 @@ use leno_gpui_ui::{
 #[cfg(target_family = "wasm")]
 mod web;
 
+mod dates;
+use dates::{calendar, date_input, date_picker, time_input, wheel_picker};
+
 mod entry;
 use entry::{
     Entry, autocomplete, combobox, command, listbox, number_input, otp_input, password_input,
 };
+mod diagram;
 mod journey;
+mod moves;
+mod plans;
 mod values;
+use diagram::Diagram;
+use leno_gpui_ui as ui;
+use moves::Moves;
+use plans::Plans;
 
 mod chats;
 use chats::{Chats, composer, token_input, trigger_menu};
@@ -46,6 +56,11 @@ mod picture;
 #[path = "../../uploads.rs"]
 mod uploads;
 
+mod map;
+use map::drawer;
+
+#[path = "../../moving.rs"]
+mod moving;
 #[path = "../../samples.rs"]
 mod samples;
 use samples::{FILE_TYPES, IconPosition, Options, ROLES, VIEWS};
@@ -103,6 +118,16 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("file-input", file_input),
     ("image-cropper", image_cropper),
     ("carousel", carousel),
+    ("calendar", calendar),
+    ("date-picker", date_picker),
+    ("date-input", date_input),
+    ("time-input", time_input),
+    ("wheel-picker", wheel_picker),
+    ("week-view", plans::week_view),
+    ("board", plans::board),
+    ("sortable", moves::sortable),
+    ("swipe-actions", moves::swipe_actions),
+    ("canvas", diagram::canvas),
     ("rating", values::rating),
     ("color-picker", values::color_picker),
     ("editable", values::editable),
@@ -144,6 +169,8 @@ pub struct Gallery {
     name: Entity<Editor>,
     comment: Entity<Editor>,
     entry: Entry,
+    dates: dates::Dates,
+    map: map::Map,
     journey: journey::Journey,
     values: values::Values,
     card: hover_card::Model,
@@ -154,13 +181,51 @@ pub struct Gallery {
     ran: SharedString,
     panes: resizable::Model,
     files: tree::Model,
+    paths: Vec<tree::Item>,
     invoices: table::Model,
     chats: Chats,
     media: Media,
     /// Moves the uploads on.
     uploading: Option<Task<()>>,
+    plans: Plans,
+    moves: Moves,
+    diagram: Diagram,
     confirmed: bool,
     draft: Draft,
+}
+
+/// The name and the comment, which say so when they are sent.
+fn editors(window: &mut Window, cx: &mut Context<Gallery>) -> [Entity<Editor>; 2] {
+    let name = cx.new(|cx| Editor::new("", window, cx));
+    cx.subscribe(&name, |this, editor, event: &InputEvent, cx| {
+        match event {
+            InputEvent::Submit => this.confirmed = !editor.read(cx).text().trim().is_empty(),
+            InputEvent::Change => this.confirmed = false,
+            InputEvent::Focus(_) => return,
+        }
+        cx.notify();
+    })
+    .detach();
+    let comment = cx.new(|cx| Editor::multiline("", window, cx));
+    cx.subscribe_in(
+        &comment,
+        window,
+        |this, editor, event: &InputEvent, window, cx| {
+            match event {
+                InputEvent::Submit if !editor.read(cx).text().trim().is_empty() => {
+                    editor.update(cx, |editor, cx| editor.set_text("", window, cx));
+                    this.confirmed = true;
+                }
+                InputEvent::Change if !editor.read(cx).text().is_empty() => {
+                    this.confirmed = false;
+                }
+                InputEvent::Submit | InputEvent::Change | InputEvent::Focus(_) => return,
+            }
+            cx.notify();
+        },
+    )
+    .detach();
+    [name, comment]
 }
 
 impl Gallery {
@@ -169,35 +234,7 @@ impl Gallery {
             .iter()
             .find(|(key, _)| *key == slug)
             .unwrap_or(&DEMOS[0]);
-        let name = cx.new(|cx| Editor::new("", window, cx));
-        cx.subscribe(&name, |this, editor, event: &InputEvent, cx| {
-            match event {
-                InputEvent::Submit => this.confirmed = !editor.read(cx).text().trim().is_empty(),
-                InputEvent::Change => this.confirmed = false,
-                InputEvent::Focus(_) => return,
-            }
-            cx.notify();
-        })
-        .detach();
-        let comment = cx.new(|cx| Editor::multiline("", window, cx));
-        cx.subscribe_in(
-            &comment,
-            window,
-            |this, editor, event: &InputEvent, window, cx| {
-                match event {
-                    InputEvent::Submit if !editor.read(cx).text().trim().is_empty() => {
-                        editor.update(cx, |editor, cx| editor.set_text("", window, cx));
-                        this.confirmed = true;
-                    }
-                    InputEvent::Change if !editor.read(cx).text().is_empty() => {
-                        this.confirmed = false;
-                    }
-                    InputEvent::Submit | InputEvent::Change | InputEvent::Focus(_) => return,
-                }
-                cx.notify();
-            },
-        )
-        .detach();
+        let [name, comment] = editors(window, cx);
         let popup = match slug {
             "dialog" => Popup::dialog("details", cx),
             "alert-dialog" => Popup::alert_dialog("discard", cx),
@@ -246,6 +283,8 @@ impl Gallery {
             name,
             comment,
             entry: Entry::new(window, cx),
+            dates: dates::Dates::new(window, cx),
+            map: map::Map::new(cx),
             journey: journey::Journey::default(),
             values: values::Values::new(window, cx),
             card: hover_card::Model::new("card", cx),
@@ -255,10 +294,14 @@ impl Gallery {
             ran: SharedString::default(),
             panes: resizable::Model::new("panes"),
             files: tree::Model::new(cx).opened(["src"]).selected("src/main.rs"),
+            paths: tree::tree_from_paths(&samples::PATHS),
             invoices: table::Model::new(cx),
             chats: Chats::new(window, cx),
             media: Media::new(cx),
             uploading: None,
+            plans: Plans::new(cx),
+            moves: Moves::new(cx),
+            diagram: Diagram::new(window, cx),
             confirmed: false,
             draft: Draft::Editing,
         }
@@ -275,6 +318,10 @@ impl Gallery {
             if self.popup.is_open() {
                 self.popup.close(window, cx);
             }
+            if self.map.places.is_open() {
+                self.map.places.close(window, cx);
+            }
+            self.dates.close(window, cx);
             self.field.close();
             self.menu.close();
             self.clip.close();
@@ -288,6 +335,7 @@ impl Gallery {
             *self = Self::new(slug, window, cx);
         }
         self.disabled = settings.disabled;
+        self.dates.set_disabled(settings.disabled, cx);
         self.volume.set_disabled(settings.disabled);
         self.price.set_disabled(settings.disabled);
         let options = Options::from_bits(settings.options);
@@ -375,7 +423,11 @@ impl Render for Gallery {
         )
         .child(
             Toaster::new(self.theme)
-                .on_action(cx.listener(|s, id: &str, _, cx| s.toasts.close(id, cx)))
+                .on_action(cx.listener(|s, id: &str, _, cx| {
+                    s.moves.mail.undo(id);
+                    s.toasts.close(id, cx);
+                    cx.notify();
+                }))
                 .build(&self.toasts, window, cx),
         )
     }
@@ -1192,32 +1244,6 @@ pub fn hover_card(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -
         .into_any_element()
 }
 
-pub fn drawer(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
-    let (title, description) = samples::FILTERS;
-    let controls = s.controls();
-    let types = FILE_TYPES.map(|name| {
-        controls.checkbox(
-            name,
-            name,
-            s.file_types.is_checked(&name),
-            cx.listener(move |s, _, _, cx| {
-                s.file_types.press(&name);
-                cx.notify();
-            }),
-        )
-    });
-    let types = div()
-        .flex()
-        .flex_wrap()
-        .gap(px(SPACE.group))
-        .children(types);
-    Drawer::new(s.theme, title, title, description, "Done")
-        .disabled(s.disabled)
-        .content(types)
-        .build(&s.popup, window, cx)
-        .into_any_element()
-}
-
 pub fn context_menu(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
     let t = s.theme;
     let area = typography(div(), TYPE.body)
@@ -1375,16 +1401,15 @@ pub fn resizable(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) ->
 }
 
 pub fn tree(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
+    let on_move = tree::Handler::new(cx.listener(|s, moved: &tree::Moved, _, cx| {
+        s.paths.clone_from(&moved.items);
+        cx.notify();
+    }));
     let files = Tree::new(s.theme, "files", "Files")
         .icon(tree::files)
+        .reorder(on_move)
         .disabled(s.disabled)
-        .build(
-            &tree::tree_from_paths(&samples::PATHS),
-            &s.files,
-            |_, _, _| {},
-            window,
-            cx,
-        );
+        .build(&s.paths, &s.files, |_, _, _| {}, window, cx);
     div().w(px(240.)).child(files).into_any_element()
 }
 

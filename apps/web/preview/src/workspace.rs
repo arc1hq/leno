@@ -16,6 +16,7 @@ pub struct Workspace {
     undone: bool,
     pub(super) panes: resizable::Model,
     pub(super) files: tree::Model,
+    paths: Vec<tree::Item>,
     pub(super) invoices: table::Model,
     rows: [(&'static str, &'static str, u32); 5],
 }
@@ -26,6 +27,7 @@ impl Default for Workspace {
             undone: false,
             panes: resizable::Model::default(),
             files: tree::Model::new().opened(["src"]).selected("src/main.rs"),
+            paths: tree_from_paths(&samples::PATHS),
             invoices: table::Model::new(),
             rows: samples::INVOICES,
         }
@@ -94,12 +96,18 @@ pub fn tree(s: &State) -> El {
     let files = Tree::new(s.theme, "files", "Files")
         .icon(&tree::files)
         .disabled(s.disabled)
-        .build(
-            &tree_from_paths(&samples::PATHS),
+        .build_reorder(
+            &s.workspace.paths,
             &s.workspace.files,
             |s: &mut State, event, tx| {
-                let items = tree_from_paths(&samples::PATHS);
-                s.workspace.files.on("files", event, &items, tx);
+                let Workspace { files, paths, .. } = &mut s.workspace;
+                files.on("files", event, paths, tx);
+            },
+            |s: &mut State, event, tx| {
+                let Workspace { files, paths, .. } = &mut s.workspace;
+                if let Some(moved) = files.on_move(event, paths, tx) {
+                    *paths = moved.items;
+                }
             },
         );
     col().w(240.0).max_h_full().child(files)
