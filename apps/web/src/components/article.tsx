@@ -18,6 +18,17 @@ export const styles = stylex.create({
     textWrap: "balance",
     marginBlockStart: { default: 0, [small]: space.s2 },
   },
+  note: {
+    color: color.foreground,
+    backgroundColor: color.surfaceContainerLowest,
+    borderRadius: radius.lg,
+    paddingBlock: space.s3,
+    paddingInline: space.s4,
+    marginBlockStart: space.s5,
+    fontSize: text.sm,
+    lineHeight: 1.6,
+    overflowWrap: "anywhere",
+  },
   article: {
     fontSize: "15px",
     lineHeight: 1.75,
@@ -134,6 +145,13 @@ export const Description = ({ nodes }: { nodes: Node[] }) => (
   </p>
 )
 
+/** Who needs the page, and where to go instead. */
+export const Note = ({ node }: { node: Node }) => (
+  <div id="note" role="note" {...stylex.props(styles.note)}>
+    {toReact(node)}
+  </div>
+)
+
 /** What the author wrote, below the title and the preview. */
 export function Article() {
   const page = useCurrentPage()!
@@ -147,7 +165,7 @@ export function Article() {
       tabIndex={-1}
       {...stylex.props(styles.article)}
     >
-      {page.module && Lab && <Lab slug={page.slug} module={page.module} />}
+      {page.module && !page.demo && Lab && <Lab slug={page.slug} module={page.module} />}
       <Nodes nodes={body} />
       {related.length > 0 && (
         <footer {...stylex.props(styles.footer)}>

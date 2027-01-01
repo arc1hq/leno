@@ -12,7 +12,7 @@ const pending = new Map<string, Promise<Content>>()
 async function loadLab() {
   lab = (await import("@/components/lab")).default
 }
-/** The live example of the behavior guides. It comes with their content, so the page never waits for it halfway. */
+/** The simulated input of the guides that show no component. It comes with their content, so the page never waits for it halfway. */
 export const loadedLab = () => lab
 
 // Content is not loader data, because the router would write that into the HTML a second time.
@@ -22,7 +22,7 @@ export function loadContent(pathname: string) {
   const { path } = page
   let promise = pending.get(path)
   if (!promise) {
-    promise = Promise.all([contents[path]!(), page.module && loadLab()]).then(([module]) => {
+    promise = Promise.all([contents[path]!(), page.module && !page.demo && loadLab()]).then(([module]) => {
       loaded.set(path, module.default)
       return module.default
     })

@@ -1,95 +1,21 @@
 use super::{Exercise, demo};
 use leno::behavior::{
-    auto_close as timer, disclosure, focus, focus_recovery::FocusRecovery, group::Group, hover,
-    layer, presence, roving::Arrow, spatial,
+    focus, focus_recovery::FocusRecovery, layer, popup_controller as popup, presence,
+    roving::Arrow, spatial,
 };
 use leno::{Handle, Ms, Reason};
 
 pub(super) fn example(module: &str) -> Option<Exercise> {
     Some(match module {
-        "auto_close" => auto_close(),
-        "disclosure" => disclosure(),
-        "group" => group(),
         "handle" => handle(),
         "focus" => focus(),
         "focus_recovery" => focus_recovery(),
-        "hover" => hover(),
         "layer" => layer(),
+        "popup_controller" => popup_controller(),
         "presence" => presence(),
         "spatial" => spatial(),
         _ => return None,
     })
-}
-
-fn auto_close() -> Exercise {
-    let mut model = timer::AutoClose::new();
-    let mut now = 0;
-    demo(
-        "Start a 300 ms timer. Pause it, advance time and resume to keep the remaining delay.",
-        &["Start", "Pause", "+100 ms", "Resume"],
-        move |i| {
-            use timer::{Hold, Input};
-            let input = match i {
-                0 => Input::Start { after: Ms(300) },
-                2 => {
-                    now += 100;
-                    Input::Wake
-                }
-                _ => Input::Hold(Hold::Hover, i == 1),
-            };
-            let effects = model.on(input, Ms(now));
-            let status = if !effects.is_empty() {
-                "Close".into()
-            } else if let Some(due) = model.wake_at() {
-                format!("Due {} ms", due.0)
-            } else if model.held() {
-                "Paused".into()
-            } else {
-                "Idle".into()
-            };
-            format!("{now} ms · {status}")
-        },
-    )
-}
-
-fn disclosure() -> Exercise {
-    let mut state = disclosure::Disclosure::default();
-    demo(
-        "Open twice. The second request leaves the panel open and reports no change.",
-        &["Open", "Close", "Toggle"],
-        move |i| {
-            use disclosure::Input;
-            let changed = state.on([Input::Open, Input::Close, Input::Toggle][i]);
-            format!("Open {} · Changed {changed}", state.is_open())
-        },
-    )
-}
-
-fn group() -> Exercise {
-    let mut hints = Group::new();
-    let mut now = 0;
-    demo(
-        "Switch hints while warm. Close the current hint and wait for the group to cool.",
-        &["Open Copy", "Open Paste", "Close", "+500 ms"],
-        move |i| {
-            let instant = hints.instant(Ms(now));
-            if i < 2 {
-                let name = ["Copy", "Paste"][i];
-                hints.open(name, Ms(now));
-                format!(
-                    "{name} · {}",
-                    if instant { "Instant" } else { "Normal delay" }
-                )
-            } else {
-                if i == 3 {
-                    now += 500;
-                } else if let Some(current) = hints.open_member().copied() {
-                    hints.close(&current, Ms(now));
-                }
-                format!("Next delay · {} ms", hints.delay(Ms(now), Ms(600)).0)
-            }
-        },
-    )
 }
 
 fn handle() -> Exercise {
@@ -152,41 +78,6 @@ fn focus_recovery() -> Exercise {
     )
 }
 
-fn hover() -> Exercise {
-    let mut model = hover::Hover::new(hover::Delays {
-        open: Ms(300),
-        close: Ms(100),
-    });
-    let mut seen = hover::Seen {
-        reason: Reason::TriggerHover,
-        ..Default::default()
-    };
-    let mut now = 0;
-    demo(
-        "Enter and advance 300 ms to open. Leaving early cancels the pending hint.",
-        &["Enter", "+100 ms", "Leave"],
-        move |i| {
-            use hover::{Input, Part};
-            let input = match i {
-                0 => Input::Enter(Part::Trigger),
-                1 => {
-                    now += 100;
-                    Input::Wake
-                }
-                _ => Input::Leave(Part::Trigger),
-            };
-            for effect in model.on(input, Ms(now), seen) {
-                seen.open = effect == hover::Effect::Open;
-            }
-            let state = if seen.open { "Open" } else { "Closed" };
-            let next = model
-                .wake_at()
-                .map_or_else(String::new, |due| format!(" · Wake {} ms", due.0));
-            format!("{now} ms · {state}{next}")
-        },
-    )
-}
-
 fn layer() -> Exercise {
     let mut layers = layer::Layers::default();
     demo(
@@ -208,6 +99,26 @@ fn layer() -> Exercise {
                 }
             }
             format!("Top layer · {}", layers.top().unwrap_or(&"None"))
+        },
+    )
+}
+
+fn popup_controller() -> Exercise {
+    let mut panel = popup::PopupController::<u8>::new(popup::Options {
+        open: Some(false),
+        ..popup::Options::default()
+    });
+    demo(
+        "Request a toggle, then sync it or let the tick end without approval.",
+        &["Toggle", "Sync", "End tick"],
+        move |i| {
+            let input = match i {
+                0 => popup::Input::Toggle(Reason::TriggerPress),
+                1 => popup::Input::Sync(panel.latest()),
+                _ => popup::Input::EndTick,
+            };
+            panel.on(input, Ms(0));
+            format!("Latest {} · Open {}", panel.latest(), panel.is_open())
         },
     )
 }

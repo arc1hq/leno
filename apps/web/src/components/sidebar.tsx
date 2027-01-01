@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react"
 import * as stylex from "@stylexjs/stylex"
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft"
 import { PageLink } from "@/components/page-link"
 import {
   SidebarProvider,
@@ -30,6 +31,33 @@ const styles = stylex.create({
   row: { paddingInline: space.s3, color: color.foreground },
 })
 
+/** The one way from the docs to the pages about the logic alone, and back. */
+function Crossing({ page, onNavigate }: { page?: Page; onNavigate?: () => void }) {
+  const [slug, href, title] = page?.section
+    ? ["getting-started", "/docs", "Back to docs"]
+    : ["all-behaviors", "/docs/all-behaviors", "Build your own"]
+  return (
+    <SidebarGroup xstyle={styles.group}>
+      {!page?.section && <SidebarGroupLabel xstyle={styles.label}>Advanced</SidebarGroupLabel>}
+      <SidebarGroupContent>
+        <SidebarMenu xstyle={styles.menu}>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<PageLink href={href} />}
+              data-slug={slug}
+              onClick={onNavigate}
+              xstyle={styles.row}
+            >
+              {page?.section && <ArrowLeftIcon aria-hidden="true" />}
+              <span {...stylex.props(sidebarStyles.truncate)}>{title}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
 interface SidebarProps {
   page?: Page
   open?: boolean
@@ -50,10 +78,11 @@ export function Sidebar({ page, open, onNavigate }: SidebarProps) {
       id="side"
       ref={side}
       className={open ? "open" : undefined}
-      aria-label={page?.framework ? "Components" : "Documentation"}
+      aria-label={page?.framework ? "Components" : page?.section ? "Build your own" : "Documentation"}
     >
       <div id="list">
         <SidebarProvider xstyle={styles.wrapper}>
+          {page?.section && <Crossing page={page} onNavigate={onNavigate} />}
           {[...groups].map(([label, items]) => (
             <SidebarGroup key={label} xstyle={styles.group}>
               <SidebarGroupLabel xstyle={styles.label}>{label}</SidebarGroupLabel>
@@ -76,6 +105,9 @@ export function Sidebar({ page, open, onNavigate }: SidebarProps) {
               </SidebarGroupContent>
             </SidebarGroup>
           ))}
+          {page && !page.framework && !page.section && (
+            <Crossing page={page} onNavigate={onNavigate} />
+          )}
         </SidebarProvider>
       </div>
     </aside>

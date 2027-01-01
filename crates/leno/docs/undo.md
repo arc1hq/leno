@@ -2,6 +2,8 @@
 
 Keep earlier states of a text, a board or a drawing, and join small edits into one step.
 
+Reach for this when people edit something of your own, such as a board or a drawing. Text fields already undo typing, but the rest is your app's data, so its history is yours to keep.
+
 ## Record edits
 
 Record the state **after** each edit. Edits of one group join while they follow each other without a pause of 500 ms, so a run of typing is undone at once.

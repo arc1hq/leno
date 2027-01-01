@@ -24,8 +24,12 @@ export interface Page {
   title: string
   group: string
   framework?: Framework
+  /** Pages about the logic alone have a sidebar of their own. */
+  section?: "own"
   /** The Rust module of a behavior. */
   module?: string
+  /** The component that shows the module at work, and what to try with it. */
+  demo?: { slug: string; hint: string }
 }
 
 export interface Section {
@@ -37,6 +41,8 @@ export interface Section {
 export interface Content {
   description: Node[]
   summary: string
+  /** Who needs the page, above its example. */
+  note?: Node
   body: Node[]
   sections: Section[]
   related: { path: string; title: string; icon: string }[]
@@ -69,4 +75,4 @@ export interface SearchEntry {
   sections: Section[]
 }
 
-export type SearchIndex = Record<"guides" | Framework, SearchEntry[]>
+export type SearchIndex = Record<"guides" | "own" | Framework, SearchEntry[]>

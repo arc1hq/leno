@@ -24,6 +24,13 @@
   box-shadow: var(--raised);
 }
 
+#playground .hint {
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
 #playground .stage {
   position: relative;
   isolation: isolate;

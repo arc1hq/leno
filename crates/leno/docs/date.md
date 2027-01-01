@@ -2,6 +2,8 @@
 
 Do whole-day arithmetic on calendar dates and name them in any language, without a clock or a date crate.
 
+Reach for this when your app calculates with dates, such as a due date or a month view. To let people pick or type a date, use the Calendar, Date Picker or Date Input component.
+
 ## Make a date
 
 A `Date` is a year from 1 to 9999, a month and a day. It has no time and no time zone, so it never shifts by a day. It is small, ordered and cheap to copy. Text is ISO 8601.

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { setup, waitForPreview } from "./browser.mjs"
-import { api, guides } from "./pages.mjs"
+import { api, guides, own } from "./pages.mjs"
 
 async function open(t, slug = "") {
   const { page, errors } = await setup(t)
@@ -49,6 +49,13 @@ test("read the core guides, follow section links and open a generated API page",
     assert.equal(await page.locator("#guide h2").count(), guide.sections.length)
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 320)
     if (!guide.module) continue
+    assert.ok(await page.locator("#note").isVisible(), guide.slug)
+    if (guide.demo) {
+      await waitForPreview(page, guide.demo.slug)
+      assert.equal(await page.locator("#playground .hint").innerText(), guide.demo.hint)
+      assert.equal(await page.locator(".lab, .props, #example").count(), 0, guide.slug)
+      continue
+    }
     await page.locator(".lab .items button").first().waitFor()
     if (guide.slug.includes("/")) {
       const output = page.locator(".lab output")
@@ -56,12 +63,12 @@ test("read the core guides, follow section links and open a generated API page",
         await button.click()
         assert.doesNotMatch(
           await output.innerText(),
-          /^(Ready|undefined|Loading…|Example unavailable)?$/,
+          /^(Nothing sent yet|undefined|Example unavailable)?$/,
           guide.slug,
         )
       }
       await page.getByRole("button", { name: "Reset example" }).click()
-      assert.equal(await output.innerText(), "Ready")
+      assert.equal(await output.innerText(), "Nothing sent yet")
     }
   }
   await page.setViewportSize({ width: 1400, height: 920 })
@@ -72,6 +79,7 @@ test("read the core guides, follow section links and open a generated API page",
   await page.waitForFunction(
     () => document.getElementById("extend-a-range")?.getBoundingClientRect().top < 155,
   )
+  await page.locator('#list a[data-slug="getting-started"]').click()
   await page.locator('#list a[href="/docs/reference"]').click()
   await page.locator("#guide a").getByText("popup_controller", { exact: true }).click()
   const target = api ? "api/leno/behavior/popup_controller/" : "docs/behaviors/popup-controller"
@@ -134,18 +142,19 @@ test("the index connects every behavior to its own page and distinguishes Rune c
     .evaluateAll((items) => items.map((x) => x.pathname))
   assert.deepEqual(
     links,
-    guides.filter((g) => g.module).map((g) => g.path),
+    own.filter((g) => g.module).map((g) => g.path),
   )
   await page.locator('#guide a[href="/docs/behaviors/listbox"]').click()
-  const step = page.locator(".lab .items").getByText("Next", { exact: true })
-  await step.click()
-  await step.click()
-  assert.equal(await page.locator(".lab output").innerText(), "Highlight · Settings")
-  await page.locator(".lab .restart").click()
-  await step.click()
-  assert.equal(await page.locator(".lab output").innerText(), "Highlight · Labels")
+  await waitForPreview(page, "listbox")
+  await page.locator("#gpui-link").click()
+  await page.waitForURL("**/docs/behaviors/listbox?framework=gpui")
+  await page.locator('#gpui-host.visible #gpui-preview[data-component="listbox"]').waitFor({ timeout: 20000 })
+  assert.deepEqual(
+    await page.locator("#note a").evaluateAll((links) => links.map((link) => link.pathname)),
+    ["/components/rune/listbox", "/components/gpui/listbox"],
+  )
   await page.locator(".toc").getByText("Keep focus in a search field").click()
-  await page.waitForURL("**/docs/behaviors/listbox#keep-focus-in-a-search-field")
+  await page.waitForURL("**/docs/behaviors/listbox?framework=gpui#keep-focus-in-a-search-field")
   await page.reload()
   await page.waitForFunction(
     () =>
@@ -166,6 +175,7 @@ test("the index connects every behavior to its own page and distinguishes Rune c
   await page.locator('#results a[href="/components/rune/select"]').click()
   await waitForPreview(page, "select")
   await page.locator("#docs-nav").click()
+  await page.locator('#list a[data-slug="all-behaviors"]').click()
   await page.locator('#list a[href="/docs/behaviors/focus-recovery"]').click()
   await page.locator(".lab .items button").first().click()
   assert.equal(await page.locator(".lab output").innerText(), "Focus previous chip")

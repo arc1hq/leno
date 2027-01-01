@@ -101,18 +101,24 @@ export function Playground({ page, framework, hidden }: PlaygroundProps) {
           scheme={choices.scheme}
           onReset={() => setChosen({ slug: page.slug, choices: initial })}
         />
-        <div className="props">
-          <Controls
-            key={page.slug}
-            slug={page.slug}
-            choices={choices}
-            choose={(change) => setChosen({ slug: page.slug, choices: { ...choices, ...change } })}
-            dark={dark}
-          />
-        </div>
-        <div id="example">
-          <Source key={page.path} content={content} code={codeOf(content, choices, settings)} />
-        </div>
+        {page.demo ? (
+          <p className="hint">{page.demo.hint}</p>
+        ) : (
+          <>
+            <div className="props">
+              <Controls
+                key={page.slug}
+                slug={page.slug}
+                choices={choices}
+                choose={(change) => setChosen({ slug: page.slug, choices: { ...choices, ...change } })}
+                dark={dark}
+              />
+            </div>
+            <div id="example">
+              <Source key={page.path} content={content} code={codeOf(content, choices, settings)} />
+            </div>
+          </>
+        )}
       </section>
     </div>
   )

@@ -32,7 +32,12 @@ export function createPages(api: boolean) {
     directoryPage(framework),
     ...components.map((component) => componentPage(component, framework)),
   ]
-  const lists = { guides, rune: catalog("rune"), gpui: catalog("gpui") }
+  const lists = {
+    guides: guides.filter(({ section }) => !section),
+    own: guides.filter(({ section }) => section),
+    rune: catalog("rune"),
+    gpui: catalog("gpui"),
+  }
   const pages = Object.values(lists)
     .flat()
     .map(({ appendix = "", ...page }) => {
@@ -59,7 +64,9 @@ export function createPages(api: boolean) {
     const page = pages.find((item) => item.path === path)!
     const parsed = parseMarkdown(page.markdown)
     const summary = page.summary ?? parsed.summary
-    return { ...parsed, summary, related: relatedTo(page), ...page.content?.() }
+    // The site shows the first paragraph of a guide to a module above its example.
+    const note = page.module ? parsed.body.shift() : undefined
+    return { ...parsed, summary, note, related: relatedTo(page), ...page.content?.() }
   }
 
   function search(): SearchIndex & { icons: Record<string, string> } {
@@ -71,7 +78,8 @@ export function createPages(api: boolean) {
         return { title, detail, group, path, icon, keywords, sections }
       })
     return {
-      guides: entries(guides),
+      guides: entries(lists.guides),
+      own: entries(lists.own),
       rune: entries(lists.rune),
       gpui: entries(lists.gpui),
       icons: Object.fromEntries(pages.map((page) => [page.icon, icon(page.icon)])),
@@ -90,16 +98,18 @@ export function createPages(api: boolean) {
       "# Leno\n",
       "> " + parseMarkdown(pages[0]!.markdown).summary + "\n",
       "Install the command with `cargo install leno-cli`. Run `leno init` in an app, then `leno add <name>` for each component.",
-      ...section("Guides", (page) => !page.framework && !page.module),
+      ...section("Guides", (page) => !page.framework && !page.section),
       ...section("Rune components", (page) => page.framework === "rune"),
       ...section("GPUI components", (page) => page.framework === "gpui"),
-      ...section("Behaviors", (page) => page.module),
+      ...section("Build your own", (page) => page.section),
       "",
     ].join("\n")
   }
 
-  const manifest: Page[] = pages.map(({ path, slug, title, group, framework, module }) => ({
-    ...{ path, slug, title, group, framework, module },
-  }))
+  const manifest: Page[] = pages.map(
+    ({ path, slug, title, group, framework, section, module, demo }) => ({
+      ...{ path, slug, title, group, framework, section, module, demo },
+    }),
+  )
   return { pages, manifest, content, search, llms }
 }

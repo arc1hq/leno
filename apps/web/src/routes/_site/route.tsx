@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { createFileRoute, Outlet, useHydrated, useLocation } from "@tanstack/react-router"
-import { Description } from "@/components/article"
+import { Description, Note } from "@/components/article"
 import { FrameworkPicker } from "@/components/framework-picker"
 import { NotFound } from "@/components/not-found"
 import { PageActions } from "@/components/page-actions"
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_site")({
 
 // The preview is part of the layout, so it goes on running while the page around it changes.
 function SiteLayout({ page }: { page: Page }) {
-  const { description, sections } = useContent(page.path)
+  const { description, note, sections } = useContent(page.path)
   const { notice, notify, copy } = useNotice()
   const hydrated = useHydrated()
   const query = useLocation({ select: ({ search }) => search.framework })
@@ -124,6 +124,7 @@ function SiteLayout({ page }: { page: Page }) {
               <PageActions page={page} copy={copy} />
             </div>
           </div>
+          {note && <Note node={note} />}
           {(page.framework || playable) && (
             <FrameworkPicker page={page} current={framework} sections={headings} />
           )}

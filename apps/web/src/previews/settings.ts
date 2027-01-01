@@ -80,7 +80,7 @@ export function settingsOf(page: Page, choices: Choices, dark: boolean): Setting
     (Number(tabs === "line") << 8) |
     (Number(orientation === "vertical") << 10) |
     (pick(page.slug, choices) << 16)
-  return { slug: page.slug, dark, compact: size === "compact", disabled, options }
+  return { slug: page.demo?.slug ?? page.slug, dark, compact: size === "compact", disabled, options }
 }
 
 /** The code under the preview, with the choices in it. */

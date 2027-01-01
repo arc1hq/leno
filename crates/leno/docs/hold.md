@@ -2,6 +2,8 @@
 
 Distinguish taps from long presses or repeat an action while a pointer or key stays down.
 
+Reach for this when a long press does something other than a press, or when a held button should repeat, such as the arrows of a number field.
+
 ## Wait for a long press
 
 Route a file tap to selection and a long press to details. Provide a visible details action for users who cannot sustain a press.

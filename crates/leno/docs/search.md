@@ -2,6 +2,8 @@
 
 Debounce text queries while keeping the last accepted results visible.
 
+Reach for this when your own search field sends each query to a server. For a list of options that loads as people type, use [`AsyncOptions`](crate::behavior::async_options).
+
 ## Schedule the latest query
 
 `typed` trims the query and returns an absolute deadline. Replace the host timer on each edit. When it fires, call `follow` with the current clock and compare `asked()` with the last request you sent.

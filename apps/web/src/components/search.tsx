@@ -60,7 +60,7 @@ interface Group {
 }
 
 const limit = 8
-const lists = { guides: "Docs", rune: "Rune components", gpui: "GPUI components" }
+const lists = { guides: "Docs", own: "Build your own", rune: "Rune components", gpui: "GPUI components" }
 type List = keyof typeof lists
 
 const pagesOf = (list: List, group?: string): Entry[] =>
@@ -68,7 +68,7 @@ const pagesOf = (list: List, group?: string): Entry[] =>
     ...page,
     group: group ?? page.group,
     href: path,
-    icon: list === "guides" ? undefined : <Icon paths={index.icons[icon]!} />,
+    icon: list === "guides" || list === "own" ? undefined : <Icon paths={index.icons[icon]!} />,
   }))
 
 const headingsOf = (list: List): Entry[] =>
@@ -136,7 +136,7 @@ export function Search({ page, copy, label, close }: SearchProps) {
   }, [input])
   const dark = useDark()
   const Scheme = dark ? SunIcon : MoonIcon
-  const list = page.framework ?? "guides"
+  const list = page.framework ?? page.section ?? "guides"
   const [recent] = useState(recentPages)
   const items = useMemo(() => {
     const pages = pagesOf(list)
@@ -163,7 +163,12 @@ export function Search({ page, copy, label, close }: SearchProps) {
       },
     ]
     if (normalize(input)) {
-      const others: List[] = list === "guides" ? ["rune", "gpui"] : ["guides"]
+      // A finished component comes before the logic below it.
+      const others: List[] = page.framework
+        ? ["guides", "own"]
+        : page.section
+          ? ["guides", "rune", "gpui"]
+          : ["rune", "gpui", "own"]
       const elsewhere = others.flatMap((other) => pagesOf(other, lists[other]))
       return results([...pages, ...elsewhere, ...headingsOf(list), ...commands], input)
     }

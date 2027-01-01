@@ -1,6 +1,7 @@
 import { components, initCrates, rustVersions } from "./catalog.ts"
 import { componentPath, type Framework } from "../src/content.ts"
 import { read as readFile, site } from "./files.ts"
+import { finishedModules, finishedOf } from "./finished.ts"
 import { guidePath } from "./links.ts"
 import type { PageSource } from "./pages.ts"
 import { themeTemplates } from "./playground.ts"
@@ -35,7 +36,18 @@ function behavior(group: string, namespace: string, module: string) {
   const file = source.match(/^#!\[doc = include_str!\("(?:\.\.\/)+docs\/([\w-]+)\.md"\)\]/m)?.[1]
   if (!file) return
   const slug = ["roving", "selection", "popup"].includes(module) ? file : folders[namespace] + "/" + file
-  return { slug, group, namespace, module, markdown: read("docs/" + file + ".md") }
+  const { note, demo } = finishedOf(namespace, module) ?? {}
+  const markdown = withNote(read("docs/" + file + ".md"), note, file)
+  return { slug, group, namespace, module, demo, markdown }
+}
+
+// Below the lead, a guide says who needs it. Where no component does the job, its own text does that.
+function withNote(markdown: string, note: string | undefined, file: string) {
+  const [title, lead, ...rest] = markdown.split("\n\n")
+  if (note) return [title, lead, note, ...rest].join("\n\n")
+  if (/^[#|`]/.test(rest[0]!))
+    throw Error("Say when to use " + file + ".md below its lead, or add its component to plugins/finished.ts")
+  return markdown
 }
 
 const sources = groups.flatMap(([group, names, namespace = "behavior"]) =>
@@ -47,6 +59,8 @@ const sources = groups.flatMap(([group, names, namespace = "behavior"]) =>
 )
 const unlisted = modulesOf("behavior").filter((name) => sources.every(({ module }) => module !== name))
 if (unlisted.length) throw Error("Add these to a group in plugins/guides.ts: " + unlisted.join(", "))
+const unknown = finishedModules.filter((name) => sources.every(({ module }) => module !== name))
+if (unknown.length) throw Error("No guide for these in plugins/finished.ts: " + unknown.join(", "))
 
 // Rustdoc links by the path of an item. Here they lead to its guide, or to the page of its module.
 function withoutRustPaths({ namespace, module, markdown }: (typeof sources)[number]) {
@@ -62,13 +76,9 @@ function withoutRustPaths({ namespace, module, markdown }: (typeof sources)[numb
 const behaviors = sources.map((guide) => ({ ...guide, markdown: withoutRustPaths(guide) }))
 
 function behaviorIndex() {
-  const lines = [
-    "# All behaviors",
-    "",
-    "Behaviors, patterns and utilities that need no renderer, with Rust examples and API references.",
-  ]
+  const lines = [readFile(site + "build-your-own.md").trim()]
   for (const [group, items] of Map.groupBy(behaviors, (item) => item.group)) {
-    lines.push("", "## " + group, "", "| Behavior | Function |", "| --- | --- |")
+    lines.push("", "## " + group, "", "| Logic | What it does |", "| --- | --- |")
     for (const { slug, markdown } of items) {
       const [title, lead] = markdown.split("\n\n") as [string, string]
       const plain = lead.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -172,8 +182,9 @@ export function guidePages(api: boolean): PageSource[] {
   const rune = (path: string) => readFile("crates/leno-rune-ui/" + path)
   const gpui = (path: string) => readFile("crates/leno-gpui-ui/" + path)
   const start = { group: "Getting started" }
-  const core = { group: "Core SDK" }
-  const guides: { slug: string; group: string; markdown: string; module?: string; namespace?: string }[] = [
+  const own = { section: "own" } as const
+  const first = { ...own, group: "Start here" }
+  const guides: (Pick<PageSource, "slug" | "group" | "markdown" | "module" | "namespace" | "section" | "demo">)[] = [
     { ...start, slug: "getting-started", markdown: readFile(site + "introduction.md") },
     { ...start, slug: "installation", markdown: installationGuide() },
     {
@@ -186,12 +197,12 @@ export function guidePages(api: boolean): PageSource[] {
     { slug: "settings", group: "Rune", markdown: settingsGuide("settings") },
     { slug: "gpui-ui", group: "GPUI", markdown: gpui("README.md") },
     { slug: "gpui-settings", group: "GPUI", markdown: settingsGuide("gpui-settings") },
-    { ...core, slug: "first-behavior", markdown: read("docs/getting-started.md") },
-    { ...core, slug: "host", markdown: read("docs/host.md") },
-    { ...core, slug: "compose", markdown: read("docs/compose.md") },
-    { ...core, slug: "reference", markdown: reference(api) },
-    { ...core, slug: "all-behaviors", markdown: behaviorIndex() },
-    ...behaviors,
+    { slug: "reference", group: "Reference", markdown: reference(api) },
+    { ...first, slug: "all-behaviors", markdown: behaviorIndex() },
+    { ...first, slug: "first-behavior", markdown: read("docs/getting-started.md") },
+    { ...first, slug: "host", markdown: read("docs/host.md") },
+    { ...first, slug: "compose", markdown: read("docs/compose.md") },
+    ...behaviors.map((guide) => ({ ...own, ...guide })),
   ]
   return guides.map((guide) => {
     const neighbors = guides.filter(({ group, module, slug }) =>

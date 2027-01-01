@@ -10,7 +10,7 @@ import * as stylex from "@stylexjs/stylex"
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise"
 import { XIcon } from "@phosphor-icons/react/dist/csr/X"
 import { runtime } from "@/previews/runtime"
-import { color, radius, shadow, space, text } from "@/theme/tokens.stylex"
+import { color, leading, line, radius, shadow, space, text } from "@/theme/tokens.stylex"
 
 const styles = stylex.create({
   tray: {
@@ -75,13 +75,49 @@ const styles = stylex.create({
     paddingBlock: space.s3,
     paddingInline: space.s3,
     paddingBlockEnd: space.s2,
-    fontSize: text.code,
+    fontSize: text.sm,
     lineHeight: 1.5,
     color: "var(--sub)",
   },
+  panel: {
+    position: "relative",
+    borderRadius: radius.md,
+    backgroundColor: color.surfaceContainer,
+    boxShadow: shadow.raised,
+    overflow: "clip",
+  },
+  result: {
+    display: "grid",
+    alignContent: "center",
+    justifyItems: "center",
+    rowGap: space.s1_5,
+    minHeight: "9rem",
+    paddingInline: space.s10,
+    paddingBlock: space.s5,
+    textAlign: "center",
+  },
+  answer: {
+    fontSize: { default: text.xl2, "@media (width < 420px)": text.lg },
+    fontWeight: 500,
+    lineHeight: 1.35,
+    overflowWrap: "anywhere",
+  },
+  waiting: { color: color.mutedForeground },
+  label: { fontSize: text.xs, lineHeight: leading.xs, fontWeight: 500, color: color.mutedForeground },
+  inputs: {
+    display: "grid",
+    justifyItems: "center",
+    rowGap: space.s2,
+    minHeight: "4.5rem",
+    paddingInline: space.s3,
+    paddingBlock: space.s3,
+    borderBlockStartWidth: line.hairline,
+    borderBlockStartStyle: "solid",
+    borderBlockStartColor: color.border,
+  },
   output: {
-    fontFamily: '"Geist Mono", monospace',
-    fontSize: text.xs,
+    fontSize: text.base,
+    fontWeight: 500,
     lineHeight: 1.6,
     color: color.foreground,
   },
@@ -268,32 +304,68 @@ function SelectionLab({ Guide }: Guides) {
   )
 }
 
+interface BenchProps {
+  hint?: string
+  output?: string
+  inputs?: ReactNode
+  onReset?: () => void
+}
+
+// The buttons stand in for a pointer, a key or a clock, so what the logic answers is the main thing.
+function Bench({ hint = "\u00a0", output, inputs, onReset }: BenchProps) {
+  return (
+    <>
+      <div className={withStyle("try", styles.panel)}>
+        <div {...stylex.props(styles.result)}>
+          <span {...stylex.props(styles.label)}>Result</span>
+          <output {...stylex.props(styles.answer, !output && styles.waiting)}>
+            {output || waiting}
+          </output>
+        </div>
+        <div {...stylex.props(styles.inputs)}>
+          <span id="inputs" {...stylex.props(styles.label)}>
+            Simulated input
+          </span>
+          <div className={withStyle("items", styles.items)} role="group" aria-labelledby="inputs">
+            {inputs}
+          </div>
+        </div>
+        {onReset && (
+          <button
+            className={withStyle("restart", styles.restart)}
+            aria-label="Reset example"
+            title="Reset example"
+            onClick={onReset}
+          >
+            <ArrowCounterClockwiseIcon aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div className={withStyle("readout", styles.readout)}>{hint}</div>
+    </>
+  )
+}
+
+const waiting = "Nothing sent yet"
+
 function ExerciseLab({ Exercise, module }: Guides & { module: string }) {
   const [model, setModel] = useState(() => Exercise.start(module))
-  const [output, setOutput] = useState("Ready")
-  if (!model) return <Frame output="Example unavailable" />
+  const [output, setOutput] = useState("")
+  if (!model) return <Bench output="Example unavailable" />
   return (
-    <Frame
+    <Bench
       hint={model.hint()}
       output={output}
-      items={model.actions().map((name, index) => (
+      inputs={model.actions().map((name, index) => (
         <Item key={name} onClick={() => setOutput(model.send(index))}>
           {name}
         </Item>
       ))}
-    >
-      <button
-        className={withStyle("restart", styles.restart)}
-        aria-label="Reset example"
-        title="Reset example"
-        onClick={() => {
-          setModel(Exercise.start(module))
-          setOutput("Ready")
-        }}
-      >
-        <ArrowCounterClockwiseIcon aria-hidden="true" />
-      </button>
-    </Frame>
+      onReset={() => {
+        setModel(Exercise.start(module))
+        setOutput("")
+      }}
+    />
   )
 }
 
@@ -314,7 +386,7 @@ export default function Lab({ slug, module }: { slug: string; module: string }) 
   return (
     <div className={withStyle("lab", styles.tray)} data-lab={slug}>
       {!rust ? (
-        <Frame output={output} />
+        Custom ? <Frame output={output} /> : <Bench output={output} />
       ) : Custom ? (
         <Custom {...rust} />
       ) : (

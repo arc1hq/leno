@@ -2,6 +2,8 @@
 
 Share one popup across triggers while pairing each trigger key with a content payload.
 
+Reach for this when several triggers open one panel of your own, such as an inspector beside a list of files.
+
 ## Reuse one inspector
 
 Register each key and payload with `Handle<T, P>`. Opening a different key switches content without closing the panel.

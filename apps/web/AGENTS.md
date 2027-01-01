@@ -31,7 +31,11 @@ The build lists everything that is missing for each component in `catalog.toml`.
 
 ## Add a guide
 
-Write it in `crates/leno/docs`, include it from its module, and give it an example in `guides/src/exercise`. Patterns and utilities are then listed by themselves. Add a behavior to a group in `plugins/guides.ts`. Link other guides as `#name` and rustdoc as `./api/…`, or with a path such as `crate::behavior::spans`.
+Write it in `crates/leno/docs`, and include it from its module. Patterns and utilities are then listed by themselves. Add a behavior to a group in `plugins/guides.ts`.
+
+If a component uses the module, add it to `plugins/finished.ts`. The guide then links to that component. With a `hint` it also shows the component, so try the hint in the preview first. Without a `hint`, give it simulated input in `guides/src/exercise`. If no component uses it, say when to reach for it in a paragraph below the lead. The build stops when both are missing.
+
+Link other guides as `#name` and rustdoc as `./api/…`, or with a path such as `crate::behavior::spans`.
 
 ## Traps
 
