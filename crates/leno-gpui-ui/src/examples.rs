@@ -132,3 +132,6 @@ pub mod tooltip {}
 
 #[doc = include_str!("../docs/examples/tree.md")]
 pub mod tree {}
+
+#[doc = include_str!("../docs/examples/wheel-picker.md")]
+pub mod wheel_picker {}

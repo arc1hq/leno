@@ -213,6 +213,21 @@ keys = [
 ]
 
 [[component]]
+name = "wheel-picker"
+title = "Wheel Picker"
+category = "Forms"
+icon = "clock"
+description = "Turn wheels of options, such as hours and minutes."
+keys = [
+  ["↑ / ↓", "Go to the previous or next option"],
+  ["Page Up / Page Down", "Move by almost as many options as are in view"],
+  ["Home / End", "Go to the first or last option"],
+  ["Type", "Go to an option by name or number"],
+  ["← / →", "Move between wheels side by side"],
+  ["Esc", "Undo a drag in progress"],
+]
+
+[[component]]
 name = "select"
 title = "Select"
 category = "Forms"
@@ -536,8 +551,10 @@ category = "Overlays"
 icon = "sidebar-simple"
 description = "Slide a panel in from an edge of the window."
 keys = [
-  ["Enter / Space", "Activate the trigger or the focused action"],
-  ["Esc", "Close and restore focus"],
+  ["Enter / Space", "Activate the trigger or the focused action. On the handle, go to the next size"],
+  ["↑ / ↓ / ← / →", "Resize a drawer with several sizes from its handle"],
+  ["Home / End", "Go to the smallest or largest size"],
+  ["Esc", "Undo a drag in progress, or close and restore focus"],
 ]
 
 [[component]]

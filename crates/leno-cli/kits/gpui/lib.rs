@@ -70,6 +70,7 @@ pub mod toggle;
 pub mod toolbar;
 pub mod tooltip;
 pub mod tree;
+pub mod wheel_picker;
 
 pub use accordion::Accordion;
 pub use autocomplete::Autocomplete;
@@ -115,3 +116,4 @@ pub use toggle::ToggleGroup;
 pub use toolbar::Toolbar;
 pub use tooltip::Tooltip;
 pub use tree::Tree;
+pub use wheel_picker::{WheelGroup, WheelPicker};

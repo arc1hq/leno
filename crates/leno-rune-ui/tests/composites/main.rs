@@ -10,3 +10,4 @@ mod support;
 mod table;
 mod toolbar;
 mod tree;
+mod wheel_picker;
