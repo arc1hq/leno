@@ -304,6 +304,10 @@ keys = [
   ["Home / End", "Go to the first or last row"],
   ["Enter / Space", "Select the row"],
   ["Type", "Go to a row by name"],
+  ["Space", "Pick up a row or drop it, when rows move"],
+  ["↑ / ↓", "Move a picked up row"],
+  ["← / →", "Change the level of a picked up row"],
+  ["Esc", "Put it back"],
 ]
 
 [[component]]
@@ -399,6 +403,21 @@ keys = [
   ["Shift+↑ / Shift+↓ / Shift+← / Shift+→", "Extend the selection"],
   ["⌘A / Ctrl+A", "Select every cell"],
   ["⌘C / Ctrl+C", "Copy the selected cells"],
+]
+
+[[component]]
+name = "sortable"
+title = "Sortable"
+category = "Display"
+icon = "dots-six-vertical"
+description = "Put items in order by dragging or with the keyboard."
+keys = [
+  ["↑ / ↓ / ← / →", "Move between items"],
+  ["Space", "Pick up an item or drop it"],
+  ["↑ / ↓ / ← / →", "Move a picked up item"],
+  ["Home / End", "Go or move to the first or last place"],
+  ["Enter", "Drop a picked up item"],
+  ["Esc", "Put it back"],
 ]
 
 [[component]]

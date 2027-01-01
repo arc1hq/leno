@@ -103,6 +103,9 @@ pub mod skeleton {}
 #[doc = include_str!("../docs/examples/slider.md")]
 pub mod slider {}
 
+#[doc = include_str!("../docs/examples/sortable.md")]
+pub mod sortable {}
+
 #[doc = include_str!("../docs/examples/spinner.md")]
 pub mod spinner {}
 
