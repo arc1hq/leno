@@ -5,7 +5,7 @@
 //! | --- | --- |
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
-//! | Pick a date | [calendar] |
+//! | Pick or type a date | [calendar], [date_field] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
 //! | Report load state or progress | [avatar], [progress] |
@@ -41,6 +41,7 @@ pub mod card;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
+pub mod date_field;
 pub mod dialog;
 pub mod field;
 pub mod menu;
