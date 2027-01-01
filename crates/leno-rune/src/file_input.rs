@@ -43,6 +43,10 @@ pub struct Options<'a> {
     /// One key for each file the app holds, in order. Keys are unique.
     pub files: &'a [String],
     pub disabled: bool,
+    /// The key that gets focus when the last file is removed, and when a pointer presses
+    /// a button of a file. The default is the button that opens the dialog after the
+    /// last file, and the pressed button or the next file otherwise.
+    pub home: Option<&'a str>,
 }
 
 /// What the view found out and only a handler can do.
@@ -57,6 +61,7 @@ struct State {
     key: String,
     rules: RefCell<Rules>,
     files: RefCell<Vec<String>>,
+    home: RefCell<Option<String>>,
     disabled: Cell<bool>,
     /// The file that contains focus.
     holding: RefCell<Option<String>>,
@@ -98,6 +103,7 @@ impl FileInput {
             key: key.into(),
             rules: RefCell::default(),
             files: RefCell::default(),
+            home: RefCell::default(),
             disabled: Cell::default(),
             holding: RefCell::default(),
             over: Cell::default(),
@@ -141,7 +147,8 @@ impl FileInput {
         if options.disabled {
             state.over.take();
         }
-        self.keep_files(options.files);
+        self.keep_files(options.files, options.home);
+        state.home.replace(options.home.map(ToOwned::to_owned));
         Shown {
             input: self.clone(),
             send: Rc::new(on_choose),
@@ -149,7 +156,7 @@ impl FileInput {
     }
 
     /// Focus in a removed file goes to its neighbor.
-    fn keep_files(&self, files: &[String]) {
+    fn keep_files(&self, files: &[String], home: Option<&str>) {
         let state = &self.0;
         let before = state.files.replace(files.to_vec());
         let mut holding = state.holding.borrow_mut();
@@ -157,7 +164,11 @@ impl FileInput {
         let focus = lost.map(|lost| {
             let at = before.iter().position(|key| *key == lost);
             let next = at.and_then(|at| files.get(at)).or(files.last());
-            next.map_or_else(|| self.choose_key(), |key| self.remove_key(key))
+            match (next, home) {
+                (Some(key), _) => self.remove_key(key),
+                (None, Some(home)) => home.to_owned(),
+                (None, None) => self.choose_key(),
+            }
         });
         let took = files.len() > before.len() || before.iter().any(|key| !files.contains(key));
         let say = self.words(took);
@@ -165,6 +176,17 @@ impl FileInput {
             state.errands.set(state.errands.get() + 1);
             state.errand.replace(Errand { focus, say });
         }
+    }
+
+    /// Someone who writes with files beside the text presses a button and writes on.
+    fn goes_home(&self, tx: &mut Tx) -> bool {
+        let home = self.0.home.borrow().clone();
+        let Some(home) = home.filter(|_| tx.press_clicks() > 0) else {
+            return false;
+        };
+        self.0.holding.take();
+        tx.focus(home, tx.focus_visible());
+        true
     }
 
     fn words(&self, took: bool) -> Option<String> {
@@ -268,7 +290,20 @@ impl<S: 'static> Shown<S> {
         if self.input.0.disabled.get() {
             return element;
         }
-        let (over, drops, clicks) = (self.input.clone(), self.clone(), self.clone());
+        let clicks = self.clone();
+        self.drops(element)
+            // The button is the one for the keyboard.
+            .focusable(false)
+            .on_press(move |_: &mut S, tx: &mut Tx| clicks.browse(tx))
+    }
+
+    /// Bind an element that takes drops and keeps its presses, such as the box around a
+    /// text field.
+    pub fn drops(&self, element: El) -> El {
+        if self.input.0.disabled.get() {
+            return element;
+        }
+        let (over, drops) = (self.input.clone(), self.clone());
         element
             .on_drop_hover(move |_: &mut S, inside, tx| {
                 over.0.over.set(inside.then(|| over.fit(tx)));
@@ -277,9 +312,28 @@ impl<S: 'static> Shown<S> {
                 drops.input.0.over.take();
                 drops.offer(s, files.to_vec(), tx);
             })
-            // The button is the one for the keyboard.
-            .focusable(false)
-            .on_press(move |_: &mut S, tx: &mut Tx| clicks.browse(tx))
+    }
+
+    /// Bind a `text_input` inside [`Shown::field`]. Copied files come here instead of
+    /// into the text, and so does an image without text. It takes the place of another
+    /// `on_input_paste`.
+    pub fn text(&self, element: El) -> El {
+        if self.input.0.disabled.get() {
+            return element;
+        }
+        let shown = self.clone();
+        element.on_input_paste(move |s: &mut S, content, tx| {
+            let files = if content.files().is_empty() && !content.text().is_empty() {
+                Vec::new()
+            } else {
+                pasted(content)
+            };
+            let takes = !files.is_empty();
+            if takes {
+                shown.offer(s, files, tx);
+            }
+            takes
+        })
     }
 
     /// Bind the button that opens the dialog. Give it an accessible name.
@@ -338,7 +392,11 @@ impl<S: 'static> Shown<S> {
         on_remove: impl Fn(&mut S, &mut Tx) + 'static,
     ) -> El {
         let element = element.key(self.input.remove_key(key));
-        button::bind(element, self.status(), on_remove)
+        let input = self.input.clone();
+        button::bind(element, self.status(), move |s: &mut S, tx| {
+            input.goes_home(tx);
+            on_remove(s, tx);
+        })
     }
 
     /// Bind the button that tries a failed file again. Name it after the file. It may go
@@ -351,8 +409,9 @@ impl<S: 'static> Shown<S> {
     ) -> El {
         let (item, remove) = (self.item_key(key), self.input.remove_key(key));
         let element = element.key(format!("{}-retry-{key}", self.input.0.key));
+        let input = self.input.clone();
         button::bind(element, self.status(), move |s: &mut S, tx| {
-            if tx.focus_within(&item) {
+            if !input.goes_home(tx) && tx.focus_within(&item) {
                 tx.focus(remove.clone(), tx.focus_visible());
             }
             on_retry(s, tx);

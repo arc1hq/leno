@@ -35,6 +35,7 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
         rules: s.rules.clone(),
         files: &s.files,
         disabled: s.disabled,
+        home: None,
     };
     let shown = s
         .input
