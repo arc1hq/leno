@@ -88,3 +88,28 @@ fn keys_step_on_each_grid_with_rtl_and_shift() {
     assert_eq!(area.value(), [23.0, 10.0]);
     assert_eq!(area.on(key(Key::End, false)), []);
 }
+
+#[test]
+fn cancel_goes_back_to_the_start_of_the_drag_without_a_commit() {
+    let mut area = Area::default();
+    area.on(Input::Set([0.5, 0.5]));
+    let press = Input::Down {
+        at: [20.0, 30.0],
+        bounds: BOUNDS,
+    };
+    area.on(press);
+    area.on(Input::Move {
+        at: [220.0, 130.0],
+        bounds: BOUNDS,
+    });
+    assert_eq!(
+        area.on(Input::Cancel),
+        [Effect::Changed([0.5, 0.5], Reason::Drag)]
+    );
+    assert!(!area.dragging());
+    assert_eq!(area.on(Input::Cancel), []);
+    assert_eq!(area.on(Input::Up), []);
+
+    area.on_checked(press, |_, _| false);
+    assert_eq!(area.on(Input::Cancel), []);
+}
