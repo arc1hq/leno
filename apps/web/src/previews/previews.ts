@@ -40,13 +40,6 @@ function startRune(canvas: HTMLCanvasElement, Preview: new () => RunePreview): R
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button === 2) canvas.focus({ preventScroll: true })
   })
-  // The same happens when a button hands its focus on, such as the one in each row to swipe.
-  // Rune only keeps the focus once the press is over.
-  canvas.addEventListener("pointerup", async () => {
-    if (slug !== "swipe-actions") return
-    await frames()
-    canvas.focus({ preventScroll: true })
-  })
   const preview = new Preview()
   return {
     configure(settings) {

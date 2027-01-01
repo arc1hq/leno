@@ -48,6 +48,7 @@ All of them come for both GPUI and Rune.
 
 - Rune: a tap on the trigger of an open popover closes it. It closed and opened again.
 - Rune: a popover stays open when a slider inside it is pressed.
+- Rune: in a browser, the picked rows and cells of a table say that they are selected.
 - GPUI: arrow keys pressed inside a control of a toolbar stay with that control.
 - `swipe_actions`: a small drag no longer runs the action of a row with a wide tray.
 - `spans`: the edge of a span no longer jumps to the pointer when a resize starts, and a move keeps the length of a span that is off the grid.
