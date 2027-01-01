@@ -5,6 +5,7 @@
 //! | --- | --- |
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
+//! | Pick a date | [calendar] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
 //! | Report load state or progress | [avatar], [progress] |
@@ -35,6 +36,7 @@
 //! and each child’s state to [checkbox::Group::is_checked].
 
 pub mod avatar;
+pub mod calendar;
 pub mod card;
 pub mod checkbox;
 pub mod combobox;
