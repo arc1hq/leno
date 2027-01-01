@@ -2,7 +2,7 @@
 
 pub use leno::{
     Ms, Reason, Side, Status,
-    pattern::{avatar, field, progress},
+    pattern::{avatar, field, progress, week},
 };
 
 pub mod choices;
@@ -25,6 +25,7 @@ pub mod scroll_area;
 pub mod select;
 pub mod slider;
 pub mod stepper;
+pub mod spans;
 pub mod table;
 pub mod tabs;
 pub mod timeline;

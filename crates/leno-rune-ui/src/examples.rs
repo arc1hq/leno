@@ -150,3 +150,5 @@ pub mod tree {}
 
 #[doc = include_str!("../docs/examples/trigger-menu.md")]
 pub mod trigger_menu {}
+#[doc = include_str!("../docs/examples/week-view.md")]
+pub mod week_view {}

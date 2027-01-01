@@ -13,3 +13,4 @@ mod table;
 mod timeline;
 mod toolbar;
 mod tree;
+mod week_view;

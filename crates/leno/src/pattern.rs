@@ -10,6 +10,8 @@
 //! | Move through pages or steps | [pagination], [stepper] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table], [timeline] |
+//! | Resize or order content | [panes], [table] |
+//! | Lay out a calendar | [week] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -64,3 +66,4 @@ pub mod toast;
 pub mod tooltip;
 pub mod tree;
 pub mod trigger_menu;
+pub mod week;

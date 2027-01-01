@@ -75,6 +75,7 @@ pub mod toolbar;
 pub mod tooltip;
 pub mod tree;
 pub mod trigger_menu;
+pub mod week_view;
 
 pub use accordion::Accordion;
 pub use alert_dialog::alert_dialog;
@@ -129,3 +130,4 @@ pub use toolbar::Toolbar;
 pub use tooltip::Tooltip;
 pub use tree::Tree;
 pub use trigger_menu::TriggerMenu;
+pub use week_view::WeekView;

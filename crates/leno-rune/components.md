@@ -33,6 +33,7 @@ Menu, dropdown, select, listbox and tab bindings run host key handlers first. Re
 | [resizable](src/resizable.rs) | Lay out panes with an `Area` and send its events to `Model::on`. A `divider` takes focus and `handle` widens where it can be dragged. |
 | [tree](src/tree.rs) | Draw what `Model::rows` returns with `row` and `chevron` inside `surface`, and send every event to `Model::on`. |
 | [table](src/table.rs) | Describe the rows and columns in a `Table`. Bind its `root`, `body`, `row`, `cell`, `title` and `sorter`, and order the rows when the callback hears `Change::Sort`. |
+| [spans](src/spans.rs) | Describe the tracks and the spans in a `Spans`. Bind its `root`, `view`, `surface` and every `span`, and take each `Change` into your data or return why not. |
 | [scroll_area](src/scroll_area.rs) | Keep one `ScrollArea` per viewport. Draw a `bar` and its `thumb` for each axis that `overflows`. |
 | [toast](src/toast.rs) | Keep one `Toasts` per window. Draw what `placed` returns with `card` inside `zone` and `region`, and poll the model. |
 | [dialog](src/dialog.rs) | Mount a modal surface while open. Use `initial_focus` to choose the first focus target. |

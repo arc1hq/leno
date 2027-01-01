@@ -1,6 +1,7 @@
 // Adapted from the UI SDK core and changed for Leno, with its tests. See LICENSE-ui-sdk.
 #![doc = include_str!("../../docs/spans.md")]
 
+pub mod board;
 mod layout;
 #[cfg(test)]
 mod tests;
@@ -8,7 +9,7 @@ mod tests;
 use super::{drag, roving::Arrow};
 use crate::{Ms, Point};
 use layout::Keep;
-pub use layout::{Axis, Lane, Options, Track, is_span_free, stack_spans};
+pub use layout::{Axis, Lane, Options, Piece, Track, is_span_free, stack_spans};
 
 const WAIT: Ms = Ms(1000);
 
@@ -101,6 +102,16 @@ pub enum Input<'a> {
         shift: bool,
     },
     Delete(&'a str),
+    /// Carry a span from the keyboard. Arrows then change a draft, `Release`
+    /// drops it and `Cancel` puts it back.
+    PickUp(&'a str),
+    /// Carry a new span from the keyboard. It starts at `start`, or at the next
+    /// free place when spans cannot overlap.
+    Place {
+        id: &'a str,
+        track: &'a str,
+        start: f64,
+    },
     Update {
         id: &'a str,
         patch: Patch<'a>,
@@ -135,16 +146,21 @@ impl Effect {
 #[derive(Clone, Copy, Debug)]
 enum Operation {
     Draw,
+    /// How far into the span the pointer holds it.
     Move(f64),
-    Resize(Edge),
+    /// The edge, and how far past it the pointer holds it.
+    Resize(Edge, f64),
+    Carry {
+        new: bool,
+    },
 }
 
 impl Operation {
     fn action(self) -> Action {
         match self {
-            Self::Draw => Action::Draw,
-            Self::Move(_) => Action::Move,
-            Self::Resize(_) => Action::Resize,
+            Self::Draw | Self::Carry { new: true } => Action::Draw,
+            Self::Move(_) | Self::Carry { new: false } => Action::Move,
+            Self::Resize(..) => Action::Resize,
         }
     }
 }
@@ -177,8 +193,8 @@ impl Drag {
                     Keep::End
                 }
             }
-            Operation::Resize(edge) => {
-                let v = options.value_at(track?, at);
+            Operation::Resize(edge, offset) => {
+                let v = options.snap(options.raw(track?, at) - offset, f64::round);
                 match edge {
                     Edge::Start => {
                         span.start = v;
@@ -192,12 +208,18 @@ impl Drag {
             }
             Operation::Move(offset) => {
                 let target = options.track_at(tracks, at)?;
-                let start = options.snap(options.raw(target, at) - offset, f64::round);
+                let start = options.raw(target, at) - offset;
+                let start = if options.overhang {
+                    options.grid(start, f64::round)
+                } else {
+                    options.snap(start, f64::round)
+                };
                 target.id.clone_into(&mut span.track);
                 span.end = start + (span.end - span.start);
                 span.start = start;
-                Keep::Size
+                Keep::Whole
             }
+            Operation::Carry { .. } => return None,
         };
         Some(options.fit(span, keep))
     }
@@ -215,6 +237,17 @@ pub struct Spans {
     value: Vec<Span>,
     pending: Option<Pending>,
     drag: Option<Drag>,
+}
+
+fn moved_or_resized(before: &Span, after: &Span) -> Action {
+    let difference = (after.end - after.start) - (before.end - before.start);
+    let tolerance = f64::EPSILON
+        * (after.end.abs() + after.start.abs() + before.end.abs() + before.start.abs());
+    if difference.abs() <= tolerance {
+        Action::Move
+    } else {
+        Action::Resize
+    }
 }
 
 fn replace(spans: &mut Vec<Span>, span: Span) {
@@ -259,6 +292,11 @@ impl Spans {
             .map(|d| d.operation.action())
     }
 
+    /// The span that a pointer or the keyboard holds, which may not have moved yet.
+    pub fn held(&self) -> Option<&str> {
+        self.drag.as_ref().map(|d| d.base.id.as_str())
+    }
+
     pub fn due(&self) -> Option<Ms> {
         self.pending.as_ref().map(|p| p.due)
     }
@@ -285,10 +323,13 @@ impl Spans {
         };
         let current = self.latest();
         let owner = current.iter().find(|s| s.id == drag.base.id);
-        match drag.operation {
-            Operation::Draw if owner.is_some() => return,
-            Operation::Move(_) | Operation::Resize(_) if owner.is_none_or(|s| s.disabled) => return,
-            Operation::Draw | Operation::Move(_) | Operation::Resize(_) => {}
+        let lost = if drag.operation.action() == Action::Draw {
+            owner.is_some()
+        } else {
+            owner.is_none_or(|s| s.disabled)
+        };
+        if lost {
+            return;
         }
         if let Some(draft) = &mut drag.draft
             && let Some(span) = draft.iter().find(|s| s.id == drag.base.id).cloned()
@@ -329,9 +370,14 @@ impl Spans {
 
     fn drop_change(&mut self) -> Option<Change> {
         let drag = self.drag.take()?;
-        let action = drag.operation.action();
+        let mut action = drag.operation.action();
+        let carried = matches!(drag.operation, Operation::Carry { .. });
         let span = if drag.started {
-            drag.draft?.into_iter().find(|s| s.id == drag.base.id)?
+            let span = drag.draft?.into_iter().find(|s| s.id == drag.base.id)?;
+            if carried && action == Action::Move {
+                action = moved_or_resized(&drag.base, &span);
+            }
+            span
         } else if action == Action::Draw {
             let mut base = drag.base;
             base.end = base.start + self.options.click_size?;
@@ -342,8 +388,67 @@ impl Spans {
         Some(Change {
             span,
             action,
-            reason: Reason::Drag,
+            reason: if carried {
+                Reason::MoveKey
+            } else {
+                Reason::Drag
+            },
         })
+    }
+
+    /// Start a draft that the arrows change.
+    fn carry(&mut self, base: Span, new: bool) {
+        let draft = new.then(|| {
+            let mut draft = self.latest().to_vec();
+            draft.push(base.clone());
+            draft
+        });
+        self.drag = Some(Drag {
+            base,
+            press: [0.0; 2],
+            operation: Operation::Carry { new },
+            started: true,
+            draft,
+        });
+    }
+
+    /// Move the carried span, past the ones it may not overlap.
+    fn nudge(&mut self, arrow: Arrow, shift: bool, tracks: &[Track<'_>]) {
+        let Some(mut drag) = self.drag.take() else {
+            return;
+        };
+        let held = drag.draft.as_ref();
+        let held = held.and_then(|draft| draft.iter().find(|s| s.id == drag.base.id));
+        let from = held.unwrap_or(&drag.base);
+        if let Some(span) = self.free_from(from, arrow, shift, tracks) {
+            let draft = drag.draft.get_or_insert_with(|| self.latest().to_vec());
+            replace(draft, span);
+        }
+        self.drag = Some(drag);
+    }
+
+    /// The next place in the direction of an arrow that the span may take.
+    fn free_from(
+        &self,
+        from: &Span,
+        arrow: Arrow,
+        shift: bool,
+        tracks: &[Track<'_>],
+    ) -> Option<Span> {
+        let mut at = from.clone();
+        loop {
+            let next = self.arrow_change(&at, arrow, shift, tracks)?.span;
+            if next == at {
+                return None;
+            }
+            if self.options.allowed(self.latest(), &next) {
+                return Some(next);
+            }
+            if shift {
+                return None;
+            }
+            at = next;
+        }
     }
 
     pub fn cancel(&mut self) -> Option<Effect> {
@@ -376,10 +481,19 @@ impl Spans {
                 span = self.options.fit(span, Keep::Start);
             } else {
                 span.start += by;
-                span = self.options.fit(span, Keep::Size);
+                span = self.options.fit(span, Keep::Whole);
             }
         } else if shift {
             return None;
+        } else if self.options.fold > 1 {
+            let by = self.options.part();
+            let by = if forward { by } else { -by };
+            span.start += by;
+            span.end += by;
+            // A span at the first or last part has nowhere to go.
+            if self.options.fit(span.clone(), Keep::Whole) != span {
+                span = original.clone();
+            }
         } else {
             let index = tracks.iter().position(|t| t.id == span.track)?;
             let target = tracks.get(index.checked_add_signed(if forward { 1 } else { -1 })?)?;
@@ -405,17 +519,9 @@ impl Spans {
             (Some(_), Some(_)) => Keep::Size,
         };
         let span = self.options.fit(span, keep);
-        let difference = (span.end - span.start) - (original.end - original.start);
-        let tolerance = f64::EPSILON
-            * (span.end.abs() + span.start.abs() + original.end.abs() + original.start.abs());
-        let action = if difference.abs() <= tolerance {
-            Action::Move
-        } else {
-            Action::Resize
-        };
         Change {
+            action: moved_or_resized(original, &span),
             span,
-            action,
             reason: Reason::Imperative,
         }
     }
@@ -437,13 +543,42 @@ impl Spans {
             Input::Grab { id, edge, at } if self.drag.is_none() => {
                 let base = find(id).filter(|s| !s.disabled)?.clone();
                 let track = find_track(tracks, &base.track)?;
-                let operation = edge.map_or_else(
-                    || Operation::Move(options.raw(track, at) - base.start),
-                    Operation::Resize,
-                );
+                let raw = options.raw(track, at);
+                let operation = match edge {
+                    None => Operation::Move(raw - base.start),
+                    Some(edge) => {
+                        let value = match edge {
+                            Edge::Start => base.start,
+                            Edge::End => base.end,
+                        };
+                        Operation::Resize(edge, raw - value)
+                    }
+                };
                 self.begin(base, at, operation);
             }
-            Input::Draw { .. } | Input::Grab { .. } | Input::Cancel => {}
+            Input::PickUp(id) if self.drag.is_none() => {
+                let base = find(id).filter(|s| !s.disabled)?.clone();
+                self.carry(base, false);
+            }
+            Input::Place { id, track, start } if self.drag.is_none() && find(id).is_none() => {
+                let size = options.click_size.unwrap_or(options.step);
+                let start = options.snap(start, f64::round);
+                let mut span = options.fit(Span::new(id, track, start, start + size), Keep::Size);
+                if !options.allowed(self.latest(), &span) {
+                    let forward = match options.axis {
+                        Axis::Vertical => Arrow::Down,
+                        Axis::Horizontal if options.rtl => Arrow::Left,
+                        Axis::Horizontal => Arrow::Right,
+                    };
+                    span = self.free_from(&span, forward, false, tracks)?;
+                }
+                self.carry(span, true);
+            }
+            Input::Draw { .. }
+            | Input::Grab { .. }
+            | Input::PickUp(_)
+            | Input::Place { .. }
+            | Input::Cancel => {}
             Input::Move(at) => self.move_to(at, tracks),
             Input::Release => return self.drop_change(),
             Input::Update { id, patch } => return Some(self.update(find(id)?, patch)),
@@ -464,6 +599,17 @@ impl Spans {
                 });
             }
             Input::Arrow { id, arrow, shift } => {
+                if let Some(Drag {
+                    operation: Operation::Carry { .. },
+                    base,
+                    ..
+                }) = &self.drag
+                {
+                    if base.id == id {
+                        self.nudge(arrow, shift, tracks);
+                    }
+                    return None;
+                }
                 let span = find(id)?;
                 if !span.disabled && !self.drag.as_ref().is_some_and(|d| d.started) {
                     return self.arrow_change(span, arrow, shift, tracks);

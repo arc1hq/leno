@@ -52,3 +52,12 @@ fn leaving_the_window_keeps_the_target_but_an_unrelated_hit_clears_it() {
     assert_eq!(flow.tick(Some(&2), &panes), []);
     assert_eq!(flow.tick(None, &panes), []);
 }
+
+#[test]
+fn reveal_moves_as_little_as_it_can() {
+    assert_eq!(reveal(50., 100., [60., 80.]), 50.);
+    assert_eq!(reveal(50., 100., [20., 40.]), 20.);
+    assert_eq!(reveal(50., 100., [170., 200.]), 100.);
+    assert_eq!(reveal(0., 100., [40., 300.]), 40.);
+    assert_eq!(reveal(0., 100., [-20., 10.]), 0.);
+}

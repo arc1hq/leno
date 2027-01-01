@@ -44,6 +44,25 @@ assert!(is_span_free(&items, &items[2]));
 
 For an exclusive resource, set `overlap` to false. When overlaps are allowed, pass the lane to `Options::layout` and scale the resulting fractions by the measured track.
 
+## Cut a long track into columns
+
+Set `fold` to draw one long track as equal parts beside each other, such as a week as seven days. A span that runs over the end of a part stays one span, and `Options::pieces` gives a rectangle for each part it touches. Dragging either piece moves the whole span.
+
+```rust
+use leno::behavior::spans::{Options, Span, Track};
+
+let week = Options { max: 7. * 1440., step: 15., fold: 7, ..Options::default() };
+let track = Track { id: "week", bounds: [0., 0., 700., 1440.] };
+let deploy = Span::new("deploy", "week", 1380., 1500.);
+let pieces = week.pieces(&[track], &[deploy], 0.);
+assert_eq!(pieces[0].rect, [0., 1380., 100., 60.]);
+assert_eq!(pieces[1].rect, [100., 0., 100., 60.]);
+```
+
+Pieces that overlap nothing fill their part. Set `lanes` to give every part at least that many lanes, so that all pieces in a row are as tall.
+
+With `overhang`, a span can start before the range or end after it.
+
 ## Save a change
 
 For owner approval, use `on_with`. Return `Decision::Apply` immediately, `Reject` for a conflict or `Await` for external data. Confirm via `sync` and schedule the requested wake so abandoned edits can settle.
@@ -53,7 +72,10 @@ For owner approval, use `on_with`. Return `Decision::Apply` immediately, `Reject
 | `spans_on` | Find intervals for a track. |
 | `Input::Draw` | Start a new interval from empty space. |
 | `Input::Grab` | Move the body or resize the selected edge. |
+| `Input::PickUp`, `Input::Place` | Carry a span, or a new one, from the keyboard. |
 | `action` | Style a pending operation using its stable ID. |
 | `Effect::message` | Format a change announcement with a meaningful label. |
+
+[`board`] adds hit testing, arrow navigation and announcements on top, for a renderer binding.
 
 Test an edit at each track boundary, a rejected overlap and the arrival of external values during a drag.

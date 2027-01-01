@@ -61,3 +61,12 @@ assert_eq!((steps[1].key, steps[1].by), (1, [18.0, 0.0]));
 | `stop` | Clear the pointer, remembered target and travel totals on every release or cancellation. |
 
 Speed is per tick. The edge band is capped at a third of the usable dimension. A missing hit can keep the previous scroller active when a pointer leaves the window, so explicitly call `stop` when the gesture ends.
+
+Without a pointer, `reveal` gives the offset that brings something into view, such as what the keyboard moved.
+
+```rust
+use leno::behavior::auto_scroll::reveal;
+
+assert_eq!(reveal(0.0, 200.0, [260.0, 300.0]), 100.0);
+assert_eq!(reveal(100.0, 200.0, [150.0, 190.0]), 100.0);
+```
