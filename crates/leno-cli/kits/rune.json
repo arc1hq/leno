@@ -330,6 +330,38 @@
       ]
     },
     {
+      "name": "carousel",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "carousel.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Carousel"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "checkbox",
       "kind": "component",
       "license": "MIT-0",
@@ -837,6 +869,41 @@
         "public": false
       },
       "needs": [
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
+      "name": "file-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "file_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "FileInput",
+          "FileItem"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "field",
+        "icons",
+        "progress",
         "style",
         "theme"
       ],

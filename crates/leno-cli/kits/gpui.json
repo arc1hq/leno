@@ -291,6 +291,36 @@
       ]
     },
     {
+      "name": "carousel",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "carousel.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Carousel"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "checkbox",
       "kind": "component",
       "license": "MIT-0",
@@ -777,6 +807,39 @@
         "public": false
       },
       "needs": [
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "file-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "file_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "FileInput",
+          "FileItem"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "field",
+        "icons",
+        "progress",
         "style",
         "theme"
       ],
