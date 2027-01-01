@@ -418,6 +418,11 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         self.selected.contains(key)
     }
 
+    /// Whether a pointer holds the view, an item, a port or a handle.
+    pub fn is_pressed(&self) -> bool {
+        self.press.is_some()
+    }
+
     /// The lines that the moving items are on, in canvas coordinates.
     pub fn guides(&self) -> &[Guide] {
         self.movement.draft().map_or(&[], |draft| &draft.guides)
