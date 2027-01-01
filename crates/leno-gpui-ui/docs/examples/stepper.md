@@ -25,4 +25,4 @@ impl Render for Checkout {
 }
 ```
 
-`vertical` stacks the steps, and `linear(false)` lets people open them in any order. Pass `Mark::Failed` to `mark` for a step that needs attention.
+`vertical` stacks the steps, which suits a narrow place, and `linear(false)` lets people open them in any order. Pass `Mark::Failed` to `mark` for a step that needs attention.

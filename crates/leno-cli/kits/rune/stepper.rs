@@ -77,7 +77,7 @@ impl<'a> Stepper<'a> {
         }
     }
 
-    /// Stack the steps. Up and Down then move focus.
+    /// Stack the steps, which suits a narrow place. Up and Down then move focus.
     pub fn vertical(mut self) -> Self {
         self.orientation = Orientation::Vertical;
         self
@@ -147,7 +147,9 @@ impl<'a> Stepper<'a> {
             .min_w(0.0)
             .shrink();
         let item = match (self.orientation, at + 1 == self.steps.len()) {
-            (_, true) => item.child(button),
+            (Orientation::Vertical, true) => item.child(button),
+            // Without a limit its text would take the room of the other steps.
+            (Orientation::Horizontal, true) => item.max_w_frac(self.share()).child(button),
             (Orientation::Vertical, false) => {
                 item.pb(m.space).child(self.line_below(state)).child(button)
             }
@@ -156,6 +158,11 @@ impl<'a> Stepper<'a> {
             }
         };
         Some(stepper::item(item, steps, at))
+    }
+
+    /// The part of the width that is each step's.
+    fn share(&self) -> f32 {
+        1.0 / f32::from(u16::try_from(self.steps.len()).unwrap_or(u16::MAX))
     }
 
     fn line(&self, state: State) -> El {

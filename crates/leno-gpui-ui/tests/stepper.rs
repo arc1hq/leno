@@ -22,6 +22,8 @@ struct Checkout {
     off: &'static str,
     failed: &'static str,
     gone: &'static str,
+    /// The last step has a long description.
+    long: bool,
 }
 
 const STEPS: [(&str, &str); 4] = [
@@ -45,6 +47,8 @@ impl Render for Checkout {
                     });
             if key == "address" {
                 step.description("Where it goes")
+            } else if self.long && key == "review" {
+                step.description("Read everything once more before you pay for it")
             } else {
                 step
             }
@@ -93,6 +97,7 @@ impl<'a> Page<'a> {
                 off: "",
                 failed: "",
                 gone: "",
+                long: false,
             };
             change(&mut view);
             view
@@ -253,4 +258,35 @@ fn each_step_says_its_name_place_and_state(cx: &mut TestAppContext) {
         "Not started",
         "Not available yet",
     ]);
+}
+
+#[gpui::test]
+fn steps_in_a_narrow_row_do_not_cover_each_other(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |view| view.long = true);
+    for (rtl, width) in [(false, 400.), (true, 400.), (false, 900.)] {
+        page.set(|view| view.rtl = rtl);
+        page.cx.simulate_resize(size(px(width), px(900.)));
+        page.cx.run_until_parked();
+        let mut steps = ["cart", "address", "payment", "review"].map(|key| page.rect(key));
+        if rtl {
+            steps.reverse();
+        }
+        for pair in steps.windows(2) {
+            assert!(pair[0].right() < pair[1].left(), "{width} {pair:?}");
+        }
+        assert!(steps[3].right() <= px(width - 20.));
+    }
+}
+
+#[gpui::test]
+fn each_step_is_as_tall_as_its_own_text(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |_| {});
+    for rtl in [false, true] {
+        page.set(|view| view.rtl = rtl);
+        let (cart, address) = (page.rect("cart"), page.rect("address"));
+        assert!(cart.size.height < address.size.height);
+        assert_eq!(cart.top(), address.top());
+    }
+    page.set(|view| view.vertical = true);
+    assert_eq!(page.rect("cart").right(), page.rect("address").right());
 }

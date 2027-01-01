@@ -19,6 +19,8 @@ struct App {
     off: &'static str,
     failed: &'static str,
     gone: &'static str,
+    /// The last step has a long description.
+    long: bool,
 }
 
 const STEPS: [(&str, &str); 4] = [
@@ -49,6 +51,8 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
                 });
             if key == "address" {
                 step.description("Where it goes")
+            } else if s.long && key == "review" {
+                step.description("Read everything once more before you pay for it")
             } else {
                 step
             }
@@ -178,4 +182,28 @@ fn each_step_says_its_name_place_and_state() {
     rt.update(|s, _| s.off = "review");
     rt.frame(0.0);
     assert!(node(&rt, "checkout-review").is_disabled());
+}
+
+#[test]
+fn steps_in_a_narrow_row_do_not_cover_each_other() {
+    for (rtl, width) in [(false, 400.0), (true, 400.0), (false, 900.0)] {
+        let mut rt = runtime(|s| (s.long, s.rtl) = (true, rtl));
+        rt.set_viewport((width, 900.0), 1.0);
+        rt.frame(0.0);
+        let mut steps = STEPS.map(|(key, _)| rect(&rt, &format!("checkout-{key}")));
+        if rtl {
+            steps.reverse();
+        }
+        for pair in steps.windows(2) {
+            assert!(pair[0][0] + pair[0][2] < pair[1][0], "{width} {pair:?}");
+        }
+        assert!(steps[3][0] + steps[3][2] <= width - 19.5, "{steps:?}");
+    }
+}
+
+#[test]
+fn each_step_is_as_tall_as_its_own_text() {
+    let rt = runtime(|_| {});
+    let (cart, address) = (rect(&rt, "checkout-cart"), rect(&rt, "checkout-address"));
+    assert!(cart[3] < address[3] && (cart[1] - address[1]).abs() < 0.1);
 }
