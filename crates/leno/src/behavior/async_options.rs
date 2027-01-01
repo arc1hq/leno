@@ -148,6 +148,8 @@ pub enum Input<'a, T, E> {
     Cancel,
     Wake,
     Complete(Request, Result<Page<T>, E>),
+    /// The request ended without an answer, such as when its loader crashed.
+    Fail(Request),
 }
 
 #[derive(Debug)]
@@ -408,6 +410,13 @@ impl<T, E> AsyncOptions<T, E> {
                 self.complete(result);
                 effects.push(Effect::Changed);
             }
+            Input::Fail(id) => {
+                if self.active == Some(id) {
+                    self.active = None;
+                    self.fail(None);
+                    effects.push(Effect::Changed);
+                }
+            }
         }
         effects
     }
@@ -440,17 +449,20 @@ impl<T, E> AsyncOptions<T, E> {
                     self.news = None;
                 }
             }
-            Err(error) => {
-                self.state.status = Status::Error;
-                self.state.error = Some(error);
-                self.notice = if first {
-                    Notice::Failed
-                } else {
-                    Notice::FailedMore
-                };
-                self.tell(News::Failed);
-            }
+            Err(error) => self.fail(Some(error)),
         }
+    }
+
+    fn fail(&mut self, error: Option<E>) {
+        self.patience = None;
+        self.state.status = Status::Error;
+        self.state.error = error;
+        self.notice = if self.next_page == 0 {
+            Notice::Failed
+        } else {
+            Notice::FailedMore
+        };
+        self.tell(News::Failed);
     }
 }
 

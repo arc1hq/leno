@@ -29,6 +29,7 @@ struct Server {
     asked: Vec<String>,
     permits: usize,
     fails: bool,
+    crashes: bool,
 }
 
 #[derive(Clone, Default)]
@@ -49,6 +50,7 @@ impl Shared {
             .wait_timeout_while(server, wait, |server| server.permits == 0)
             .unwrap_or_else(PoisonError::into_inner);
         server.permits = server.permits.saturating_sub(1);
+        assert!(!server.crashes, "the loader crashes, as this test wants");
         if server.fails {
             return Err("offline");
         }
@@ -452,6 +454,23 @@ fn a_failed_list_retries_from_the_keyboard_and_the_pointer() {
         assert_eq!(app.lit(), "Row 0");
         assert_eq!(app.rt.state.log.len(), 0);
     }
+}
+
+#[test]
+fn a_loader_that_panics_counts_as_a_failure() {
+    let mut app = Test::new(Kind::Combobox);
+    app.server.get().crashes = true;
+    app.key(Key::Down);
+    app.asked(1);
+    app.answer();
+    assert_eq!(app.notice(), Notice::Failed);
+    assert_eq!(app.rt.state.found.state().error, None);
+    assert_eq!(app.said(), "No connection");
+    app.server.get().crashes = false;
+    app.key(Key::Enter);
+    app.asked(1);
+    app.answer();
+    assert_eq!(app.lit(), "Row 0");
 }
 
 #[test]
