@@ -24,6 +24,8 @@ const origins: Record<string, string | [string, string] | Partial<Record<Framewo
   checkbox: { gpui: "choices.rs" },
   collapsible: "disclosure.rs",
   "context-menu": { rune: "dropdown.rs", gpui: "menu.rs" },
+  "date-input": "date_field.rs",
+  "date-picker": "calendar.rs",
   dialog: { gpui: "panels.rs" },
   drawer: { gpui: "panels.rs" },
   dropdown: { gpui: "menu.rs" },
@@ -42,6 +44,7 @@ const origins: Record<string, string | [string, string] | Partial<Record<Framewo
   spinner: none,
   switch: { gpui: "choices.rs" },
   textarea: "input.rs",
+  "time-input": "date_field.rs",
   toggle: { gpui: "choices.rs" },
 }
 
