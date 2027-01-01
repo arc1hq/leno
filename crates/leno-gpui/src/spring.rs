@@ -37,6 +37,13 @@ impl Spring {
         self.at = Some(now);
     }
 
+    /// Move the spring and its target, such as when the place that it is
+    /// measured from moves.
+    pub fn shift(&mut self, by: f32) {
+        self.state.position += by;
+        self.target += by;
+    }
+
     pub fn value(&self) -> f32 {
         self.state.position
     }

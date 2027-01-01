@@ -18,6 +18,7 @@ pub mod menubar;
 pub mod number_input;
 pub mod otp_input;
 pub mod panels;
+pub mod reorder;
 pub mod resizable;
 pub mod scroll_area;
 pub mod select;
@@ -30,6 +31,7 @@ pub mod tooltip;
 pub mod tree;
 
 mod cover;
+mod drag;
 mod fade;
 mod flyout;
 mod held;
