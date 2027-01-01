@@ -8,6 +8,7 @@ mod view;
 use crate::Status;
 use crate::behavior::choice::{self, Choice};
 use crate::behavior::grid::{KeyEvent, Nav, Way};
+use crate::pattern::date_field::Problem;
 use crate::util::date::{Date, DateRange, Month, Weekday, Weeks};
 
 pub use view::{Access, Day, Mark, MonthOption, week_number};
@@ -115,19 +116,60 @@ impl Rules<'_> {
     }
 
     fn open(&self, date: Date) -> bool {
-        self.in_bounds(date) && !(self.unavailable)(date)
+        self.day_problem(date).is_none()
+    }
+
+    fn length(&self, range: DateRange) -> Option<Problem> {
+        let days = range.days();
+        if days < i32::from(self.min_days) {
+            Some(Problem::TooShort)
+        } else if self.max_days.is_some_and(|max| days > i32::from(max)) {
+            Some(Problem::TooLong)
+        } else {
+            None
+        }
     }
 
     fn fits(&self, range: DateRange) -> bool {
-        let days = range.days();
-        days >= i32::from(self.min_days) && self.max_days.is_none_or(|max| days <= i32::from(max))
+        self.length(range).is_none()
     }
 
     fn spans(&self, range: DateRange) -> bool {
-        self.fits(range)
-            && self.open(range.start())
-            && self.open(range.end())
-            && (self.across_unavailable || !range.iter().any(self.unavailable))
+        self.range_problem(range).is_none()
+    }
+
+    fn day_problem(&self, date: Date) -> Option<Problem> {
+        if self.min.is_some_and(|min| date < min) {
+            Some(Problem::BeforeMin)
+        } else if self.max.is_some_and(|max| date > max) {
+            Some(Problem::AfterMax)
+        } else {
+            (self.unavailable)(date).then_some(Problem::Unavailable)
+        }
+    }
+
+    fn range_problem(&self, range: DateRange) -> Option<Problem> {
+        self.day_problem(range.start())
+            .or_else(|| self.day_problem(range.end()))
+            .or_else(|| self.length(range))
+            .or_else(|| {
+                let crosses = !self.across_unavailable && range.iter().any(self.unavailable);
+                crosses.then_some(Problem::Unavailable)
+            })
+    }
+
+    /// Why people could not pick this value, for a message. Too many days of a
+    /// [`Value::Multiple`] are also [`Problem::TooLong`]. Empty values have none.
+    pub fn problem(&self, value: &Value) -> Option<Problem> {
+        match value {
+            Value::Single(date) => self.day_problem((*date)?),
+            Value::Multiple(dates) => {
+                let day = dates.iter().find_map(|date| self.day_problem(*date));
+                let full = self.limit.is_some_and(|limit| dates.len() > limit);
+                day.or(full.then_some(Problem::TooLong))
+            }
+            Value::Range(range) => self.range_problem((*range)?),
+        }
     }
 
     /// Whether people could pick this value now. Use it for a preset or a typed
@@ -135,14 +177,7 @@ impl Rules<'_> {
     pub fn allow(&self, value: &Value) -> bool {
         self.status == Status::Enabled
             && !(self.required && value.is_empty())
-            && match value {
-                Value::Single(date) => date.is_none_or(|date| self.open(date)),
-                Value::Multiple(dates) => {
-                    self.limit.is_none_or(|limit| dates.len() <= limit)
-                        && dates.iter().all(|date| self.open(*date))
-                }
-                Value::Range(range) => range.is_none_or(|range| self.spans(range)),
-            }
+            && self.problem(value).is_none()
     }
 
     /// The nearest month with a day between `min` and `max`.
@@ -180,8 +215,8 @@ pub enum Input {
     /// The previous or next button.
     Turn(Way),
     /// A month chosen from [`Calendar::month_options`] or
-    /// [`Calendar::year_options`].
-    Show(Month),
+    /// [`Calendar::year_options`], and the place of the month it replaces.
+    Show { month: Month, at: u8 },
 }
 
 /// A change that the app may refuse in [`Calendar::on_if`].
@@ -357,8 +392,11 @@ impl Calendar {
                     ..Outcome::handled(true)
                 }
             }
-            Input::Show(month) => Outcome {
-                month: self.turn(rules.turned_to(month), &mut accept),
+            Input::Show { month, at } => Outcome {
+                month: self.turn(
+                    rules.turned_to(month.add_months(-i32::from(at))),
+                    &mut accept,
+                ),
                 ..Outcome::handled(true)
             },
         }

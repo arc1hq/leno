@@ -228,14 +228,16 @@ impl Parts<'_> {
         })
     }
 
-    /// The twelve months of the first year on show. Send one with [`Input::Show`].
-    pub fn month_options(&self) -> Vec<MonthOption> {
-        self.model.0.month_options(&self.options.rules)
+    /// The twelve months to put in the place of a month on show, counted from 0. Send
+    /// one with [`Input::Show`] and the same place.
+    pub fn month_options(&self, at: u8) -> Vec<MonthOption> {
+        self.model.0.month_options(at, &self.options.rules)
     }
 
-    /// The years from `min` to `max`, or ten either side of the one on show.
-    pub fn year_options(&self) -> Vec<MonthOption> {
-        self.model.0.year_options(&self.options.rules)
+    /// The same month in the years from `min` to `max`, or in ten either side of the
+    /// one on show.
+    pub fn year_options(&self, at: u8) -> Vec<MonthOption> {
+        self.model.0.year_options(at, &self.options.rules)
     }
 
     /// Bind the element around the weeks of all months. It takes focus for the days,

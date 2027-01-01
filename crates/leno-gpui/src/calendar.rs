@@ -62,6 +62,8 @@ pub struct Options {
 #[derive(Clone, Copy)]
 enum Ask {
     Restart,
+    /// Start over, and then show this day.
+    RestartOn(Date),
     Show(Month),
     Reveal(Date),
 }
@@ -109,11 +111,14 @@ impl Calendar {
     /// Show a day that was typed or set elsewhere, and let Tab and the arrow keys
     /// start there. Request a new frame after it.
     pub fn reveal(&self, date: Date) {
-        self.0.asked.set(Some(Ask::Reveal(date)));
+        self.0.asked.set(Some(match self.0.asked.get() {
+            Some(Ask::Restart | Ask::RestartOn(_)) => Ask::RestartOn(date),
+            Some(Ask::Show(_) | Ask::Reveal(_)) | None => Ask::Reveal(date),
+        }));
     }
 
     /// Start over on the selection for a popup that opens, without a half-picked
-    /// range. Request a new frame after it.
+    /// range. A [`reveal`](Self::reveal) after it shows another day. Request a new frame after it.
     pub fn restart(&self) {
         self.0.asked.set(Some(Ask::Restart));
     }
@@ -142,15 +147,16 @@ impl Calendar {
             let mut core = state.core.borrow_mut();
             let core = core.get_or_insert_with(|| Core::new(value.clone(), rules));
             core.set_value(value.clone());
-            match state.asked.take() {
-                Some(Ask::Restart) => {
-                    core.restart(rules);
-                    state.waiting.take();
-                    state.said.take();
-                }
+            let asked = state.asked.take();
+            if let Some(Ask::Restart | Ask::RestartOn(_)) = asked {
+                core.restart(rules);
+                state.waiting.take();
+                state.said.take();
+            }
+            match asked {
                 Some(Ask::Show(month)) => core.set_month(month),
-                Some(Ask::Reveal(date)) => core.reveal(date, rules),
-                None => {}
+                Some(Ask::Reveal(date) | Ask::RestartOn(date)) => core.reveal(date, rules),
+                Some(Ask::Restart) | None => {}
             }
             let page = |month| Page {
                 month,
@@ -377,19 +383,21 @@ impl Parts {
         }
     }
 
-    /// The twelve months of the first year on show. Pass one to [`show`](Self::show).
-    pub fn month_options(&self) -> Vec<MonthOption> {
-        self.bound.ask(Core::month_options)
+    /// The twelve months to put in the place of a month on show, counted from 0.
+    /// Pass one to [`show`](Self::show) with the same place.
+    pub fn month_options(&self, at: u8) -> Vec<MonthOption> {
+        self.bound.ask(|core, rules| core.month_options(at, rules))
     }
 
-    /// The years from `min` to `max`, or ten either side of the one on show.
-    pub fn year_options(&self) -> Vec<MonthOption> {
-        self.bound.ask(Core::year_options)
+    /// The same month in the years from `min` to `max`, or in ten either side of
+    /// the one on show.
+    pub fn year_options(&self, at: u8) -> Vec<MonthOption> {
+        self.bound.ask(|core, rules| core.year_options(at, rules))
     }
 
     /// Turn to a month that people chose, and announce it.
-    pub fn show(&self, month: Month, window: &mut Window, cx: &mut App) {
-        self.bound.on(Input::Show(month), window, cx);
+    pub fn show(&self, month: Month, at: u8, window: &mut Window, cx: &mut App) {
+        self.bound.on(Input::Show { month, at }, window, cx);
     }
 
     /// Bind the element around the weeks of all months. It takes focus for the

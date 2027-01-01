@@ -40,6 +40,10 @@ fn arrow(arrow: Arrow) -> Input {
     key(Key::Arrow(arrow))
 }
 
+fn show(month: Month) -> Input {
+    Input::Show { month, at: 0 }
+}
+
 fn shifted(key: Key) -> Input {
     let mut event = KeyEvent::new(key);
     event.modifiers.shift = true;
@@ -180,7 +184,7 @@ fn a_calendar_stops_at_the_last_year() {
     assert_eq!(calendar.shown(&rules), [Month::MAX]);
     assert!(!calendar.can_turn(Way::Ahead, &rules));
     assert_eq!(
-        calendar.year_options(&rules).last().unwrap().month,
+        calendar.year_options(0, &rules).last().unwrap().month,
         Month::MAX
     );
     assert!(find(&calendar, Date::MAX, &rules).stop);
@@ -345,7 +349,7 @@ fn a_range_over_another_month_stops_at_an_unavailable_day_out_of_view() {
     };
     let mut calendar = empty_range(&rules);
     calendar.on(Input::Press(oct(16)), &rules);
-    calendar.on(Input::Show(month(2026, 12)), &rules);
+    calendar.on(show(month(2026, 12)), &rules);
     let december = find(&calendar, day("2026-12-10"), &rules);
     assert_eq!(december.access, Access::Refused);
 }
@@ -460,7 +464,7 @@ fn month_and_year_options_follow_the_limits() {
         ..rules()
     };
     let mut calendar = Calendar::new(Value::Single(None), &rules);
-    let months = calendar.month_options(&rules);
+    let months = calendar.month_options(0, &rules);
     assert_eq!(months.len(), 12);
     assert!(months[9].current);
     let off = months.iter().filter(|option| !option.enabled);
@@ -468,23 +472,87 @@ fn month_and_year_options_follow_the_limits() {
         off.map(|option| option.month.number()).collect::<Vec<_>>(),
         [12]
     );
-    let years = calendar.year_options(&rules);
+    let years = calendar.year_options(0, &rules);
     let numbers: Vec<u16> = years.iter().map(|option| option.month.year()).collect();
     assert_eq!(numbers, [2024, 2025, 2026]);
     assert!(years[2].current && years.iter().all(|option| option.enabled));
 
-    calendar.on(Input::Show(month(2026, 2)), &rules);
-    let first = calendar.year_options(&rules)[0];
+    calendar.on(show(month(2026, 2)), &rules);
+    let first = calendar.year_options(0, &rules)[0];
     assert_eq!(first.month, month(2024, 3));
-    calendar.on(Input::Show(first.month), &rules);
+    calendar.on(show(first.month), &rules);
     assert_eq!(calendar.month(), month(2024, 3));
-    let stopped = calendar.on(Input::Show(month(2030, 8)), &rules);
+    let stopped = calendar.on(show(month(2030, 8)), &rules);
     assert_eq!(stopped.month, Some(month(2026, 11)));
 
     let open = Rules::new(day("1990-06-01"));
-    let years = Calendar::new(Value::Single(None), &open).year_options(&open);
+    let years = Calendar::new(Value::Single(None), &open).year_options(0, &open);
     assert_eq!(years[0].month.year(), 1980);
     assert_eq!(years.last().unwrap().month.year(), 2000);
+}
+
+#[test]
+fn each_month_side_by_side_has_its_own_options() {
+    let rules = Rules {
+        months: 2,
+        min: Some(day("2025-12-10")),
+        max: Some(day("2027-11-02")),
+        ..rules()
+    };
+    let mut calendar = single("2026-12-16");
+    let second = calendar.month_options(1, &rules);
+    assert!(second[0].current && second[0].month == month(2027, 1));
+    let years = calendar.year_options(1, &rules);
+    let numbers: Vec<u16> = years.iter().map(|option| option.month.year()).collect();
+    assert_eq!(numbers, [2025, 2026, 2027]);
+    // The second month cannot be the very first one.
+    assert!(!years[0].enabled && years[1].enabled);
+
+    // What is chosen shows where it was chosen.
+    let march = second[2].month;
+    let shown = calendar.on(
+        Input::Show {
+            month: march,
+            at: 1,
+        },
+        &rules,
+    );
+    assert_eq!(shown.month, Some(month(2027, 2)));
+    assert_eq!(calendar.shown(&rules)[1], month(2027, 3));
+    let first = calendar.year_options(0, &rules)[1].month;
+    calendar.on(show(first), &rules);
+    assert_eq!(calendar.shown(&rules), [month(2026, 2), month(2026, 3)]);
+}
+
+#[test]
+fn rules_tell_what_is_wrong_with_a_value() {
+    let taken = |date: Date| date == oct(20);
+    let rules = Rules {
+        min: Some(oct(5)),
+        max: Some(oct(28)),
+        min_days: 2,
+        max_days: Some(7),
+        unavailable: &taken,
+        ..rules()
+    };
+    let one = |date| rules.problem(&Value::Single(Some(date)));
+    assert_eq!(one(oct(4)), Some(Problem::BeforeMin));
+    assert_eq!(one(oct(29)), Some(Problem::AfterMax));
+    assert_eq!(one(oct(20)), Some(Problem::Unavailable));
+    assert_eq!(one(oct(21)), None);
+    assert_eq!(rules.problem(&Value::Single(None)), None);
+    for (from, to, problem) in [
+        (4, 8, Some(Problem::BeforeMin)),
+        (26, 30, Some(Problem::AfterMax)),
+        (6, 6, Some(Problem::TooShort)),
+        (6, 14, Some(Problem::TooLong)),
+        (18, 22, Some(Problem::Unavailable)),
+        (6, 12, None),
+    ] {
+        let value = range(oct(from), oct(to));
+        assert_eq!(rules.problem(&value), problem, "{from} to {to}");
+        assert_eq!(rules.allow(&value), problem.is_none());
+    }
 }
 
 #[test]
@@ -606,7 +674,7 @@ fn a_disabled_calendar_is_out_of_reach_and_a_read_only_one_can_be_read() {
     assert_eq!(find(&calendar, oct(20), &off).access, Access::Disabled);
     assert!(
         calendar
-            .month_options(&off)
+            .month_options(0, &off)
             .iter()
             .all(|option| !option.enabled)
     );

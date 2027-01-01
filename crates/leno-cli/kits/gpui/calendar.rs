@@ -3,7 +3,7 @@
 //! Months of days to pick one, several or a range from. Keep a [`Model`] in the
 //! view and the [`Value`] beside it.
 
-use std::{rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use gpui::{
     AnyElement, App, Div, FocusHandle, Focusable, FontFeatures, FontWeight, SharedString, Stateful,
@@ -32,8 +32,8 @@ const WEEKS: f32 = 6.;
 #[derive(Clone)]
 pub struct Model {
     days: leno_gpui::calendar::Calendar,
-    month: select::Model,
-    year: select::Model,
+    /// The months and the years to choose from, for each month on show.
+    lists: Rc<RefCell<Vec<[select::Model; 2]>>>,
 }
 
 impl Model {
@@ -41,9 +41,21 @@ impl Model {
     pub fn new(cx: &App) -> Self {
         Self {
             days: leno_gpui::calendar::Calendar::new(cx),
-            month: select::Model::new("month", cx),
-            year: select::Model::new("year", cx),
+            lists: Rc::default(),
         }
+    }
+
+    fn lists(&self, at: u8, cx: &App) -> [select::Model; 2] {
+        let mut lists = self.lists.borrow_mut();
+        let at = usize::from(at);
+        for next in lists.len()..=at {
+            let id = |list: &str| match next {
+                0 => list.to_owned(),
+                _ => format!("{list}-{next}"),
+            };
+            lists.push(["month", "year"].map(|list| select::Model::new(id(list), cx)));
+        }
+        lists[at].clone()
     }
 
     /// The first month on show, once the calendar was drawn.
@@ -64,8 +76,9 @@ impl Model {
     /// Go back to the selection and drop a half-picked range.
     pub(crate) fn restart(&self) {
         self.days.restart();
-        self.month.close();
-        self.year.close();
+        for list in self.lists.borrow().iter().flatten() {
+            list.close();
+        }
     }
 }
 
@@ -196,12 +209,16 @@ impl Calendar {
         self.bind(model, value, Rc::new(on), window, cx)
     }
 
+    /// Both checks for unavailable days as one.
+    pub(crate) fn taken(&self) -> Rc<dyn Fn(Date) -> bool> {
+        let (rules, own) = (self.rules, self.unavailable.clone());
+        Rc::new(move |date| (rules.unavailable)(date) || own.as_ref().is_some_and(|own| own(date)))
+    }
+
     /// Whether people could pick this value now.
     pub(crate) fn allows(&self, value: &Value) -> bool {
-        let own = self.unavailable.as_ref();
-        let taken = |date| (self.rules.unavailable)(date) || own.is_some_and(|own| own(date));
         let rules = Rules {
-            unavailable: &taken,
+            unavailable: &*self.taken(),
             ..self.rules
         };
         rules.allow(value)
@@ -238,10 +255,7 @@ impl Calendar {
             .self_start()
             .gap(px(SPACE.group))
             .p(px(SPACE.group))
-            .text_color(self.theme.ink)
-            .when(self.rules.status == Status::Disabled, |el| {
-                el.opacity(DISABLED)
-            });
+            .text_color(self.theme.ink);
         let root = typography(root, self.theme.sizes().field);
         parts.root(root).child(header).child(parts.grid(grid))
     }
@@ -249,6 +263,16 @@ impl Calendar {
     /// A row in the reading direction.
     fn line(&self) -> Div {
         div().flex().when(self.rtl, Styled::flex_row_reverse)
+    }
+
+    /// GPUI dims each color by itself and not a group, so the parts do it one by one.
+    /// A filled day would otherwise show through its number.
+    fn dim(&self) -> f32 {
+        if self.rules.status == Status::Disabled {
+            DISABLED
+        } else {
+            1.
+        }
     }
 
     fn cell(&self) -> f32 {
@@ -267,12 +291,14 @@ impl Calendar {
     fn header(&self, model: &Model, parts: &Parts, window: &mut Window, cx: &mut App) -> Div {
         let last = parts.pages().len().saturating_sub(1);
         let mut line = self.line().gap(px(SPACE.card));
-        for (at, page) in parts.pages().iter().enumerate() {
-            let heading = if at == 0 && self.month_select {
-                self.selects(model, parts, window, cx)
+        for (place, page) in (0..).zip(parts.pages()) {
+            let at = usize::from(place);
+            let heading = if self.month_select {
+                self.selects(model, parts, place, window, cx)
             } else {
                 let text = self.names.heading(page.month, page.month);
                 let title = div().truncate().font_weight(FontWeight::MEDIUM).child(text);
+                let title = title.opacity(self.dim());
                 div().min_w_0().child(parts.title(title, page.month))
             };
             let side = || div().flex_none().size(px(self.turn_size()));
@@ -329,23 +355,26 @@ impl Calendar {
             .rounded(px(size.radius))
             .cursor_default()
             .child(icon.draw(t.control().icon, t.ink));
-        let status = match parts.turn_status(way) {
-            // The whole calendar is dim already.
-            Status::Disabled => Status::Busy,
-            status @ (Status::Enabled | Status::Unavailable | Status::ReadOnly | Status::Busy) => {
-                status
-            }
-        };
+        let status = parts.turn_status(way);
         raised(parts.turn(face, way), t, ButtonKind::Ghost, status)
     }
 
-    /// The lists of months and years. They share the room between the buttons.
-    fn selects(&self, model: &Model, parts: &Parts, window: &mut Window, cx: &mut App) -> Div {
+    /// The lists of months and years for one month on show. They share the room
+    /// between the buttons.
+    fn selects(
+        &self,
+        model: &Model,
+        parts: &Parts,
+        at: u8,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         let t = self.theme;
         let room = self.width() - 2. * self.turn_size() - 2. * SPACE.tight - SPACE.inline;
         // Week numbers make room, but the lists need no more.
         let width = (room / 2.).min(2.5 * self.cell());
         let disabled = self.rules.status == Status::Disabled;
+        let [months, years] = model.lists(at, cx);
         let mut list = |model: &select::Model,
                         name: &str,
                         options: Vec<MonthOption>,
@@ -372,7 +401,7 @@ impl Calendar {
                     move |chosen, window, cx| {
                         let chosen = options.iter().find(|option| key(option.month) == *chosen);
                         if let Some(option) = chosen {
-                            parts.show(option.month, window, cx);
+                            parts.show(option.month, at, window, cx);
                         }
                     },
                     window,
@@ -381,15 +410,15 @@ impl Calendar {
         };
         let names = self.names;
         let month = list(
-            &model.month,
+            &months,
             names.part(Part::Month),
-            parts.month_options(),
+            parts.month_options(at),
             &|month| names.month_short(month.number()).to_owned().into(),
         );
         let year = list(
-            &model.year,
+            &years,
             names.part(Part::Year),
-            parts.year_options(),
+            parts.year_options(at),
             &|month| month.year().to_string().into(),
         );
         self.line().gap(px(SPACE.inline)).child(month).child(year)
@@ -403,7 +432,7 @@ impl Calendar {
                     .flex_none()
                     .justify_center()
                     .w(px(self.cell()))
-                    .text_color(t.muted),
+                    .text_color(t.muted.opacity(self.dim())),
                 TYPE.small,
             )
         };
@@ -487,9 +516,11 @@ impl Calendar {
         } else {
             t.ink
         };
-        let dim = match day.access {
-            Access::Unavailable | Access::Refused | Access::OutOfBounds => true,
-            Access::Open | Access::Disabled => false,
+        let shown = match day.access {
+            Access::Open => 1.,
+            Access::Unavailable | Access::Refused | Access::OutOfBounds | Access::Disabled => {
+                DISABLED
+            }
         };
         let open = day.access == Access::Open && self.rules.status == Status::Enabled;
         let number = div()
@@ -523,14 +554,15 @@ impl Calendar {
             .when(day.today && !filled && !within, |el| {
                 el.bg(t.item_highlight)
             })
-            .when(filled, |el| el.bg(t.accent))
+            // The number of a filled day stays at full strength, to be readable.
+            .when(filled, |el| el.bg(t.accent.opacity(shown)))
             .when(open && !filled, |el| el.hover(|s| s.bg(t.item_highlight)))
-            .when(dim, |el| el.opacity(DISABLED));
+            .when(!filled, |el| el.opacity(shown));
         let face = restyle(face, &self.day_style).child(number).children(slot);
         let cell = self
             .place()
             .when(band, |el| {
-                el.bg(t.item_highlight)
+                el.bg(t.item_highlight.opacity(self.dim()))
                     .when(left, |el| el.rounded_l(px(radius)))
                     .when(right, |el| el.rounded_r(px(radius)))
             })
