@@ -80,6 +80,7 @@ Smaller parts of the same popups, lists and gestures have modules of their own.
 | DateInput, TimeInput | [pattern::date_field::DateField](src/pattern/date_field.rs) | Type a date, a time or both one part at a time, and read pasted text. |
 | Carousel | [pattern::carousel::Pages](src/pattern/carousel.rs), [Track](src/pattern/carousel.rs) and [Autoplay](src/pattern/carousel.rs) | Divide slides into pages, turn and drag them, and play on until someone takes over. |
 | validateFiles, dragStatus, formatFileSize | [pattern::files::Rules](src/pattern/files.rs) | Decide which files a field takes, and say why it refuses the others. |
+| ImageCropper | [pattern::image_cropper::Cropper](src/pattern/image_cropper.rs) | Move and resize a frame over an image, zoom below it, and report the crop in the image's own pixels. |
 | Pagination | [pattern::pagination::Pages](src/pattern/pagination.rs) | Choose the page numbers to show and where the gaps go. |
 | Rating | [pattern::rating::Rating](src/pattern/rating.rs) | Preview and pick a score in whole or half stars. |
 | Stepper | [pattern::stepper::Stepper](src/pattern/stepper.rs) | Decide which steps of a task people can go to. |
@@ -107,6 +108,7 @@ These modules are our own. Some build on the adapted ones above.
 | --- | --- |
 | [spans::board](src/behavior/spans/board.rs) | Hit testing, keys and announcements for a surface of spans. |
 | [pattern::board](src/pattern/board.rs) | Columns of cards to open, select and move. |
+| [pattern::composer](src/pattern/composer.rs) | Whether a message can be sent, and what its button does. |
 | [pattern::table](src/pattern/table.rs) | The column that orders a table. |
 | [pattern::timeline](src/pattern/timeline.rs) | Headings and lines between dated events. |
 | [pattern::trigger_menu](src/pattern/trigger_menu.rs) | A trigger and the list of suggestions it opens. |
@@ -124,10 +126,10 @@ These parts of UI SDK stay outside the shared API.
 - **The device.** The renderer reports the pointer, the window and the on-screen keyboard, and speaks announcements (`createPointerKind`, `bindViewport`, `bindAvoidKeyboard`, `announce`, `inputHints`).
 - **Settings and storage.** The app keeps and restores its own values (`createPreference`, `createColorScheme`, `createLocalStorage`, `createSessionStorage`, `createCookieStorage`).
 - **App commands.** The app owns its shortcuts, its page history, recalled messages and automation (`shortcuts`, `createHistory`, `createInputHistory`, `createAgent`, `observe`).
-- **Images and number formats.** The host crops images, and formats numbers for its locale (`image`, `number`).
+- **Images and number formats.** The host encodes the cropped image, and formats numbers for its locale (`image`, `number`).
 - **Framework plumbing.** Typed inputs, effects and proposals cover `createChange`, `createCommit`, `createController` and the controllers of single components.
 
-Two parts of the modules above were left out. TriggerMenu asks for the arguments of a command one by one, and Drawer hands a drag over to the scroll area inside it. Both depend on the menu or scroller around them.
+One part of the modules above was left out: TriggerMenu asks for the arguments of a command one by one. Where Drawer hands a drag over to the scroll area inside it, the bindings do that.
 
 ## Source
 
