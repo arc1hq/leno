@@ -19,7 +19,7 @@ apps/web/deploy/test.sh    # the built site in Cloudflare's local server
 ## Release
 
 1. Write what changed under `## Unreleased` in `CHANGELOG.md`.
-2. Run `release/prepare.sh 0.2.0-rc.1` and get it onto main. Versions only go up.
+2. Run `release/prepare.sh 0.2.0-rc.1` and get it onto main. Versions only go up. It also adds the files of the last release to `kits/old`, for `leno update`, so fetch the tags first.
 3. Approve the `release` job, then try it: `LENO_VERSION=0.2.0-rc.1 sh release/install.sh`.
 4. Do the same with `0.2.0`, from the same code.
 5. Run **Site** with "publish". Until then leno.rs offers the old version.

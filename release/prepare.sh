@@ -27,6 +27,11 @@ OLD=$old NEW=$new perl -pi -e \
   's/^version = "\Q$ENV{OLD}\E"/version = "$ENV{NEW}"/; s/version = "(=?)\Q$ENV{OLD}\E"/version = "$1$ENV{NEW}"/ if m{path = "crates/}' Cargo.toml
 [[ $(release/version.sh) == "$new" ]] || { echo "Could not set the version in Cargo.toml" >&2; exit 1; }
 
+# People copy this tag, and a candidate is not for them.
+if [[ $new != *-rc.* ]]; then
+  NEW=$new perl -pi -e 's/tag = "v[^"]+"/tag = "v$ENV{NEW}"/' crates/leno-rune/README.md
+fi
+
 # Only the workspace's own entries change in the lock files.
 cargo update --workspace
 for app in examples/*/; do (cd "$app" && cargo update --workspace); done
