@@ -1,6 +1,10 @@
 #![cfg(test)]
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui::{
     Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Point, Render, ScrollDelta,
@@ -26,6 +30,8 @@ struct Alarm {
     rtl: bool,
     alone: bool,
     refuse: Option<usize>,
+    /// Scrolls that the wheels left to the page.
+    passed: Rc<Cell<usize>>,
     log: Log,
 }
 
@@ -58,6 +64,10 @@ impl Render for Alarm {
         div()
             .size_full()
             .p(px(40.))
+            .on_scroll({
+                let passed = self.passed.clone();
+                move |_, _, _| passed.set(passed.get() + 1)
+            })
             .on_key_down(|event, window, cx| {
                 if event.keystroke.key == "tab" {
                     window.focus_next(cx);
@@ -72,6 +82,7 @@ struct App<'a> {
     hour: Model,
     minute: Model,
     half: Model,
+    passed: Rc<Cell<usize>>,
     cx: &'a mut VisualTestContext,
 }
 
@@ -92,6 +103,7 @@ impl<'a> App<'a> {
                 alone: false,
                 refuse: None,
                 log: Rc::default(),
+                passed: Rc::default(),
             };
             alarm.minute.set_looping(true);
             setup(&mut alarm, cx);
@@ -102,11 +114,13 @@ impl<'a> App<'a> {
         let (hour, minute, half) = view.read_with(cx, |v, _| {
             (v.hour.clone(), v.minute.clone(), v.half.clone())
         });
+        let passed = view.read_with(cx, |v, _| v.passed.clone());
         Self {
             view,
             hour,
             minute,
             half,
+            passed,
             cx,
         }
     }
@@ -507,4 +521,51 @@ fn each_wheel_is_announced_with_its_name_and_value(cx: &mut TestAppContext) {
     ] {
         assert!(heard.contains(part), "{part} {heard}");
     }
+}
+
+#[gpui::test]
+fn the_app_can_refuse_an_option_that_a_trackpad_scrolls_to(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |alarm, _| alarm.refuse = Some(7));
+    app.scroll(ScrollDelta::Pixels(point(px(0.), px(-ROW))));
+    app.settle();
+    assert_eq!(app.at(), 6);
+    assert!(app.centered("hour", 6));
+    assert_eq!(app.commits(), [0; 0]);
+}
+
+#[gpui::test]
+fn escape_ends_a_scroll_where_it_began(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |_, _| {});
+    app.enter();
+    app.scroll(ScrollDelta::Pixels(point(px(0.), px(-ROW * 2.))));
+    assert_eq!(app.at(), 8);
+    app.keys("escape");
+    app.settle();
+    assert_eq!(app.at(), 6);
+    assert_eq!(app.commits(), [0; 0]);
+}
+
+#[gpui::test]
+fn a_scroll_across_the_wheel_is_left_to_the_page(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |_, _| {});
+    let passed = |app: &App| app.passed.get();
+    app.scroll(ScrollDelta::Pixels(point(px(-60.), px(-ROW))));
+    app.scroll(ScrollDelta::Lines(point(-1., 0.)));
+    assert_eq!((app.at(), passed(&app)), (6, 2));
+    app.scroll(ScrollDelta::Pixels(point(px(-3.), px(-ROW))));
+    assert_eq!((app.at(), passed(&app)), (7, 2));
+}
+
+#[gpui::test]
+fn a_wheel_without_options_takes_no_focus(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |alarm, cx| {
+        alarm.minute.set_labels([""; 0], cx);
+    });
+    app.enter();
+    app.keys("right");
+    assert_eq!(app.focused(), "half");
+    app.drag("minute", ROW);
+    assert_eq!(app.focused(), "half");
+    assert_eq!(app.minute.selected(), None);
+    assert!(app.heard().contains("Disabled"));
 }

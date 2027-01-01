@@ -36,7 +36,7 @@ pub enum Input {
         at: f32,
     },
     Up,
-    /// Put back the option from before the press.
+    /// Put back the option from before the press or the scroll.
     Cancel,
     /// Scroll by this distance, toward later options if positive.
     Wheel {
@@ -348,8 +348,12 @@ impl WheelPicker {
             }
             Input::Up => self.up(now, accept, &mut effects),
             Input::Cancel => {
-                if let Motion::Press(press) = &self.motion {
-                    let before = press.before;
+                let before = match &self.motion {
+                    Motion::Press(press) => Some(press.before),
+                    Motion::Scroll { .. } => Some(self.committed),
+                    Motion::Rest | Motion::Settle { .. } => None,
+                };
+                if let Some(before) = before {
                     self.select(slot_of(before), accept, &mut effects);
                     self.settle(self.nearest_copy(self.selected), 0.0, now);
                 }

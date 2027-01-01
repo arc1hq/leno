@@ -133,6 +133,20 @@ fn cancel_puts_the_option_from_before_the_press_back() {
 }
 
 #[test]
+fn cancel_ends_a_scroll_where_the_wheel_last_rested() {
+    let mut wheel = wheel(10, 4);
+    wheel.on(Input::Wheel { delta: 2.0 * ROW }, Ms(0));
+    assert_eq!(wheel.selected(), Some(6));
+    let back = wheel.on(Input::Cancel, Ms(20));
+    assert_eq!(back, [Effect::Select(4)]);
+    assert_eq!(wheel.wake_at(), None);
+    // The app's value counts again.
+    wheel.set(2, Ms(30));
+    assert_eq!(rest(&mut wheel, Ms(30)), []);
+    assert_eq!(wheel.selected(), Some(2));
+}
+
+#[test]
 fn scrolling_settles_once_it_is_quiet() {
     let mut wheel = wheel(10, 2);
     assert_eq!(

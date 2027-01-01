@@ -153,10 +153,16 @@ impl WheelPicker {
         self.0.disabled.get()
     }
 
+    /// A wheel without options is as good as disabled.
+    fn is_inert(&self) -> bool {
+        self.is_disabled() || self.selected().is_none()
+    }
+
     /// Disabling a wheel lets go of it.
     pub fn set_disabled(&self, disabled: bool, cx: &App) {
-        self.0.disabled.set(disabled);
-        if disabled && self.0.held.replace(false) {
+        let was = self.0.disabled.replace(disabled);
+        if disabled && !was {
+            self.0.held.set(false);
             self.0.wheel.borrow_mut().on(Input::Cancel, self.now(cx));
         }
     }
@@ -178,6 +184,11 @@ impl WheelPicker {
     /// Whether the wheel has focus and the keyboard was used last.
     pub fn is_focus_visible(&self, window: &Window) -> bool {
         window.last_input_was_keyboard() && self.0.focus.is_focused(window)
+    }
+
+    /// Whether a drag or a scroll is under way.
+    fn is_handled(&self) -> bool {
+        self.0.held.get() || self.0.wheel.borrow().wake_at().is_some()
     }
 
     fn now(&self, cx: &App) -> Ms {
@@ -224,6 +235,11 @@ impl WheelPicker {
     }
 
     fn scroll(&self, event: &ScrollEvent, to: &Handler, window: &mut Window, cx: &mut App) {
+        let Point { x, y } = event.delta.pixel_delta(gpui::px(1.));
+        // Leave a scroll across the wheel to what is around it.
+        if y.as_f32() == 0. || x.abs() > y.abs() {
+            return;
+        }
         match event.delta {
             ScrollDelta::Pixels(by) => {
                 let delta = -by.y.as_f32();
@@ -263,8 +279,9 @@ impl WheelPicker {
         };
         let input = if let Some(nav) = nav {
             Input::Key(nav)
-        } else if stroke.key == "escape" && self.0.held.get() {
-            self.release(Input::Cancel, to, window, cx);
+        } else if stroke.key == "escape" && self.is_handled() {
+            self.0.held.set(false);
+            self.send(Input::Cancel, to, window, cx);
             window.prevent_default();
             cx.stop_propagation();
             return;
@@ -350,7 +367,7 @@ impl WheelPicker {
             .child(div().absolute().inset_0().overflow_hidden().children(strip))
             .child(self.sensor(&to));
         let element = self.describe(element);
-        if self.is_disabled() {
+        if self.is_inert() {
             return element.aria_description("Disabled");
         }
         let nudge = |by| {
@@ -412,7 +429,7 @@ impl WheelPicker {
             },
             move |_, hitbox, window, _| {
                 drawn.turn(&to, window);
-                if !drawn.is_disabled() {
+                if !drawn.is_inert() {
                     drawn.start(&hitbox, &to, window);
                     drawn.follow(&to, window);
                 }
@@ -528,7 +545,7 @@ pub fn group(element: Stateful<Div>, wheels: &[WheelPicker], rtl: bool) -> State
             if event.keystroke.modifiers.modified() {
                 return;
             }
-            let open: Vec<_> = wheels.iter().filter(|w| !w.is_disabled()).collect();
+            let open: Vec<_> = wheels.iter().filter(|w| !w.is_inert()).collect();
             let at = open.iter().position(|w| w.0.focus.is_focused(window));
             let next = at.and_then(|at| {
                 if later {
