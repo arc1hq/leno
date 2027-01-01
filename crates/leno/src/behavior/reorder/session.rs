@@ -230,6 +230,12 @@ impl<K: Clone + PartialEq, V: Clone + PartialEq, M: Layout<K, V>> Moves<K, V, M>
         }
     }
 
+    /// Stop waiting for the app to apply a drop, such as when it answers a
+    /// proposal at once. The next owner value shows as it is.
+    pub fn settle(&mut self) {
+        self.waiting = None;
+    }
+
     pub fn sync(&mut self, value: V, now: Ms) {
         if self.owner == value {
             self.wake(now);

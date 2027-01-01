@@ -1,8 +1,8 @@
 use super::{
-    Handling, Key, KeyEvent, Orientation, Phase, Reason, Reorder, Source, Start, columns_of,
-    drop_index, grid_drop_index, moved_to, reorder_message,
+    Grip, Handling, Key, KeyEvent, Orientation, Phase, Reason, Reorder, Source, Start, columns_of,
+    drop_index, grid_drop_index, moved_to, reorder_message, sort_to,
 };
-use crate::Ms;
+use crate::{Ms, Rect};
 
 #[test]
 fn leading_edges_strict_middles_and_rows() {
@@ -265,4 +265,119 @@ fn modified_or_prevented_keys_do_not_begin_a_move() {
     assert_eq!(out.message.unwrap().phase, Phase::Cancel);
     assert_eq!(moves.order(), [1, 2]);
     assert_eq!(moves.wake_at(), None);
+}
+
+fn column(heights: &[f32], gap: f32) -> Vec<(usize, Rect)> {
+    let mut y = 0.0;
+    heights
+        .iter()
+        .enumerate()
+        .map(|(key, &height)| {
+            let rect = [0.0, y, 100.0, height];
+            y += height + gap;
+            (key, rect)
+        })
+        .collect()
+}
+
+#[test]
+fn uneven_rows_keep_their_sizes_and_gaps_when_arranged() {
+    let laid = column(&[20.0, 40.0, 30.0], 4.0);
+    let boxes = Orientation::Vertical.arranged(&laid, &[2, 0, 1], false);
+    assert_eq!(
+        boxes.iter().map(|r| r[1]).collect::<Vec<_>>(),
+        [34.0, 58.0, 0.0]
+    );
+    let row = [
+        ('a', [70.0, 0.0, 30.0, 10.0]),
+        ('b', [40.0, 0.0, 20.0, 10.0]),
+        ('c', [0.0, 0.0, 30.0, 10.0]),
+    ];
+    let boxes = Orientation::Horizontal.arranged(&row, &['b', 'a', 'c'], true);
+    assert_eq!(
+        boxes.iter().map(|r| r[0]).collect::<Vec<_>>(),
+        [40.0, 80.0, 0.0]
+    );
+}
+
+#[test]
+fn a_carried_row_follows_its_line_and_stops_at_the_ends() {
+    let laid = column(&[20.0; 4], 0.0);
+    let mut moves = Reorder::new(vec![0, 1, 2, 3]);
+    moves.pointer_start(&1, false);
+    let mut grip = Grip {
+        at: [10.0, 5.0],
+        pointer: [60.0, 50.0],
+    };
+    assert!(moves.carry(&laid, grip, false).message.is_some());
+    assert_eq!(moves.order(), [0, 2, 1, 3]);
+    assert_eq!(
+        moves.offsets(&laid, Some(grip), false),
+        [[0.0, 0.0], [0.0, 25.0], [0.0, -20.0], [0.0, 0.0]]
+    );
+    grip.pointer = [60.0, 900.0];
+    moves.carry(&laid, grip, false);
+    assert_eq!(moves.order(), [0, 2, 3, 1]);
+    assert_eq!(moves.offsets(&laid, Some(grip), false)[1], [0.0, 40.0]);
+    moves.pointer_end(true, Ms(0));
+    assert_eq!(moves.offsets(&laid, None, false), [[0.0; 2]; 4]);
+}
+
+#[test]
+fn a_carried_group_travels_as_one_block() {
+    let laid = column(&[20.0; 5], 0.0);
+    let mut moves = Reorder::new(vec![0, 1, 2, 3, 4]);
+    moves.options.group = vec![0, 2];
+    moves.pointer_start(&2, false);
+    assert_eq!(moves.order(), [1, 0, 2, 3, 4]);
+    let grip = Grip {
+        at: [0.0, 0.0],
+        pointer: [0.0, 52.0],
+    };
+    moves.carry(&laid, grip, false);
+    assert_eq!(moves.order(), [1, 3, 0, 2, 4]);
+    let offsets = moves.offsets(&laid, Some(grip), false);
+    assert_eq!(offsets[2], [0.0, 12.0]);
+    assert_eq!(offsets[0], [0.0, 32.0], "right above the held row");
+}
+
+#[test]
+fn grid_cells_swap_corners_and_keys_reach_neighbors() {
+    let cell = |at: usize, x, y| (at, [x, y, 10.0, 10.0]);
+    let laid = [
+        cell(0, 0.0, 0.0),
+        cell(1, 12.0, 0.0),
+        cell(2, 0.0, 12.0),
+        cell(3, 12.0, 12.0),
+        cell(4, 0.0, 24.0),
+    ];
+    let mut moves = Reorder::new(vec![0, 1, 2, 3, 4]);
+    moves.options.orientation = Orientation::Grid { columns: 1 };
+    moves.measure(&laid);
+    assert_eq!(moves.options.orientation, Orientation::Grid { columns: 2 });
+    assert_eq!(moves.neighbor(&1, Key::Down.into()), Some(&3));
+    assert_eq!(moves.neighbor(&3, Key::Down.into()), Some(&3));
+    assert_eq!(moves.neighbor(&3, Key::Other.into()), None);
+    moves.grab(&0);
+    assert_eq!(moves.neighbor(&1, Key::Down.into()), None);
+    moves.keydown(&0, Key::Down, Ms(0));
+    assert_eq!(moves.order(), [1, 2, 0, 3, 4]);
+    assert_eq!(
+        moves.offsets(&laid, None, false),
+        [[0.0, 12.0], [-12.0, 0.0], [12.0, -12.0], [0.0; 2], [0.0; 2]]
+    );
+}
+
+#[test]
+fn a_settled_drop_shows_what_the_app_kept() {
+    let mut moves = Reorder::new(vec![1, 2]);
+    moves.grab(&1);
+    moves.keydown(&1, Key::Down, Ms(0));
+    let change = moves.release(Ms(0)).proposal.unwrap();
+    assert_eq!(moves.order(), [2, 1]);
+    moves.settle();
+    assert_eq!(moves.order(), [1, 2], "the app did not apply it");
+    let mut names = [(1, "a"), (9, "x"), (2, "b")];
+    sort_to(&mut names, &change.value, |(key, _)| key);
+    assert_eq!(names, [(2, "b"), (1, "a"), (9, "x")]);
 }

@@ -1,10 +1,12 @@
 // Adapted from the UI SDK core and changed for Leno, with its tests. See LICENSE-ui-sdk.
 #![doc = include_str!("../../docs/reorder.md")]
 
+mod laid;
 mod session;
 #[cfg(test)]
 mod tests;
 
+pub use laid::*;
 pub use session::*;
 
 use super::drag::{Options, THRESHOLD};
@@ -175,22 +177,7 @@ impl<K: Clone + PartialEq> Layout<K, Vec<K>> for List<K> {
         }
         let index = before(&draft.value, &draft.key, &draft.keys);
         let end = draft.value.len() - draft.keys.len();
-        let next = match (event.logical(), self.orientation) {
-            (Key::Home, _) => 0,
-            (Key::End, _) => end,
-            (Key::Up, Orientation::Grid { columns }) => {
-                index.checked_sub(columns.max(1)).unwrap_or(index)
-            }
-            (Key::Down, Orientation::Grid { columns }) => index
-                .checked_add(columns.max(1))
-                .filter(|i| *i <= end)
-                .unwrap_or(index),
-            (Key::Left, Orientation::Horizontal | Orientation::Grid { .. })
-            | (Key::Up, Orientation::Vertical) => index.saturating_sub(1),
-            (Key::Right, Orientation::Horizontal | Orientation::Grid { .. })
-            | (Key::Down, Orientation::Vertical) => index + 1,
-            _ => return None,
-        };
+        let next = self.orientation.step(index, end, event)?;
         Some(moved_to(&draft.value, &draft.keys, next))
     }
 }
@@ -272,6 +259,26 @@ impl<K: Clone + PartialEq> Reorder<K> {
 }
 
 impl Orientation {
+    /// Where a key goes from `index` when `end` is the last place.
+    fn step(self, index: usize, end: usize, event: KeyEvent) -> Option<usize> {
+        Some(match (event.logical(), self) {
+            (Key::Home, _) => 0,
+            (Key::End, _) => end,
+            (Key::Up, Self::Grid { columns }) => index.checked_sub(columns.max(1)).unwrap_or(index),
+            (Key::Down, Self::Grid { columns }) => index
+                .checked_add(columns.max(1))
+                .filter(|i| *i <= end)
+                .unwrap_or(index),
+            (Key::Left, Self::Horizontal | Self::Grid { .. }) | (Key::Up, Self::Vertical) => {
+                index.saturating_sub(1)
+            }
+            (Key::Right, Self::Horizontal | Self::Grid { .. }) | (Key::Down, Self::Vertical) => {
+                (index + 1).min(end)
+            }
+            _ => return None,
+        })
+    }
+
     fn index_at(
         self,
         start: Start,

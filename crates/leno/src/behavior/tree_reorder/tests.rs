@@ -1,9 +1,10 @@
 use super::{
-    DepthRange, Place, Row, TreeReorder, depth_range, moved_rows, place_of, subtree_end,
-    tree_reorder_message,
+    DepthRange, Moved, Place, Rest, Row, Target, TreeReorder, depth_range, moved_items, moved_rows,
+    place_of, rows_of, subtree_end, tree_reorder_message,
 };
-use crate::Ms;
 use crate::behavior::reorder::{Handling, Key, KeyEvent, Reason, Source};
+use crate::behavior::tree_collection::{TreeItemData, visible_tree_rows};
+use crate::{Ms, Rect};
 
 fn rows(items: &[(u8, usize)]) -> Vec<Row<u8>> {
     items
@@ -188,4 +189,98 @@ fn rebase_falls_back_to_next_sibling_or_next_surviving_row() {
     tree.place(1, 1);
     tree.sync(rows(&[(3, 0), (4, 0)]), Ms(2));
     assert_eq!(tree.rows(), rows(&[(4, 0), (3, 0)]));
+}
+
+fn folders() -> Vec<TreeItemData<u8>> {
+    let item = |key: u8| TreeItemData::new(key, format!("Item {key}"));
+    let branch = |key, children| TreeItemData {
+        children: Some(children),
+        ..item(key)
+    };
+    vec![
+        branch(1, vec![item(2), branch(3, vec![item(4)])]),
+        branch(5, vec![]),
+        item(6),
+    ]
+}
+
+fn rect(key: u8) -> Rect {
+    [0.0, f32::from(key) * 20.0, 100.0, 20.0]
+}
+
+fn outline(open: &[u8]) -> TreeReorder<u8> {
+    let items = folders();
+    let mut tree = TreeReorder::new(Vec::new());
+    tree.reflect(&items, &visible_tree_rows(&items, open));
+    tree
+}
+
+#[test]
+fn only_branches_hold_others_and_their_middle_takes_a_drop() {
+    let mut tree = outline(&[1]);
+    assert_eq!(tree.rows(), rows_of(&folders()));
+    tree.pointer_start(&6, false);
+    assert_eq!(tree.target(), None, "it is where it started");
+    let mut drag = |y| {
+        tree.pointer_move([0.0, 130.0], [0.0, y], false, |key| Some(rect(*key)));
+        (
+            tree.target(),
+            tree.over([0.0, y], |key| Some(rect(*key))).copied(),
+        )
+    };
+    assert_eq!(drag(110.0), (Some(Target::Into(5)), Some(5)));
+    assert_eq!(drag(101.0), (Some(Target::After(3, 1)), None));
+    assert_eq!(drag(70.0), (Some(Target::Into(3)), Some(3)));
+    assert_eq!(drag(30.0), (Some(Target::After(1, 2)), Some(1)));
+    assert_eq!(drag(21.0), (Some(Target::Before(1, 1)), None));
+    assert_eq!(drag(52.0), (Some(Target::After(2, 2)), None));
+    tree.keydown(&6, Key::Escape, Ms(0));
+    tree.cancel();
+    tree.grab(&6);
+    tree.keydown(&6, Key::Right, Ms(0));
+    assert_eq!(tree.target(), Some(Target::Into(5)));
+    tree.cancel();
+    let mut leaf = TreeReorder::new(rows(&[(1, 0), (2, 0)]));
+    leaf.options.branches = Some(vec![]);
+    leaf.grab(&2);
+    leaf.keydown(&2, Key::Right, Ms(0));
+    assert_eq!(leaf.proposal(), None, "a leaf holds nothing");
+}
+
+#[test]
+fn a_drop_into_a_closed_branch_goes_last_and_gives_the_app_its_items() {
+    let mut tree = outline(&[]);
+    tree.grab(&6);
+    tree.keydown(&6, Key::Home, Ms(0));
+    tree.keydown(&6, Key::Down, Ms(0));
+    tree.keydown(&6, Key::Right, Ms(0));
+    let change = tree.release(Ms(0)).proposal.unwrap();
+    let moved = Moved::new(&folders(), &change);
+    assert_eq!((moved.parent, moved.index), (Some(1), 2));
+    let first = moved.items[0].children.as_ref().unwrap();
+    assert_eq!(first.iter().map(|i| i.value).collect::<Vec<_>>(), [2, 3, 6]);
+    assert_eq!(moved.items[1].children, Some(Vec::new()), "still a branch");
+    assert_eq!(moved_items(&folders(), &rows_of(&folders())), folders());
+    let out = rows(&[(1, 0), (2, 1), (3, 1), (5, 0), (4, 1), (6, 0)]);
+    let items = moved_items(&folders(), &out);
+    assert_eq!(rows_of(&items), out);
+    assert_eq!(
+        items[0].children.as_ref().unwrap()[1].children,
+        Some(vec![])
+    );
+}
+
+#[test]
+fn a_rest_on_one_branch_opens_it_once() {
+    let mut rest = Rest::default();
+    rest.over(Some(&1), Ms(0));
+    rest.over(Some(&1), Ms(500));
+    assert_eq!(rest.take(Ms(599)), None);
+    rest.over(Some(&2), Ms(599));
+    assert_eq!(rest.take(Ms(700)), None, "another branch starts over");
+    assert_eq!(rest.wake_at(), Some(Ms(1199)));
+    assert_eq!(rest.take(Ms(1199)), Some(2));
+    assert_eq!(rest.take(Ms(2000)), None);
+    rest.over(None, Ms(2000));
+    assert_eq!(rest.wake_at(), None);
 }

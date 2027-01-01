@@ -1,8 +1,11 @@
 // Adapted from the UI SDK core and changed for Leno, with its tests. See LICENSE-ui-sdk.
 #![doc = include_str!("../../docs/tree-reorder.md")]
 
+mod target;
 #[cfg(test)]
 mod tests;
+
+pub use target::*;
 
 use super::reorder::{Draft, Key, KeyEvent, Layout, Message, Moves, Outcome, drop_index};
 use crate::{Point, Rect};
@@ -125,6 +128,7 @@ pub fn moved_rows<K: Clone + PartialEq>(
 
 struct Slots<'a, K> {
     others: Vec<&'a Row<K>>,
+    branches: Option<&'a [K]>,
     slot: usize,
     depth: usize,
     max_depth: Option<usize>,
@@ -135,6 +139,7 @@ impl<'a, K: PartialEq> Slots<'a, K> {
         rows: &'a [Row<K>],
         from: usize,
         max_depth: Option<usize>,
+        branches: Option<&'a [K]>,
         mut visible: impl FnMut(&K) -> bool,
     ) -> Self {
         let end = subtree_end(rows, from);
@@ -152,6 +157,7 @@ impl<'a, K: PartialEq> Slots<'a, K> {
         others.extend(rows[end..].iter().filter(|r| visible(&r.key)));
         Self {
             others,
+            branches,
             slot,
             depth,
             max_depth,
@@ -162,7 +168,13 @@ impl<'a, K: PartialEq> Slots<'a, K> {
         let at = slot.min(self.others.len());
         let above = at.checked_sub(1).map(|i| self.others[i]);
         let below = self.others.get(at).copied();
-        let range = depth_range(above, below, self.max_depth);
+        let holds = above.is_none_or(|row| {
+            let branches = self.branches;
+            branches.is_none_or(|keys| keys.contains(&row.key))
+        });
+        let limit = above.filter(|_| !holds).map(|row| row.depth);
+        let limit = [limit, self.max_depth].into_iter().flatten().min();
+        let range = depth_range(above, below, limit);
         (range.min <= range.max).then(|| (below.map(|r| &r.key), depth.clamp(range.min, range.max)))
     }
 }
@@ -172,9 +184,12 @@ fn placed_rows<K: Clone + PartialEq>(
     key: &K,
     before: Option<&K>,
     depth: usize,
-    max_depth: Option<usize>,
+    options: &Outline<K>,
 ) -> Option<Vec<Row<K>>> {
-    let slots = Slots::new(rows, find(rows, key)?, max_depth, |_| true);
+    let branches = options.branches.as_deref();
+    let slots = Slots::new(rows, find(rows, key)?, options.max_depth, branches, |_| {
+        true
+    });
     let at = match before {
         Some(k) => slots.others.iter().position(|r| &r.key == k)?,
         None => slots.others.len(),
@@ -235,6 +250,10 @@ pub struct Outline<K> {
     pub indent: f32,
     pub disabled: Vec<K>,
     pub visible: Option<Vec<K>>,
+    /// The rows that may hold others. A drag over the middle of one drops into
+    /// it. `None` lets every row hold others, and a drag then only lands
+    /// between rows.
+    pub branches: Option<Vec<K>>,
     aim: usize,
 }
 
@@ -243,11 +262,16 @@ impl<K: PartialEq> Outline<K> {
         self.visible.as_ref().is_none_or(|keys| keys.contains(key))
     }
 
-    fn slots<'a>(&self, draft: &'a Draft<K, Vec<Row<K>>>) -> Option<Slots<'a, K>> {
+    fn slots<'a>(&'a self, draft: &'a Draft<K, Vec<Row<K>>>) -> Option<Slots<'a, K>> {
         let from = find(&draft.value, &draft.key)?;
-        Some(Slots::new(&draft.value, from, self.max_depth, |k| {
-            self.shown(k)
-        }))
+        let branches = self.branches.as_deref();
+        Some(Slots::new(
+            &draft.value,
+            from,
+            self.max_depth,
+            branches,
+            |k| self.shown(k),
+        ))
     }
 }
 
@@ -288,8 +312,8 @@ impl<K: Clone + PartialEq> Layout<K, Vec<Row<K>>> for Outline<K> {
                 .find(|r| !draft.keys.contains(&r.key) && find(&rest, &r.key).is_some());
             (next.map(|r| &r.key), draft.value[at].depth)
         });
-        let value = placed_rows(rows, &draft.key, before, depth, self.max_depth)
-            .unwrap_or_else(|| rows.clone());
+        let value =
+            placed_rows(rows, &draft.key, before, depth, self).unwrap_or_else(|| rows.clone());
         Some((keys, value))
     }
 
@@ -351,6 +375,7 @@ impl<K: Clone + PartialEq> TreeReorder<K> {
                 indent: 24.0,
                 disabled: Vec::new(),
                 visible: None,
+                branches: None,
                 aim: 0,
             },
         )
@@ -372,8 +397,7 @@ impl<K: Clone + PartialEq> TreeReorder<K> {
     }
 
     pub fn move_item(&self, key: &K, before: Option<&K>, depth: usize) -> TreeOutcome<K> {
-        let Some(next) = placed_rows(self.latest(), key, before, depth, self.options.max_depth)
-        else {
+        let Some(next) = placed_rows(self.latest(), key, before, depth, &self.options) else {
             return Outcome::default();
         };
         self.imperative(key, next)
@@ -392,17 +416,31 @@ impl<K: Clone + PartialEq> TreeReorder<K> {
         let Some(from) = find(&draft.value, &draft.key) else {
             return Outcome::default();
         };
-        let mut middles = Vec::new();
-        let slots = Slots::new(&draft.value, from, self.options.max_depth, |key| {
+        let (mut middles, mut onto) = (Vec::new(), None);
+        let branches = self.options.branches.as_deref();
+        let max = self.options.max_depth;
+        let slots = Slots::new(&draft.value, from, max, branches, |key| {
             if !self.options.shown(key) {
                 return false;
             }
-            let Some([_, top, _, height]) = rect(key) else {
+            let Some(rect) = rect(key) else {
                 return false;
             };
-            middles.push(top + height / 2.0);
+            if self.options.onto(key, rect, point) {
+                onto = Some(middles.len());
+            }
+            middles.push(rect[1] + rect[3] / 2.0);
             true
         });
+        let into = onto.and_then(|at| {
+            let depth = slots.others.get(at)?.depth.saturating_add(1);
+            slots
+                .fit(at + 1, depth)
+                .filter(|(_, fitted)| *fitted == depth)
+        });
+        if let Some((before, depth)) = into {
+            return self.update(moved_rows(&draft.value, &draft.key, before, depth));
+        }
         let slot = drop_index(&middles, point[1], false);
         let sideways = (point[0] - start[0]) * if rtl { -1.0 } else { 1.0 };
         let indent = self.options.indent;

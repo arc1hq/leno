@@ -66,3 +66,32 @@ Pass row and parent labels to `tree_reorder_message`. Announced levels start at 
 | `sync`, `rows` | Reconcile changes from the owner and render the resulting draft. |
 
 Call `pointer_start` at the drag threshold. Pass the cancellation flag to `pointer_end` on release. Check for a proposal before saving because concurrent deletion can remove the draft.
+
+## Move the items of a tree
+
+`reflect` takes the app's items and the rows in view. Disabled items then stay where they are, and only branches hold others: a drag over the middle of a branch drops into it. `target` says where to draw the line or the highlight, and `Moved` has the new items.
+
+```rust
+use leno::Ms;
+use leno::behavior::reorder::Key;
+use leno::behavior::tree_collection::{tree_from_paths, visible_tree_rows};
+use leno::behavior::tree_reorder::{Moved, Target, TreeReorder};
+
+let items = tree_from_paths(&["guide/start.md", "notes/ideas.md", "todo.md"]);
+let shown = visible_tree_rows(&items, &["guide".to_owned()]);
+let mut tree = TreeReorder::new(Vec::new());
+tree.reflect(&items, &shown);
+
+let key = "todo.md".to_owned();
+tree.keydown(&key, Key::Space, Ms(0));
+tree.keydown(&key, Key::Right, Ms(10));
+assert_eq!(tree.target(), Some(Target::Into("notes".to_owned())));
+
+let drop = tree.release(Ms(20)).proposal.unwrap();
+let moved = Moved::new(&items, &drop);
+assert_eq!(moved.parent.as_deref(), Some("notes"));
+assert_eq!(moved.index, 1);
+assert_eq!(moved.items.len(), 2);
+```
+
+An item that lands in a closed branch goes after the children that it has. Pass the closed branch under a drag to `Rest::over`. `Rest::take` returns it once the pointer has rested there for `REST`, so that you can open it.
