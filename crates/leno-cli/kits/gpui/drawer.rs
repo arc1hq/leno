@@ -4,8 +4,8 @@
 //! [`Popup::dialog`] in the view.
 
 use gpui::{
-    App, ClickEvent, Div, Pixels, SharedString, Stateful, StyleRefinement, Window, div, prelude::*,
-    px, relative,
+    App, ClickEvent, Div, SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px,
+    relative,
 };
 use leno_gpui::panels::Surface;
 pub use leno_gpui::{
@@ -153,13 +153,15 @@ fn surface(
     .aria_label(panel.title.clone())
     .aria_description(panel.description.clone());
     let body = attach(body, side, &t);
-    // A window too short for the room above still shows half the drawer.
-    let most = |length: Pixels| (length - px(m.room)).max(length / 2.);
     let width = px(m.width).min(viewport.width * m.share);
     let snapping = snaps.is_some();
     let body = match (upright, snapping) {
         (true, false) => body.h_full().w(width),
-        (false, false) => body.w_full().max_h(most(viewport.height)),
+        (false, false) => {
+            // A window too short for the room above still shows half the drawer.
+            let height = (viewport.height - px(m.room)).max(viewport.height / 2.);
+            body.w_full().max_h(height)
+        }
         (_, true) => body.size_full(),
     };
     let body = restyle(body, style).when(snapping, Styled::size_full);
@@ -211,11 +213,10 @@ fn surface(
             Side::Left | Side::Right => parts(body),
         }
     };
+    let snaps = snaps.map(|snaps| snaps.gap(px(m.room)));
     let surface = match snaps {
-        Some(snaps) if upright => {
-            Surface::new(body).snaps(snaps.content(width).limit(most(viewport.width)))
-        }
-        Some(snaps) => Surface::new(body).snaps(snaps.limit(most(viewport.height))),
+        Some(snaps) if upright => Surface::new(body).snaps(snaps.content(width)),
+        Some(snaps) => Surface::new(body).snaps(snaps),
         None => Surface::new(body),
     };
     surface.edge(side).backdrop(div().bg(t.scrim)).motion(

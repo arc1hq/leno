@@ -38,7 +38,7 @@ pub struct Snaps {
     points: Vec<SnapPoint>,
     start: Option<SnapPoint>,
     content: Option<f32>,
-    limit: f32,
+    gap: f32,
     clear: Option<SnapPoint>,
     changed: Option<Handler>,
 }
@@ -50,7 +50,7 @@ impl Snaps {
             points: points.into(),
             start: None,
             content: None,
-            limit: f32::INFINITY,
+            gap: 0.,
             clear: None,
             changed: None,
         }
@@ -69,9 +69,10 @@ impl Snaps {
         self
     }
 
-    /// The largest size. The default is the whole window.
-    pub fn limit(mut self, size: Pixels) -> Self {
-        self.limit = size.as_f32();
+    /// How much of the page to keep in view at the largest size. The panel can
+    /// always take half the window.
+    pub fn gap(mut self, size: Pixels) -> Self {
+        self.gap = size.as_f32();
         self
     }
 
@@ -229,7 +230,7 @@ impl Rest {
     fn measure(&self, available: f32, content: f32) -> Option<SnapPoint> {
         let setup = self.setup.borrow();
         let setup = setup.as_ref()?;
-        let limit = setup.limit.min(available);
+        let limit = (available - setup.gap).max(available / 2.);
         let room = Room {
             available,
             content: setup.content.unwrap_or(content),
