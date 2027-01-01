@@ -5,6 +5,7 @@
 mod tests;
 
 pub use super::roving::Nav;
+use super::typeahead::Typeahead;
 use crate::{
     Ms,
     util::{
@@ -68,6 +69,53 @@ pub struct Visible {
     pub offset: f32,
 }
 
+/// A wheel that turns by itself, for a renderer that animates it without a
+/// `Tick` for each frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    /// Where it comes to rest, counted like [`WheelPicker::position`].
+    pub to: f32,
+    /// How fast it started, in options per second.
+    pub speed: f32,
+    /// The response in seconds of the critically damped spring that it follows.
+    pub response: f32,
+}
+
+/// Finds options as people type. Numbers match with and without their leading
+/// zeros, so both "9" and "09" find "09".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Typed {
+    short: Typeahead,
+    full: Typeahead,
+}
+
+impl Typed {
+    /// The option to [`Input::Pick`]. `labels` has `None` for disabled options,
+    /// and `at` is the selected one.
+    pub fn key(
+        &mut self,
+        c: char,
+        now: Ms,
+        labels: &[Option<&str>],
+        at: Option<usize>,
+    ) -> Option<usize> {
+        let digits = |label: &str| label.bytes().all(|b| b.is_ascii_digit());
+        let short: Vec<Option<&str>> = labels
+            .iter()
+            .map(|label| {
+                let label = label.as_ref()?.trim();
+                match label.trim_start_matches('0') {
+                    "" if !label.is_empty() => Some("0"),
+                    rest if digits(label) => Some(rest),
+                    _ => Some(label),
+                }
+            })
+            .collect();
+        let full = self.full.key(c, now, labels, at);
+        self.short.key(c, now, &short, at).or(full)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Press {
     origin: f32,
@@ -92,6 +140,9 @@ enum Motion {
         slot: i64,
         spring: Spring,
         since: Ms,
+        /// What the spring started with, in options per millisecond and seconds.
+        speed: f64,
+        response: f64,
     },
 }
 
@@ -205,7 +256,46 @@ impl WheelPicker {
     /// The options in view, from first to last.
     pub fn visible(&self) -> impl Iterator<Item = Visible> + '_ {
         let half = real(i64::try_from(self.rows).unwrap_or(i64::MAX)) / 2.0;
-        let (first, last) = (self.position - half, self.position + half);
+        self.between(self.position - half, self.position + half)
+    }
+
+    /// The place at the center. It counts options from the first one, and runs on
+    /// past the last while a looping wheel turns.
+    pub fn position(&self) -> f32 {
+        narrow(self.position)
+    }
+
+    /// How the wheel turns by itself. `None` while it rests or is in a hand.
+    pub fn turn(&self) -> Option<Turn> {
+        match self.motion {
+            Motion::Settle {
+                slot,
+                speed,
+                response,
+                ..
+            } => Some(Turn {
+                to: narrow(real(slot)),
+                speed: narrow(speed * 1000.0),
+                response: narrow(response),
+            }),
+            Motion::Rest | Motion::Press(_) | Motion::Scroll { .. } => None,
+        }
+    }
+
+    /// The options that are in view until the wheel rests, and one more at each
+    /// end. Offsets start at the current [`Self::position`], as in
+    /// [`Self::visible`].
+    pub fn on_the_way(&self) -> impl Iterator<Item = Visible> + '_ {
+        let half = real(slot_of(self.rows)) / 2.0 + 1.0;
+        let to = match self.motion {
+            Motion::Settle { slot, .. } => real(slot),
+            Motion::Rest | Motion::Press(_) | Motion::Scroll { .. } => self.position,
+        };
+        let (first, last) = (self.position.min(to) - half, self.position.max(to) + half);
+        self.between(first, last)
+    }
+
+    fn between(&self, first: f64, last: f64) -> impl Iterator<Item = Visible> + '_ {
         (floor(first.ceil())..=floor(last))
             .filter(|slot| self.has(*slot))
             .map(|slot| Visible {
@@ -399,6 +489,7 @@ impl WheelPicker {
             slot,
             spring,
             since,
+            ..
         } = self.motion
         else {
             return;
@@ -536,6 +627,8 @@ impl WheelPicker {
                     slot,
                     spring,
                     since,
+                    speed,
+                    response,
                 };
             }
             None => self.rest(slot),

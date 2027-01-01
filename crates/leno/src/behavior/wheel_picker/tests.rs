@@ -283,3 +283,40 @@ fn a_shorter_month_moves_the_day_back() {
     assert_eq!(days.visible().count(), 0);
     assert_eq!(days.on(Input::Key(Nav::Next), Ms(0)), []);
 }
+
+#[test]
+fn a_turn_says_where_it_goes_and_how_a_spring_gets_there() {
+    let mut wheel = WheelPicker::new(60, 10);
+    wheel.measure(20.0, 5);
+    assert_eq!((wheel.turn(), wheel.position()), (None, 10.0));
+    wheel.on(Input::Step(3), Ms(0));
+    let turn = wheel.turn().unwrap();
+    assert_eq!((turn.to, turn.speed), (13.0, 0.0));
+    let way: Vec<_> = wheel.on_the_way().map(|option| option.index).collect();
+    assert_eq!(way, (7..=16).collect::<Vec<_>>());
+    let spring = crate::util::gesture::Spring::new(turn.response.into(), 1.0, -3.0, 0.0).unwrap();
+    wheel.on(Input::Tick, Ms(120));
+    let (away, _) = spring.sample(120.0);
+    assert!((f64::from(wheel.position()) - 13.0 - away).abs() < 1e-4);
+    wheel.on(Input::Down { at: 0.0 }, Ms(130));
+    assert_eq!(wheel.turn(), None);
+}
+
+#[test]
+fn typing_finds_numbers_with_and_without_zeros() {
+    let hours: Vec<String> = (0..24).map(|hour| format!("{hour:02}")).collect();
+    let labels: Vec<_> = hours.iter().map(|hour| Some(hour.as_str())).collect();
+    let typed = |keys: &str| {
+        let (mut typed, mut at) = (Typed::default(), Some(12));
+        for (n, c) in (0_u32..).zip(keys.chars()) {
+            at = typed.key(c, Ms(u64::from(n) * 100), &labels, at).or(at);
+        }
+        at
+    };
+    assert_eq!(typed("9"), Some(9));
+    assert_eq!(typed("05"), Some(5));
+    assert_eq!(typed("0"), Some(0));
+    assert_eq!(typed("21"), Some(21));
+    let halves = [Some("AM"), None, Some("PM")];
+    assert_eq!(Typed::default().key('p', Ms(0), &halves, Some(0)), Some(2));
+}
