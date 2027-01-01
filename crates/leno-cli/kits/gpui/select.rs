@@ -109,7 +109,7 @@ impl Select {
             disabled,
         };
         let field = surface
-            .build(&t)
+            .build(&t, &self.trigger_style)
             .id(model.id())
             .aria_label(self.label)
             .when(surface.invalid, |el| {

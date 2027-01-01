@@ -48,7 +48,13 @@
 //! }
 //! ```
 
-use std::{cell::Cell, fmt, rc::Rc, sync::Arc};
+use std::{
+    cell::Cell,
+    fmt,
+    panic::{AssertUnwindSafe, catch_unwind},
+    rc::Rc,
+    sync::Arc,
+};
 
 use crate::scroll_area::ScrollArea;
 use leno::Ms;
@@ -64,7 +70,8 @@ type Load<T, E> = Arc<dyn Fn(&str, usize) -> Answer<T, E> + Send + Sync>;
 pub struct AsyncOptions<T: Send + 'static, E: Send + 'static> {
     core: Core<T, E>,
     load: Load<T, E>,
-    answers: Latest<(Request, Answer<T, E>)>,
+    /// Without an answer, the loader panicked.
+    answers: Latest<(Request, Option<Answer<T, E>>)>,
     changed: bool,
 }
 
@@ -79,7 +86,8 @@ impl<T: Send + 'static, E: Send + 'static> fmt::Debug for AsyncOptions<T, E> {
 impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
     /// `load` gets the query and the page, the first of which is zero. It runs off
     /// the main thread. Nobody hears of an answer that came too late, and a
-    /// request that has not started by then never runs.
+    /// request that has not started by then never runs. A panic in it counts as a
+    /// failure, and leaves [`State::error`] empty.
     pub fn new(
         options: Options,
         load: impl Fn(&str, usize) -> Result<Page<T>, E> + Send + Sync + 'static,
@@ -146,7 +154,11 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
     /// Returns whether the options or the notice changed.
     pub fn poll(&mut self, tx: &mut Tx) -> bool {
         if let Some((id, answer)) = self.answers.take() {
-            self.on(Input::Complete(id, answer), tx);
+            let input = match answer {
+                Some(answer) => Input::Complete(id, answer),
+                None => Input::Fail(id),
+            };
+            self.on(input, tx);
         }
         if self.core.wake_at().is_some_and(|due| now(tx) >= due) {
             self.on(Input::Wake, tx);
@@ -173,8 +185,11 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
                 Effect::Abort(_) => self.answers.cancel(),
                 Effect::Load { id, query, page } => {
                     let load = self.load.clone();
-                    self.answers
-                        .request(query, move |query| (id, load(&query, page)));
+                    self.answers.request(query, move |query| {
+                        // Rune would drop a request that panics without a word.
+                        let answer = catch_unwind(AssertUnwindSafe(|| load(&query, page)));
+                        (id, answer.ok())
+                    });
                 }
             }
         }

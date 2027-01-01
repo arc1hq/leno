@@ -113,7 +113,9 @@ impl Popup {
         }
         let element = self.escapable(element, bind.clone());
         let anchor = self.anchor.as_ref().unwrap_or(&self.trigger);
-        let beside = anchor.clone();
+        let beside = [self.trigger.clone(), anchor.clone()];
+        // A touch hovers nothing, so it has to land in one of these.
+        let places = beside.each_ref().map(|key| rune::memo::window_layout(key));
         let element = element
             .anchored_fit(anchor, self.side, self.align, self.gap)
             .on_any_press({
@@ -122,11 +124,14 @@ impl Popup {
                 move |s: &mut S, _, p, tx| {
                     // A list opened inside is drawn elsewhere and still belongs here.
                     let listed = tx.focus_within(&id) && overlay::on_list(p, tx);
-                    if !overlay::inside(p)
-                        && !listed
-                        && !tx.is_hovered(&id)
-                        && !tx.is_hovered(&beside)
-                    {
+                    let beside = if p.touch() {
+                        places.iter().flatten().any(|[x, y, w, h]| {
+                            (*x..=x + w).contains(&p.window_x) && (*y..=y + h).contains(&p.window_y)
+                        })
+                    } else {
+                        beside.iter().any(|key| tx.is_hovered(key))
+                    };
+                    if !overlay::inside(p) && !listed && !tx.is_hovered(&id) && !beside {
                         outside(s).close(Reason::OutsidePress, tx);
                     }
                 }

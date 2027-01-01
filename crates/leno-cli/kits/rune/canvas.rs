@@ -113,7 +113,7 @@ impl<'a> Canvas<'a> {
         };
         let items = core.visible(self.items).into_iter().map(|item| {
             let card = self.card(core, item).child(content(item));
-            let body = el().child(card).children(self.ports(core, item));
+            let body = el().child(card).children(self.ports(core, item, None));
             area.item(body, item, place(item), model, send.clone())
         });
         let world = area.world(el().non_scaling_strokes(true), model);
@@ -152,11 +152,14 @@ impl<'a> Canvas<'a> {
         restyle(card, self.item_style)
     }
 
-    fn ports(&self, core: &Core<String>, item: &Item) -> Vec<El> {
+    /// The ports in the units of the canvas, or in points at a zoom.
+    fn ports(&self, core: &Core<String>, item: &Item, zoom: Option<f32>) -> Vec<El> {
         let t = &self.theme;
         let sizes = t.metrics.canvas;
         let drawing = core.wire(self.items).is_some();
         let [left, top, ..] = core.rect(item);
+        let (scale, layer) = zoom.map_or((1.0, ""), |zoom| (zoom, "-top"));
+        let side = sizes.port * scale;
         let ports = item.ports.iter().map(|port| {
             let [x, y] = core.point(item, port);
             let role = core.role(&End::new(item.key.clone(), port.key.clone()));
@@ -166,13 +169,15 @@ impl<'a> Canvas<'a> {
             } else {
                 (t.surface, t.choice_edge)
             };
-            let half = sizes.port / 2.0;
             let dot = el()
-                .key(format!("{}-{}-{}", self.key, item.key, port.key))
+                .key(format!("{}-{}-{}{layer}", self.key, item.key, port.key))
                 .unmirrored()
-                .absolute(x - left - half, y - top - half)
-                .size(sizes.port, sizes.port)
-                .radius(half)
+                .absolute(
+                    (x - left) * scale - side / 2.0,
+                    (y - top) * scale - side / 2.0,
+                )
+                .size(side, side)
+                .radius(side / 2.0)
                 .fill(fill)
                 .border(sizes.link, edge)
                 .inert()
@@ -216,7 +221,9 @@ impl<'a> Canvas<'a> {
     fn overlay(&self, core: &Core<String>) -> Vec<El> {
         let t = &self.theme;
         let sizes = t.metrics.canvas;
-        let mut parts = Vec::new();
+        // First, so that the handles and lines stay whole.
+        let mut parts = vec![self.focus(core)];
+        parts.extend(self.top_ports(core));
         let mut lines = Shape::new();
         if let Some((curve, _)) = core.wire(self.items) {
             lines = stroke(lines, &curve.map(|at| core.place(at)), sizes.link, t.accent);
@@ -245,7 +252,8 @@ impl<'a> Canvas<'a> {
             parts.extend(corners.map(|handle| {
                 let [x, y] = handle.point(frame);
                 let half = sizes.handle / 2.0;
-                el().unmirrored()
+                el().key(format!("{}-handle-{handle:?}", self.key))
+                    .unmirrored()
                     .absolute(x - half, y - half)
                     .size(sizes.handle, sizes.handle)
                     .radius(t.radii.xs)
@@ -258,18 +266,30 @@ impl<'a> Canvas<'a> {
             let key = format!("{}-lasso", self.key);
             parts.push(lasso.key(key).border(1.0, t.accent));
         }
-        parts.push(self.focus(core));
         let hide = |part: El| part.inert().a11y_hidden();
         parts.into_iter().map(hide).collect()
+    }
+
+    /// The ports of the current item again, as the focus ring runs across them.
+    fn top_ports(&self, core: &Core<String>) -> Option<El> {
+        let item = self
+            .current(core)
+            .filter(|_| core.wire(self.items).is_none())?;
+        let [x, y, w, h] = core.frame(core.rect(item));
+        let layer = el().unmirrored().absolute(x, y).size(w, h);
+        let ports = self.ports(core, item, Some(core.transform().zoom));
+        Some(layer.key(format!("{}-ports", self.key)).children(ports))
+    }
+
+    fn current(&self, core: &Core<String>) -> Option<&Item> {
+        let key = core.current()?;
+        self.items.iter().find(|item| &item.key == key)
     }
 
     /// The focus ring goes around the item that the keys act on.
     fn focus(&self, core: &Core<String>) -> El {
         let style = &self.theme;
-        let item = core
-            .current()
-            .and_then(|key| self.items.iter().find(|item| &item.key == key));
-        let (ring, offset) = if let Some(item) = item {
+        let (ring, offset) = if let Some(item) = self.current(core) {
             let [x, y, w, h] = core.frame(core.rect(item));
             let radius = style.radii.xl * core.transform().zoom;
             let ring = el().unmirrored().absolute(x, y).size(w, h).radius(radius);
@@ -296,6 +316,7 @@ impl<'a> Canvas<'a> {
             .child(label(words, TYPE.small, t.muted));
         Some(
             row()
+                .key(format!("{}-help", self.key))
                 .pin(Some(0.0), Some(t.metrics.canvas.inset), Some(0.0), None)
                 .center()
                 .inert()
@@ -348,6 +369,7 @@ impl<'a> Canvas<'a> {
         let line = toolbar::toolbar(line, Orientation::Horizontal);
         let inset = t.metrics.canvas.inset;
         row()
+            .key(format!("{}-controls", self.key))
             .pin(Some(inset), None, None, Some(inset))
             .child(surface(t).padding(bar.inset).child(line))
     }

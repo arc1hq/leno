@@ -181,7 +181,7 @@ impl Editable {
             invalid: !error.is_empty(),
             disabled: false,
         };
-        self.frame(surface.build(t), font)
+        self.frame(surface.build(t, &self.box_style), font)
             .cursor_text()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 focus.focus(window, cx);

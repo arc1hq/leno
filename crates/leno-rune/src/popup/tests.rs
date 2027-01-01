@@ -1,6 +1,6 @@
 use super::*;
 use crate::{alert_dialog, dialog, popover};
-use rune::{Cx, Env, Key, KeyEvent, Runtime, col, el};
+use rune::{Cx, Env, Key, KeyEvent, Runtime, TouchPhase, col, el};
 
 fn bind(state: &mut Popup) -> &mut Popup {
     state
@@ -50,6 +50,14 @@ fn click(rt: &mut Runtime<Popup>, id: &str) {
     rt.frame(0.0);
 }
 
+fn tap(rt: &mut Runtime<Popup>, id: &str) {
+    let (x, y) = rt.find(id).unwrap();
+    let now = rt.clock();
+    rt.touch(1, TouchPhase::Started, x, y, now);
+    rt.touch(1, TouchPhase::Ended, x, y, now + 0.05);
+    rt.frame(1.0);
+}
+
 #[test]
 fn popover_trigger_toggles_and_dismisses_on_an_outside_press() {
     let mut rt = runtime(popover::new("p").placement(Side::Bottom, Align::Start, 4.0));
@@ -62,6 +70,34 @@ fn popover_trigger_toggles_and_dismisses_on_an_outside_press() {
     click(&mut rt, "other");
     assert!(!rt.state.is_open());
     assert_eq!(rt.state.reason(), Reason::OutsidePress);
+}
+
+#[test]
+fn a_second_press_on_the_trigger_closes_wherever_the_popover_hangs() {
+    let place = |popup: Popup| popup.placement(Side::Bottom, Align::Start, 4.0);
+    for anchored in [false, true] {
+        for touch in [false, true] {
+            let popup = place(popover::new("p"));
+            let mut rt = runtime(if anchored {
+                popup.anchored_to("other")
+            } else {
+                popup
+            });
+            for open in [true, false, true] {
+                if touch {
+                    tap(&mut rt, "p-trigger");
+                } else {
+                    click(&mut rt, "p-trigger");
+                }
+                assert_eq!(
+                    rt.state.is_open(),
+                    open,
+                    "anchored {anchored}, touch {touch}, {:?}",
+                    rt.state.reason()
+                );
+            }
+        }
+    }
 }
 
 #[test]

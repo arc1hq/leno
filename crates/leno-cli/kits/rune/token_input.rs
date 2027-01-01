@@ -11,12 +11,16 @@ use rune::{El, Icon, PillStyle, TextEdit, Tx};
 
 pub use leno_rune::token_input::{Token, TokenText, editor, replace, value};
 
+/// How strong the ink of a chip is. On a field it looks like the `chip` color.
+const CHIP: f32 = 0.075;
+
 pub(crate) type IconOf<'a> = &'a dyn Fn(&Token) -> Option<&'static Icon>;
 
 /// Draw the tokens of an editor over `model` as chips.
 pub(crate) fn chips(t: &Theme, editor: El, model: &TextEdit, icon: Option<IconOf<'_>>) -> El {
     let chip = PillStyle::new()
-        .bg(t.chip)
+        // Rune draws a chip over the selection, which has to show through.
+        .bg(t.ink.alpha(CHIP))
         .fg(t.ink)
         .radius(t.radii.sm)
         .pad_x(t.metrics.chip.padding);

@@ -244,7 +244,8 @@ impl<'a> Drawer<'a> {
             .child(bleed)
     }
 
-    fn grip(&self) -> El {
+    /// The strip that takes the pointer. The bar in it shows the focus of `handle`.
+    fn grip(&self, handle: Option<&str>) -> El {
         let [long, thick] = self.theme.metrics.drawer.handle;
         let pill = el().radius(thick / 2.0).fill(self.theme.pressed);
         let strip = if self.upright() {
@@ -256,6 +257,10 @@ impl<'a> Drawer<'a> {
             pill.size(long, thick)
         } else {
             pill.size(thick, long)
+        };
+        let pill = match handle {
+            Some(key) => pill.focus_ring_for(key, FOCUS.width, FOCUS.offset, self.theme.focus),
+            None => pill,
         };
         match self.side {
             Side::Bottom => strip.items_end(),
@@ -327,14 +332,12 @@ impl<'a> Drawer<'a> {
         let panel = if snapping {
             let header = model.snap_part(header, format!("{id}-header"), bind.clone());
             let actions = model.snap_part(actions, format!("{id}-actions"), bind.clone());
-            let grip = self.grip().label(self.title);
-            let grip = model
-                .snap_handle(grip, bind.clone())
-                .focus_ring(FOCUS.width, 0.0, t.focus);
+            let grip = self.grip(Some(&model.handle_id())).label(self.title);
+            let grip = model.snap_handle(grip, bind.clone()).no_focus_ring();
             self.snapping(model, (grip, header, body, actions), bind)
         } else {
             let grip = self.upright().then(|| {
-                let grip = self.grip().a11y_hidden().key(format!("{id}-handle"));
+                let grip = self.grip(None).a11y_hidden().key(format!("{id}-handle"));
                 model.grab(grip, self.side, bind)
             });
             let panel = col().child(self.ground());

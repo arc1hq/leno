@@ -20,6 +20,7 @@ pub use crate::behavior::{
 use crate::{
     Point, Rect, Side,
     behavior::{
+        auto_scroll,
         connect::{self, Connect, Role},
         lasso::{self, Lasso},
         movement::{self, Movement},
@@ -230,6 +231,12 @@ pub enum Input<K> {
         key: K,
         reveal: bool,
     },
+    /// The host moved an item that a key had moved: see [`Canvas::follows`].
+    Follow,
+    /// Time passed while [`Canvas::pulls`], in frames of a sixtieth of a second.
+    Pull {
+        frames: f32,
+    },
 }
 
 /// What people did. The canvas already shows a new selection and view. The
@@ -292,7 +299,12 @@ pub struct Canvas<K> {
     resize: Resize<K>,
     connect: Connect<End<K>>,
     press: Option<pointer::Held<K>>,
+    /// Where the press that is held began and where it is.
+    pull: Option<pointer::Pull>,
     mode: Option<Mode>,
+    /// The item to bring into view once the host answered, and where it was
+    /// before a change that may be refused.
+    chase: Option<(K, Option<Rect>)>,
 }
 
 impl<K> Default for Canvas<K> {
@@ -316,7 +328,9 @@ impl<K> Canvas<K> {
             resize: Resize::default(),
             connect: Connect::default(),
             press: None,
+            pull: None,
             mode: None,
+            chase: None,
         }
     }
 
@@ -421,6 +435,24 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
     /// Whether a pointer holds the view, an item, a port or a handle.
     pub fn is_pressed(&self) -> bool {
         self.press.is_some()
+    }
+
+    /// Whether the host moved the item that a key had moved, so that the view
+    /// has to come along. Send [`Input::Follow`] then.
+    pub fn follows(&self, items: &[Item<K>]) -> bool {
+        self.chased(items).is_some()
+    }
+
+    fn chased(&self, items: &[Item<K>]) -> Option<Rect> {
+        let (key, was) = self.chase.as_ref()?;
+        let item = items.iter().find(|item| &item.key == key)?;
+        (*was != Some(item.rect)).then_some(item.rect)
+    }
+
+    /// Whether the pointer holds something near an edge, which moves the view.
+    /// Send [`Input::Pull`] with each frame then.
+    pub fn pulls(&self) -> bool {
+        self.tug().is_some()
     }
 
     /// The lines that the moving items are on, in canvas coordinates.
@@ -588,6 +620,11 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
     pub fn on(&mut self, input: Input<K>, scene: &Scene<'_, K>) -> Reply<K> {
         let mut reply = Reply::default();
         self.sync(scene);
+        let chased = self.chased(scene.items);
+        self.chase = None;
+        if let Some(rect) = chased.filter(|_| matches!(input, Input::Follow | Input::Key(..))) {
+            self.reveal(rect, &mut reply);
+        }
         match input {
             Input::Surface(rect) => {
                 self.view.set_surface(rect);
@@ -656,6 +693,8 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
                 }
                 reply.handled = true;
             }
+            Input::Follow => reply.handled = true,
+            Input::Pull { frames } => self.pull(frames, scene, &mut reply),
         }
         reply
     }

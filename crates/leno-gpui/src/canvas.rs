@@ -6,7 +6,8 @@
 //!
 //! The surface is one Tab stop and sends each press to one behavior, so draw
 //! its handles and ports without binding them. Controls inside an item keep
-//! their own presses and keys.
+//! their own presses and keys. An element that takes no focus keeps its press by
+//! stopping it.
 //!
 //! GPUI draws no element larger or smaller, so an item gets the size it has on
 //! screen and its content follows the zoom on its own.
@@ -15,12 +16,13 @@ use std::{
     cell::{Cell, Ref, RefCell},
     collections::HashMap,
     rc::Rc,
+    time::Instant,
 };
 
 use gpui::{
-    AccessibleAction, App, Bounds, CursorStyle, Div, FocusHandle, Hitbox, HitboxBehavior,
-    KeyDownEvent, MouseMoveEvent, Pixels, Role, SharedString, Stateful, Window, canvas, div,
-    prelude::*, px,
+    AccessibleAction, App, Bounds, CursorStyle, DispatchPhase, Div, FocusHandle, Hitbox,
+    HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Role,
+    SharedString, Stateful, Window, canvas, div, prelude::*, px,
 };
 use leno::Rect;
 pub use leno::pattern::canvas::{
@@ -59,6 +61,15 @@ struct State {
     inside: RefCell<Option<String>>,
     focused: Cell<bool>,
     pointer: Pointer,
+    /// What a press would do where the pointer is.
+    cursor: Cell<Cursor>,
+    /// The items on screen. Each covers what is behind it.
+    covers: RefCell<Vec<Hitbox>>,
+    /// A control inside an item took the press that is going through.
+    taken: Cell<bool>,
+    /// The frame that moves the view is on its way.
+    pulling: Cell<bool>,
+    pulled: Cell<Option<Instant>>,
     announcer: Announcer,
 }
 
@@ -91,6 +102,11 @@ impl Canvas {
             inside: RefCell::default(),
             focused: Cell::default(),
             pointer: Pointer::default(),
+            cursor: Cell::new(Cursor::Arrow),
+            covers: RefCell::default(),
+            taken: Cell::default(),
+            pulling: Cell::default(),
+            pulled: Cell::default(),
             announcer: Announcer::default(),
         }))
     }
@@ -181,6 +197,13 @@ impl Canvas {
         if state.inside.borrow().is_some() && !state.focus.contains_focused(window, cx) {
             state.inside.take();
         }
+        if self.view().follows(&state.items.borrow()) {
+            let (this, send) = (self.clone(), on_change.clone());
+            window.defer(cx, move |window, cx| {
+                this.on(Input::Follow, &send, window, cx);
+            });
+        }
+        self.pull(on_change, window);
         let read_only = self.view().options.read_only;
         element
             .relative()
@@ -235,6 +258,33 @@ impl Canvas {
             .children(state.announcer.node())
     }
 
+    /// Move the view with each frame while something is held near an edge.
+    fn pull(&self, on_change: &Handler, window: &Window) {
+        let state = &self.0;
+        if !self.view().pulls() {
+            state.pulled.take();
+            return;
+        }
+        if state.pulling.replace(true) {
+            return;
+        }
+        let (this, send) = (self.clone(), on_change.clone());
+        window.on_next_frame(move |window, cx| {
+            this.0.pulling.set(false);
+            let now = cx.background_executor().now();
+            let last = this.0.pulled.replace(Some(now));
+            let frames = last.map_or(1., |last| {
+                now.saturating_duration_since(last).as_secs_f32() * 60.
+            });
+            this.on(Input::Pull { frames }, &send, window, cx);
+        });
+    }
+
+    fn is_over(&self, surface: &Hitbox, window: &Window) -> bool {
+        let covers = self.0.covers.borrow();
+        surface.is_hovered(window) || covers.iter().any(|item| item.is_hovered(window))
+    }
+
     fn probe(&self, on_change: &Handler) -> impl IntoElement + use<> {
         let (this, send) = (self.clone(), on_change.clone());
         let place = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
@@ -247,6 +297,7 @@ impl Canvas {
                     this.on(Input::Surface(rect), &send, window, cx);
                 });
             }
+            this.0.covers.borrow_mut().clear();
             window.insert_hitbox(bounds, HitboxBehavior::Normal)
         };
         let (this, send) = (self.clone(), on_change.clone());
@@ -255,6 +306,7 @@ impl Canvas {
         let listen = move |_, hitbox: Hitbox, window: &mut Window, _: &mut App| {
             let at = pointer::spot(window.mouse_position());
             let cursor = this.view().cursor(at, &this.0.items.borrow());
+            this.0.cursor.set(cursor);
             if let Some(style) = shape(cursor) {
                 if this.0.pointer.is_down() {
                     window.set_window_cursor_style(style);
@@ -262,13 +314,47 @@ impl Canvas {
                     window.set_cursor_style(style, &hitbox);
                 }
             }
-            this.0.pointer.listen(&hitbox, &take, window);
+            let over = {
+                let (this, hitbox) = (this.clone(), hitbox.clone());
+                move |window: &Window| this.is_over(&hitbox, window)
+            };
+            let pointer = &this.0.pointer;
+            pointer.listen_over(over.clone(), &hitbox, &take, window);
             // The cursor follows what is under the pointer, which is no element.
+            let this = this.clone();
             window.on_mouse_event(move |event: &MouseMoveEvent, _, window, _| {
                 let at = pointer::spot(event.position);
                 let now = this.view().cursor(at, &this.0.items.borrow());
-                if now != cursor && hitbox.is_hovered(window) {
+                if now != cursor && over(window) {
                     window.refresh();
+                }
+            });
+        };
+        canvas(place, listen).absolute().inset_0().size_full()
+    }
+
+    /// Covers what is behind an item, and notices a press that its content took.
+    /// Goes below the content, which hears of the press first.
+    fn cover(&self) -> impl IntoElement + use<> {
+        let (this, drawn) = (self.clone(), self.clone());
+        let place = move |bounds, window: &mut Window, _: &mut App| {
+            let behavior = HitboxBehavior::BlockMouseExceptScroll;
+            let hitbox = window.insert_hitbox(bounds, behavior);
+            this.0.covers.borrow_mut().push(hitbox.clone());
+            hitbox
+        };
+        let listen = move |_, hitbox: Hitbox, window: &mut Window, _: &mut App| {
+            let state = drawn.0;
+            if let Some(style) = shape(state.cursor.get()) {
+                window.set_cursor_style(style, &hitbox);
+            }
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, _| {
+                if phase == DispatchPhase::Bubble
+                    && event.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
+                    // Whatever takes focus from a press says so this way.
+                    state.taken.set(window.default_prevented());
                 }
             });
         };
@@ -284,6 +370,9 @@ impl Canvas {
         let id = pointer::ID;
         let input = match phase {
             Phase::Down(button) => {
+                if self.0.taken.take() && button == Button::Primary {
+                    return false;
+                }
                 let on_surface = {
                     let items = self.0.items.borrow();
                     let touch = button == Button::Touch;
@@ -452,6 +541,7 @@ impl Canvas {
                 core.current() == Some(&item.key),
                 Stateful::aria_active_descendant,
             )
+            .child(self.cover())
             .child(content)
     }
 }

@@ -85,4 +85,6 @@ GPUI does not scale elements. Multiply the sizes in your content by the zoom it 
 
 A link starts at the port where people begin it. To allow links only from outputs to inputs, pass a rule to `joins`. To keep a link out of a port that is taken, refuse the change. Linking two ports that are already linked is reported again, so you can unlink them.
 
+A button inside an item keeps its press, so leave room around it where people can pick the item up. As the button takes focus, its item becomes the selected one. An element that reacts to presses without taking focus has to call `stop_propagation` on the mouse press.
+
 Set the grid, the guides, the bounds or `read_only` with `options`. To select, zoom or read the selection from your app, use the model: `select`, `zoom` and `view().selection()`.

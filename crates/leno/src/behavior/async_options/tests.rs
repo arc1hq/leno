@@ -258,6 +258,26 @@ fn a_failed_list_offers_a_retry_among_its_options() {
 }
 
 #[test]
+fn a_request_that_crashed_offers_a_retry_without_an_error() {
+    let (mut list, _) = List::new(Options::default());
+    let id = load(&list.follow(true, "", Ms(0)), "", 0);
+    list.on(Input::Wake, Ms(150));
+    assert_eq!(list.notice(), Notice::Loading);
+    assert_eq!(list.on(Input::Fail(id), Ms(200)), [Effect::Changed]);
+    assert_eq!(list.on(Input::Fail(id), Ms(200)), []);
+    assert_eq!(list.notice(), Notice::Failed);
+    assert_eq!(list.state().error, None);
+    assert_eq!(list.news().map(|(_, news)| news), Some(News::Failed));
+    assert_eq!(list.wake_at(), None);
+    let id = load(&list.on(Input::Retry, Ms(300)), "", 0);
+    list.on(complete(id, 1), Ms(310));
+    let id = load(&list.on(Input::NearEnd, Ms(320)), "", 1);
+    list.on(Input::Fail(id), Ms(330));
+    assert_eq!(list.notice(), Notice::FailedMore);
+    assert_eq!(list.state().items, [1]);
+}
+
+#[test]
 fn the_end_asks_for_each_page_once_and_leaves_a_failed_one_to_a_retry() {
     let (mut list, _) = List::new(Options::default());
     let id = load(&list.follow(true, "", Ms(0)), "", 0);

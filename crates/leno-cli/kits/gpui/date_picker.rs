@@ -184,7 +184,7 @@ impl DatePicker {
             })
         });
         let line = surface
-            .build(t)
+            .build(t, &self.box_style)
             .debug_selector(|| format!("{key}-field"))
             .w_full()
             .h(px(t.control().height))

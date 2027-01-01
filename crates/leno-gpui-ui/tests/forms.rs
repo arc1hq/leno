@@ -173,7 +173,8 @@ fn border(selector: &'static str, cx: &mut VisualTestContext) -> Hsla {
             .filter(|quad| quad.border_widths.top.as_f32() > 0.)
             .find(|quad| {
                 let quad = quad.bounds.map(|value| px(value.as_f32() / scale));
-                bounds.contains(&quad.center())
+                // The halo around the box shares its center.
+                bounds.contains(&quad.center()) && quad.size.width <= bounds.size.width
             })
             .unwrap()
             .border_color

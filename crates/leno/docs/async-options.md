@@ -34,7 +34,7 @@ assert!(options.on(late, Ms(220)).is_empty());
 assert!(options.state().items.is_empty());
 ```
 
-Reschedule `wake_at()` after each input, even with zero debounce. On `Load`, start a task and return `Complete` to the originating model with the original ID. On `Abort`, cancel that task if possible.
+Reschedule `wake_at()` after each input, even with zero debounce. On `Load`, start a task and return `Complete` to the originating model with the original ID. On `Abort`, cancel that task if possible. If the task ends without an answer, such as in a crash, send `Fail`, so that the list does not load forever.
 
 ## Load the next page
 
