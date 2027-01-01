@@ -138,9 +138,9 @@ fn a_guide_outside_the_bounds_does_not_pull() {
     let mut item = Item::new(1, [0.0; 2]);
     item.bounds = Some([0.0, 0.0, 50.0, 50.0]);
     let other = [52.0, 100.0, 10.0, 10.0];
-    let whole = Some([0.0, 0.0, 10.0, 10.0]);
+    let held = [[0.0, 0.0, 10.0, 10.0]];
     let items = [item];
-    let at = |offset| land(&items, whole, [other], offset, Grid::default(), 5.0);
+    let at = |offset| land(&items, held, [other], offset, Grid::default(), 5.0);
     assert_eq!(at([41.0, 0.0]).1.len(), 1);
     assert_eq!(at([50.0, 0.0]), ([50.0, 0.0], vec![]));
 }

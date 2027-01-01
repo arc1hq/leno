@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use super::{Canvas, End, Grid, Handle, Item, Reply, Scene, Target, union};
+use super::{Canvas, End, Grid, Handle, Item, Reply, Scene, Target};
 use crate::{
     Point, Rect,
     behavior::{connect, lasso, movement, viewport},
@@ -184,10 +184,10 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
             .map(|item| item.rect)
             .filter(|rect| self.sees(*rect))
             .collect();
-        let whole = union(inside.into_iter().map(|item| item.rect));
+        let held = inside.into_iter().map(|item| item.rect);
         let grid = self.movement.grid;
         self.movement.snap(at, |_, offset| {
-            movement::land(&movers, whole, others, offset, grid, within)
+            movement::land(&movers, held, others, offset, grid, within)
         });
     }
 

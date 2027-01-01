@@ -7,7 +7,7 @@ mod tests;
 pub use super::roving::{Arrow, Key, KeyEvent};
 use super::{
     drag,
-    movement::{Grid, Guide},
+    movement::{Grid, Guide, spoken},
 };
 use crate::{Point, Rect};
 
@@ -272,7 +272,7 @@ pub struct Change<K> {
 
 impl<K> Change<K> {
     pub fn message(&self, label: &str) -> String {
-        let [x, y, w, h] = self.rect;
+        let [x, y, w, h] = self.rect.map(spoken);
         if self.handle == Handle::Move {
             format!("{label} moved to {x}, {y}.")
         } else {

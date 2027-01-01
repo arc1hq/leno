@@ -56,12 +56,12 @@ Bounds constrain the position of each item independently. For a top-left origin,
 use leno::behavior::movement::{land, Item, Movement};
 
 let items = [Item::new("photo", [10.0, 10.0]), Item::new("caption", [10.0, 80.0])];
-let whole = Some([10.0, 10.0, 60.0, 90.0]);
+let held = [[10.0, 10.0, 60.0, 60.0], [10.0, 80.0, 60.0, 20.0]];
 let others = [[100.0, 200.0, 50.0, 50.0]];
 let mut drag = Movement::default();
 drag.begin([0.0, 0.0], &items);
 drag.snap([88.0, 0.0], |_, offset| {
-    land(&items, whole, others, offset, Default::default(), 4.0)
+    land(&items, held, others, offset, Default::default(), 4.0)
 });
 assert_eq!(drag.draft().unwrap().guides.len(), 1);
 let change = drag.release(&items).unwrap();

@@ -2,9 +2,13 @@ use std::hash::Hash;
 
 use super::{
     Arrow, Canvas, Change, End, Grid, Handle, Item, Mode, Modifiers, Point, Reply, Scene, Zoom,
-    end_name, name, pointer::count, tidy,
+    end_name, name, pointer::count,
 };
-use crate::behavior::{connect, movement, spatial, viewport};
+use crate::behavior::{
+    connect,
+    movement::{self, spoken},
+    spatial, viewport,
+};
 
 /// A key that went down while the surface itself had the keyboard. Keys typed
 /// into a field inside an item belong to the field.
@@ -371,7 +375,7 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
             let [dx, dy] = self.movement.offset(&mover.key)?;
             Some([mover.position[0] + dx, mover.position[1] + dy])
         });
-        reply.say = first.map(|[x, y]| format!("{}, {}", tidy(x), tidy(y)));
+        reply.say = first.map(|[x, y]| format!("{}, {}", spoken(x), spoken(y)));
     }
 
     fn stretch(&mut self, arrow: Arrow, large: bool, items: &[Item<K>], reply: &mut Reply<K>) {
@@ -380,7 +384,7 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         self.follow([0.0; 2], items, reply);
         reply.say = self.resize.draft().map(|draft| {
             let [_, _, w, h] = draft.rect;
-            format!("{} by {}", tidy(w), tidy(h))
+            format!("{} by {}", spoken(w), spoken(h))
         });
     }
 

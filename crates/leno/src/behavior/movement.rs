@@ -117,6 +117,7 @@ impl<K> Change<K> {
         } else {
             label.to_owned()
         };
+        let [x, y] = [x, y].map(|n| spoken(*n));
         Some(format!("{subject} moved to {x}, {y}."))
     }
 }
@@ -177,6 +178,19 @@ pub fn move_to<K: Clone>(item: &Item<K>, at: Point) -> Option<Change<K>> {
         std::slice::from_ref(item),
         [at[0] - item.position[0], at[1] - item.position[1]],
     )
+}
+
+/// The smallest box around two others.
+pub(crate) fn union(one: Rect, two: Rect) -> Rect {
+    let start: Point = std::array::from_fn(|i| one[i].min(two[i]));
+    let size: Point =
+        std::array::from_fn(|i| (one[i] + one[i + 2]).max(two[i] + two[i + 2]) - start[i]);
+    [start[0], start[1], size[0], size[1]]
+}
+
+/// At most one decimal, for speech.
+pub(crate) fn spoken(n: f32) -> f32 {
+    (n * 10.0).round() / 10.0 + 0.0
 }
 
 fn clamp(at: f32, start: f32, length: f32) -> f32 {
@@ -268,17 +282,18 @@ pub fn align(
 }
 
 /// Where items that are held at `offset` land: [`together`] on the grid, then
-/// [`align`]ed with the others unless that leaves their bounds. `whole` is the
-/// box around the items before they moved.
+/// [`align`]ed with the others unless that leaves their bounds. `held` has the
+/// rectangles of the items before they moved.
 pub fn land<K>(
     items: &[Item<K>],
-    whole: Option<Rect>,
+    held: impl IntoIterator<Item = Rect>,
     others: impl IntoIterator<Item = Rect>,
     offset: Point,
     grid: Grid,
     within: f32,
 ) -> (Point, Vec<Guide>) {
     let offset = together(items, offset, grid);
+    let whole = held.into_iter().reduce(union);
     let Some([x, y, w, h]) = whole.filter(|_| within > 0.0) else {
         return (offset, Vec::new());
     };

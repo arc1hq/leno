@@ -691,7 +691,8 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
     }
 
     fn fit(&mut self, items: &[Item<K>], reply: &mut Reply<K>) {
-        if let Some(rect) = union(items.iter().map(|item| self.rect(item))) {
+        let rects = items.iter().map(|item| self.rect(item));
+        if let Some(rect) = rects.reduce(movement::union) {
             self.look(viewport::Input::Fit(rect, self.options.fit), reply);
         }
     }
@@ -792,14 +793,9 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         let Some(change) = self.movement.release(&movers) else {
             return false;
         };
-        let Some((key, [x, y])) = change.positions.first() else {
-            return false;
-        };
-        let subject = match change.positions.len() {
-            1 => name(items, key),
-            count => format!("{count} items"),
-        };
-        reply.say = Some(format!("{subject} moved to {}, {}.", tidy(*x), tidy(*y)));
+        let first = change.positions.first();
+        let label = first.map_or_else(String::new, |(key, _)| name(items, key));
+        reply.say = change.message(&label);
         reply.changes.push(Change::Move(change.positions));
         true
     }
@@ -808,13 +804,7 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         let Some(change) = self.resize.finish() else {
             return false;
         };
-        let [_, _, w, h] = change.rect;
-        reply.say = Some(format!(
-            "{} resized to {} by {}.",
-            name(items, &change.key),
-            tidy(w),
-            tidy(h)
-        ));
+        reply.say = Some(change.message(&name(items, &change.key)));
         reply.changes.push(Change::Resize(change.key, change.rect));
         true
     }
@@ -863,22 +853,5 @@ fn name<K: PartialEq>(items: &[Item<K>], key: &K) -> String {
 fn end_name<K: PartialEq>(items: &[Item<K>], end: &End<K>) -> String {
     find(items, end).map_or_else(String::new, |(item, port)| {
         format!("{} {}", item.name, port.name)
-    })
-}
-
-/// At most one decimal, for speech.
-fn tidy(n: f32) -> f32 {
-    (n * 10.0).round() / 10.0 + 0.0
-}
-
-fn union(rects: impl IntoIterator<Item = Rect>) -> Option<Rect> {
-    rects.into_iter().reduce(|[x, y, w, h], [a, b, c, d]| {
-        let (left, top) = (x.min(a), y.min(b));
-        [
-            left,
-            top,
-            (x + w).max(a + c) - left,
-            (y + h).max(b + d) - top,
-        ]
     })
 }
