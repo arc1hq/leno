@@ -2195,11 +2195,11 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "leno"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 
 [[package]]
 name = "leno-cli"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "clap",
  "jsonschema",
@@ -2217,7 +2217,7 @@ dependencies = [
 
 [[package]]
 name = "leno-gpui"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "gpui",
  "leno",
@@ -2228,7 +2228,7 @@ dependencies = [
 
 [[package]]
 name = "leno-gpui-preview"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "gpui",
  "gpui_platform_web",
@@ -2238,7 +2238,7 @@ dependencies = [
 
 [[package]]
 name = "leno-gpui-ui"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "gpui",
  "leno-gpui",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "leno-guides"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "leno",
  "wasm-bindgen",
@@ -2256,7 +2256,7 @@ dependencies = [
 
 [[package]]
 name = "leno-preview"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "leno-rune",
  "leno-rune-ui",
@@ -2266,7 +2266,7 @@ dependencies = [
 
 [[package]]
 name = "leno-rune"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "leno",
  "rune",
@@ -2274,7 +2274,7 @@ dependencies = [
 
 [[package]]
 name = "leno-rune-ui"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 dependencies = [
  "leno-rune",
  "leno-theme",
@@ -2283,7 +2283,7 @@ dependencies = [
 
 [[package]]
 name = "leno-theme"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 
 [[package]]
 name = "libc"
