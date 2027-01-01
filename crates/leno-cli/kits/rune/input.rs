@@ -15,10 +15,11 @@ pub use leno_rune::input::Event as InputEvent;
 /// Single-line editor with a clickable label and an optional clear button.
 #[must_use]
 pub struct Input<'a> {
-    field: Field<'a>,
-    box_style: Option<Part<'a>>,
+    pub(crate) field: Field<'a>,
+    pub(crate) box_style: Option<Part<'a>>,
     placeholder: String,
     clear: Option<(String, String)>,
+    bind: Option<Part<'a>>,
 }
 
 impl<'a> Input<'a> {
@@ -29,6 +30,7 @@ impl<'a> Input<'a> {
             box_style: None,
             placeholder: String::new(),
             clear: None,
+            bind: None,
         }
     }
 
@@ -66,6 +68,12 @@ impl<'a> Input<'a> {
     /// Clearing a nonempty value emits a change and returns focus to the editor.
     pub fn clear(mut self, key: impl Into<String>, name: impl Into<String>) -> Self {
         self.clear = Some((key.into(), name.into()));
+        self
+    }
+
+    /// Bind more to the editor, such as a trigger menu.
+    pub fn bind(mut self, bind: Part<'a>) -> Self {
+        self.bind = Some(bind);
         self
     }
 
@@ -123,10 +131,11 @@ impl<'a> Input<'a> {
             let target = self.field.key.clone();
             (key, input::clear(face, target, edit.clone(), send.clone()))
         });
+        let more = self.bind;
         self.render(
             &theme,
             model,
-            |editor| input::control(editor, edit, send),
+            |editor| restyle(input::control(editor, edit, send), more),
             clear,
         )
     }
