@@ -1,6 +1,6 @@
 # Shared Rust behaviors
 
-This index maps 25 UI SDK factories to Leno's public Rust types. Import the modules from `leno::behavior` unless the path starts with `util`. A factory can map to several types when the interaction state and the data model have different owners.
+This index maps UI SDK behaviors to Leno's public Rust types. Import the modules from `leno::behavior` unless the path starts with `util`. A behavior can map to several types when the interaction state and the data model have different owners.
 
 ## Focus, popups and lists
 
@@ -17,6 +17,14 @@ This index maps 25 UI SDK factories to Leno's public Rust types. Import the modu
 | createInlineEdit | [inline_edit::InlineEdit](src/behavior/inline_edit.rs) | Edit a draft, commit or cancel, and decide what happens on blur. |
 | createPreview | [preview::Preview](src/behavior/preview.rs) | Track a temporary value separately from the committed value. |
 
+## Text
+
+| UI SDK | Leno | Interaction |
+| --- | --- | --- |
+| trigger-match, trigger-menu-levels and trigger-menu-select in TriggerMenu | [trigger::Trigger](src/behavior/trigger.rs) | Find a trigger such as `@` before the caret, follow edits, remember dismissed matches and insert the choice. |
+| token-input-model and token-input-editing in TokenInput | [token_text::TokenText](src/behavior/token_text.rs) and [token_text::TokenEditor](src/behavior/token_text/editor.rs) | Mix tokens into text, edit them as one piece, and convert to and from plain text. |
+| createUndoStack | [util::undo::UndoStack](src/util/undo.rs) | Step through earlier states, with typing grouped and a limit. |
+
 ## Collections and direct manipulation
 
 | UI SDK | Leno | Interaction |
@@ -28,6 +36,10 @@ This index maps 25 UI SDK factories to Leno's public Rust types. Import the modu
 | createAutoScroll | [auto_scroll::AutoScroll](src/behavior/auto_scroll.rs) | Compute per-frame scroll deltas for nested containers during a drag. |
 | createMove | [movement::Movement](src/behavior/movement.rs) | Move a bounded item with pointer or keyboard and snap to guides. |
 | createResize | [resize::Resize](src/behavior/resize.rs) | Resize from edges and corners with size and aspect limits. |
+| bindDrag | [drag::Drag](src/behavior/drag.rs) | Tell a drag from a press and report its distance. |
+| bindHold, bindRepeat | [hold::Hold](src/behavior/hold.rs) | Recognize a long press, or repeat while a press lasts. |
+| snap-points, projection and machine in Drawer | [snap_points::Stops](src/behavior/snap_points.rs) and [snap_points::SnapDrag](src/behavior/snap_points.rs) | Measure the sizes a panel rests at, and pick one for a drag, flick or key. Drags use [swipe::Swipe](src/behavior/swipe.rs). |
+| bindScrollPicker | [wheel_picker::WheelPicker](src/behavior/wheel_picker.rs) | Turn a wheel of options by drag, flick, wheel or key, and settle on an enabled one. |
 | createVelocityTracker | [util::velocity::VelocityTracker](src/util/velocity.rs) | Estimate release speed in points per millisecond. The simpler `Velocity::speed` uses points per second. |
 
 ## Specialized controls
@@ -46,12 +58,17 @@ This index maps 25 UI SDK factories to Leno's public Rust types. Import the modu
 
 The host supplies event routing, current measurements, hit testing, focus, time, text composition, scrolling, rendering and accessibility announcements. It executes loading and cancellation requests and returns each response with its original request ID. For typeahead, pass a locale-specific normalizer to `key_with` if the default case and accent folding is unsuitable.
 
-The following 16 factories stay outside the shared API.
+These parts of UI SDK stay outside the shared API.
 
-- Browser persistence belongs to web bindings (`createLocalStorage`, `createSessionStorage`, `createCookieStorage`).
-- Framework or application code owns `createPreference`, `createColorScheme`, `createPointerKind`, `createOverlays`, `createVirtualizer`, `createStickToBottom`, `createInputHistory` and `createUndoStack`.
-- Typed inputs, effects and control-specific proposals cover the roles of `createChange`, `createCommit` and `createController`.
-- Automation and page history (`createAgent` and `createHistory`) are separate from widget interactions.
+- **Scrolling long content.** The renderers lay out only the rows in view and keep a list at its end (`createVirtualizer`, `createStickToBottom`).
+- **Placement and layers.** The bindings place popups, stack them, trap focus and show what is dragged (`position`, `bindLayer`, `bindPersistentLayer`, `bindPanel`, `bindFindable`, `bindDragPreview`, `keepFocus`, `createOverlays`).
+- **The device.** The renderer reports the pointer, the window and the on-screen keyboard, and speaks announcements (`createPointerKind`, `bindViewport`, `bindAvoidKeyboard`, `announce`, `inputHints`).
+- **Settings and storage.** The app keeps and restores its own values (`createPreference`, `createColorScheme`, `createLocalStorage`, `createSessionStorage`, `createCookieStorage`).
+- **App commands.** The app owns its shortcuts, its page history, recalled messages and automation (`shortcuts`, `createHistory`, `createInputHistory`, `createAgent`, `observe`).
+- **Images and number formats.** The host crops images, and formats numbers for its locale (`image`, `number`).
+- **Framework plumbing.** Typed inputs, effects and proposals cover `createChange`, `createCommit`, `createController` and the controllers of single components.
+
+Two parts of the modules above were left out. TriggerMenu asks for the arguments of a command one by one, and Drawer hands a drag over to the scroll area inside it. Both depend on the menu or scroller around them.
 
 ## Source
 
