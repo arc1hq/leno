@@ -4,7 +4,12 @@ use super::*;
 const SNAPS: [SnapPoint; 2] = [SnapPoint::Points(400.0), SnapPoint::Points(800.0)];
 
 fn room(available: f32, content: f32) -> Room {
-    Room { available, content }
+    let limit = content;
+    Room {
+        available,
+        content,
+        limit,
+    }
 }
 
 fn stops() -> Stops {
@@ -218,4 +223,49 @@ fn a_panel_without_stops_stays_as_it_is() {
         let release = drag.on(Input::Up { now }).unwrap();
         assert_eq!(release.landing, Landing::Stay);
     }
+}
+
+#[test]
+fn the_limit_caps_every_stop_and_the_content_does_not() {
+    let points = [
+        SnapPoint::Content,
+        SnapPoint::Fraction(0.5),
+        SnapPoint::Fraction(1.0),
+    ];
+    let room = Room {
+        available: 800.0,
+        content: 200.0,
+        limit: 700.0,
+    };
+    let short = Stops::measure(&points, room);
+    assert_eq!(extents(&short), [200.0, 400.0, 700.0]);
+    let long = Room {
+        content: 2000.0,
+        ..room
+    };
+    let long = Stops::measure(&points, long);
+    assert_eq!(extents(&long), [400.0, 700.0]);
+    assert_eq!(long.find(SnapPoint::Content), Some(1));
+}
+
+#[test]
+fn a_size_finds_its_nearest_stop() {
+    assert_eq!(stops().nearest(0.0), Some(0));
+    assert_eq!(stops().nearest(610.0), Some(1));
+    assert_eq!(Stops::default().nearest(610.0), None);
+}
+
+#[test]
+fn the_backdrop_follows_the_size() {
+    let stops = stops();
+    let shade = |extent, clear| stops.shade(extent, clear);
+    assert_eq!(shade(0.0, None), 0.0);
+    assert_eq!(shade(100.0, None), 0.25);
+    assert_eq!(shade(820.0, None), 1.0);
+    assert_eq!(shade(400.0, Some(0)), 0.0);
+    assert_eq!(shade(500.0, Some(0)), 0.25);
+    assert_eq!(shade(800.0, Some(0)), 1.0);
+    // The page stays usable at every stop.
+    assert_eq!(shade(800.0, Some(1)), 0.0);
+    assert_eq!(Stops::default().shade(800.0, None), 0.0);
 }

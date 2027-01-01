@@ -10,13 +10,15 @@ Write snap points as a share of the available space, a size in points, or the si
 use leno::behavior::snap_points::{Room, SnapPoint, Stops};
 
 let points = [SnapPoint::Points(120.0), SnapPoint::Fraction(0.5), SnapPoint::Content];
-let stops = Stops::measure(&points, Room { available: 800.0, content: 640.0 });
+let stops = Stops::measure(&points, Room { available: 800.0, content: 640.0, limit: 740.0 });
 let sizes: Vec<_> = stops.iter().map(|stop| stop.extent).collect();
 assert_eq!(sizes, [120.0, 400.0, 640.0]);
 assert_eq!(stops.find(SnapPoint::Fraction(0.5)), Some(1));
 ```
 
-No stop is larger than the content. Snap points that come out at the same size share one stop, so short content leaves no dead stops. Keep the chosen `SnapPoint` in the app rather than its index, and look it up with `find` after each measurement. If it is gone, go to your default or the first stop.
+No stop is larger than `limit`. Make it a little less than the available space to keep some of the page in view, and no more than `content` if the panel should not outgrow its content. Snap points that come out at the same size share one stop, so there are no dead stops. Keep the chosen `SnapPoint` in the app rather than its index, and look it up with `find` after each measurement. If it is gone, go to the `nearest` stop.
+
+`shade` says how dark the backdrop is at a size. Pass it the largest stop that leaves the page usable, and the page stays clear up to there.
 
 ## Follow a drag
 
@@ -28,7 +30,7 @@ use leno::behavior::snap_points::{Landing, Room, SnapDrag, SnapPoint, Stops};
 use leno::behavior::swipe::Input;
 
 let points = [SnapPoint::Points(300.0), SnapPoint::Points(600.0)];
-let stops = Stops::measure(&points, Room { available: 800.0, content: 800.0 });
+let stops = Stops::measure(&points, Room { available: 800.0, content: 800.0, limit: 800.0 });
 let mut drag = SnapDrag::new(Side::Bottom, stops, 300.0);
 drag.on(Input::Down { now: Ms(0) });
 drag.on(Input::Move { dx: 0.0, dy: -60.0, now: Ms(50) });
@@ -60,7 +62,7 @@ use leno::behavior::roving::{Arrow, Key};
 use leno::behavior::snap_points::{Room, SnapPoint, Step, Stops};
 
 let points = [SnapPoint::Fraction(0.5), SnapPoint::Fraction(1.0)];
-let stops = Stops::measure(&points, Room { available: 800.0, content: 800.0 });
+let stops = Stops::measure(&points, Room { available: 800.0, content: 800.0, limit: 800.0 });
 let step = Step::from_key(Key::Arrow(Arrow::Up), Side::Bottom).unwrap();
 assert_eq!(stops.step(0, step), Some(1));
 assert_eq!(stops.step(1, Step::Cycle), Some(0));
