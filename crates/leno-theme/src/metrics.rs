@@ -315,6 +315,15 @@ pub struct Board {
     pub card: Text,
 }
 
+/// The square of a color picker is `height` tall, and `thumb` marks the color on
+/// it. `swatch` is the side of a preset.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColorPicker {
+    pub height: f32,
+    pub thumb: f32,
+    pub swatch: f32,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -350,6 +359,7 @@ pub struct Metrics {
     pub timeline: Timeline,
     pub week: Week,
     pub board: Board,
+    pub color_picker: ColorPicker,
 }
 
 const REGULAR: Size = Size {
@@ -653,6 +663,11 @@ pub const METRICS: Metrics = Metrics {
         padding: 12.0,
         heading: CAPTION,
         card: TYPE.input,
+    },
+    color_picker: ColorPicker {
+        height: 140.0,
+        thumb: 14.0,
+        swatch: 20.0,
     },
 };
 

@@ -257,6 +257,11 @@ impl Editor {
         self.edit(window, cx, |doc| doc.select(0..doc.text().len()));
     }
 
+    /// Select the whole value with the caret before it, so a long text shows its start.
+    pub(crate) fn select_from_end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit(window, cx, |doc| doc.select(doc.text().len()..0));
+    }
+
     /// Replace the value from application state and start a new undo history.
     pub fn set_text(&mut self, text: impl AsRef<str>, window: &mut Window, cx: &mut Context<Self>) {
         self.set_value(text.as_ref(), window, cx);

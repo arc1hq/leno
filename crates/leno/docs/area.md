@@ -55,6 +55,7 @@ Arrow keys change one step. Shift multiplies that by ten. Home and End move alon
 | `fractions` | Read normalized values for a gradient or meter. |
 | `value_text` | Name both axes and announce percentages. Format domain units yourself if needed. |
 | `Input::Set` | Sync an edit from another control. The model snaps the point without issuing a commit. |
+| `Input::Cancel` | Put back the value from before the drag, for Escape or a lost pointer. Nothing is committed. |
 | `Input::Disabled(true)` | Finish a live drag with its last accepted value and block user input. |
 | `Input::Dispose` | Drop the gesture silently during teardown. |
 

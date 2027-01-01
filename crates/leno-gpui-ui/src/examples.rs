@@ -27,6 +27,9 @@ pub mod checkbox {}
 #[doc = include_str!("../docs/examples/collapsible.md")]
 pub mod collapsible {}
 
+#[doc = include_str!("../docs/examples/color-picker.md")]
+pub mod color_picker {}
+
 #[doc = include_str!("../docs/examples/combobox.md")]
 pub mod combobox {}
 
@@ -47,6 +50,9 @@ pub mod drawer {}
 
 #[doc = include_str!("../docs/examples/dropdown.md")]
 pub mod dropdown {}
+
+#[doc = include_str!("../docs/examples/editable.md")]
+pub mod editable {}
 
 #[doc = include_str!("../docs/examples/field.md")]
 pub mod field {}

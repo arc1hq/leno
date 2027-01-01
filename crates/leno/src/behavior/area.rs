@@ -19,9 +19,17 @@ pub enum Reason {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
     Set(Point),
-    Down { at: Point, bounds: Rect },
-    Move { at: Point, bounds: Rect },
+    Down {
+        at: Point,
+        bounds: Rect,
+    },
+    Move {
+        at: Point,
+        bounds: Rect,
+    },
     Up,
+    /// Give up the drag and go back to the value it started from.
+    Cancel,
     Key(KeyEvent),
     Disabled(bool),
     Dispose,
@@ -40,7 +48,8 @@ pub struct Area {
     pub y: Steps,
     pub rtl: bool,
     value: Point,
-    drag: Option<Reason>,
+    /// What moved the value last, and where the drag started.
+    drag: Option<(Reason, Point)>,
     disabled: bool,
 }
 
@@ -146,7 +155,7 @@ impl Area {
         let (next, reason) = match input {
             Input::Set([x, y]) => ([self.x.snap(x), self.y.snap(y)], Reason::Imperative),
             Input::Down { at, bounds } if !self.disabled && !self.dragging() => {
-                self.drag = Some(Reason::TrackPress);
+                self.drag = Some((Reason::TrackPress, self.value));
                 (self.at(at, bounds), Reason::TrackPress)
             }
             Input::Move { at, bounds } if self.dragging() => (self.at(at, bounds), Reason::Drag),
@@ -162,8 +171,17 @@ impl Area {
                 };
             }
             Input::Up => {
-                if let Some(reason) = self.drag.take() {
+                if let Some((reason, _)) = self.drag.take() {
                     effects.push(Effect::Commit(self.value, reason));
+                }
+                return effects;
+            }
+            Input::Cancel => {
+                if let Some((reason, origin)) = self.drag.take()
+                    && !self.value.eq(&origin)
+                {
+                    self.value = origin;
+                    effects.push(Effect::Changed(origin, reason));
                 }
                 return effects;
             }
@@ -177,7 +195,11 @@ impl Area {
             self.value = next;
             effects.push(Effect::Changed(next, reason));
             match reason {
-                Reason::Drag => self.drag = Some(reason),
+                Reason::Drag => {
+                    if let Some((last, _)) = &mut self.drag {
+                        *last = reason;
+                    }
+                }
                 Reason::StepKey => effects.push(Effect::Commit(next, reason)),
                 Reason::TrackPress | Reason::Imperative => {}
             }

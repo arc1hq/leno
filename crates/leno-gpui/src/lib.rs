@@ -3,8 +3,10 @@
 pub use leno::{
     Ms, Reason, Side, Status,
     pattern::{avatar, field, progress, week},
+    util::color,
 };
 
+pub mod area;
 pub mod async_options;
 pub mod choices;
 pub mod combobox;
@@ -13,6 +15,7 @@ pub mod date_field;
 pub mod disclosure;
 pub mod gauge;
 pub mod hover_card;
+pub mod inline_edit;
 pub mod input;
 pub mod listbox;
 pub mod menu;

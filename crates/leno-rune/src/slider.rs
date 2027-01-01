@@ -154,6 +154,8 @@ pub fn control<S: 'static>(
     let vertical = slider.orientation == Orientation::Vertical;
     let reverse = slider.reversed();
     let inset = slider.inset;
+    // The thumb takes focus. Letting go of it first would close a popover around it.
+    let element = element.preserve_focus_on_press(true);
     element.on_drag(move |s: &mut S, drag: &mut Drag, tx| {
         let (p, size) = if vertical {
             (drag.y, drag.h)
