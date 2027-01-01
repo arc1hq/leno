@@ -48,6 +48,15 @@ pub fn surface(t: Theme) -> El {
 }
 
 pub(crate) fn elevated(t: &Theme, near: theme::Shadow, far: theme::Shadow) -> El {
+    let face = col()
+        .focus_ring(FOCUS.width, FOCUS.offset, t.focus)
+        .fill(t.surface)
+        .radius(t.radii.xl);
+    raise(face, t, near, far)
+}
+
+/// Cast the shadows of something that floats.
+pub(crate) fn raise(base: El, t: &Theme, near: theme::Shadow, far: theme::Shadow) -> El {
     let layer = |shadow: theme::Shadow, color| Shadow {
         y: shadow.y,
         blur: shadow.blur,
@@ -55,11 +64,7 @@ pub(crate) fn elevated(t: &Theme, near: theme::Shadow, far: theme::Shadow) -> El
         color,
         ..Shadow::default()
     };
-    col()
-        .focus_ring(FOCUS.width, FOCUS.offset, t.focus)
-        .fill(t.surface)
-        .radius(t.radii.xl)
-        .box_shadow(layer(far, t.popup_far))
+    base.box_shadow(layer(far, t.popup_far))
         .box_shadow(layer(near, t.popup_near))
         .box_shadow(Shadow {
             spread: 1.0,
