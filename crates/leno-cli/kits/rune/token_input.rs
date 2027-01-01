@@ -11,7 +11,22 @@ use rune::{El, Icon, PillStyle, TextEdit, Tx};
 
 pub use leno_rune::token_input::{Token, TokenText, editor, replace, value};
 
-type IconOf<'a> = &'a dyn Fn(&Token) -> Option<&'static Icon>;
+pub(crate) type IconOf<'a> = &'a dyn Fn(&Token) -> Option<&'static Icon>;
+
+/// Draw the tokens of an editor over `model` as chips.
+pub(crate) fn chips(t: &Theme, editor: El, model: &TextEdit, icon: Option<IconOf<'_>>) -> El {
+    let chip = PillStyle::new()
+        .bg(t.chip)
+        .fg(t.ink)
+        .radius(t.radii.sm)
+        .pad_x(t.metrics.chip.padding);
+    token_input::look(editor, model, |token| {
+        match icon.and_then(|icon| icon(token)) {
+            Some(glyph) => chip.icon(glyph),
+            None => chip,
+        }
+    })
+}
 
 /// Create its editor with [`editor`], and read the text and tokens with [`value`].
 /// Backspace, Delete, selection, copy and paste take a token as one piece.
@@ -87,21 +102,8 @@ impl<'a> TokenInput<'a> {
         send: impl Fn(&mut S, InputEvent, &mut Tx) + Clone + 'static,
     ) -> El {
         let t = theme.with_density(self.field.density.unwrap_or(theme.density));
-        let chip = PillStyle::new()
-            .bg(t.chip)
-            .fg(t.ink)
-            .radius(t.radii.sm)
-            .pad_x(t.metrics.chip.padding);
         let (icon, more) = (self.icon, self.bind);
-        let bind = |editor: El| {
-            let editor = token_input::look(editor, model, |token| {
-                match icon.and_then(|icon| icon(token)) {
-                    Some(glyph) => chip.icon(glyph),
-                    None => chip,
-                }
-            });
-            restyle(editor, more)
-        };
+        let bind = |editor: El| restyle(chips(&t, editor, model, icon), more);
         if let Some(rows) = self.rows {
             let mut area = Textarea::new("", "")
                 .placeholder(self.placeholder)

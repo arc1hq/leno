@@ -43,6 +43,9 @@ pub mod combobox {}
 #[doc = include_str!("../docs/examples/command.md")]
 pub mod command {}
 
+#[doc = include_str!("../docs/examples/composer.md")]
+pub mod composer {}
+
 #[doc = include_str!("../docs/examples/context-menu.md")]
 pub mod context_menu {}
 

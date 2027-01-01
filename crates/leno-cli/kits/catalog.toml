@@ -183,6 +183,20 @@ keys = [
 ]
 
 [[component]]
+name = "composer"
+title = "Composer"
+category = "Forms"
+icon = "paper-plane-right"
+description = "The box for a message: text that grows, files, and a button that sends and stops."
+keys = [
+  ["Enter", "Send the message, or add a line if the app says so"],
+  ["Shift+Enter", "Add a line"],
+  ["⌘ Enter / Ctrl Enter", "Send the message"],
+  ["⌘V / Ctrl+V", "Add the copied text, files or image"],
+  ["Delete / Backspace", "Remove the file that has focus"],
+]
+
+[[component]]
 name = "textarea"
 title = "Textarea"
 category = "Forms"

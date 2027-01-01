@@ -72,19 +72,8 @@ impl Textarea {
         let focus = editor.focus_handle(cx);
         // The border takes one pixel of each inset.
         let inset = (control.height - font.line_height) / 2. - 1.;
-        let input = input::Input::new(field.key.clone(), field.name.clone())
-            .placeholder(self.hint)
-            .description(field.description.clone())
-            .error(field.error.clone())
-            .required(field.required)
-            .colors(t.muted, t.accent.alpha(0.18))
-            .disabled(field.disabled)
-            .read_only(self.read_only);
-        let input = match self.tokens {
-            Some(look) => input.tokens(look),
-            None => input,
-        };
-        let input = input
+        let input = text(&t, &field, self.hint, self.tokens)
+            .read_only(self.read_only)
             .build(editor, window, cx)
             .w_full()
             .h(relative(1.))
@@ -111,5 +100,25 @@ impl Textarea {
                     })
             });
         field.focus(focus).frame(&t, restyle(area, &self.box_style))
+    }
+}
+
+/// The text of a field, without the box around it.
+pub(crate) fn text(
+    t: &Theme,
+    field: &Field,
+    hint: SharedString,
+    tokens: Option<TokenLook>,
+) -> input::Input {
+    let input = input::Input::new(field.key.clone(), field.name.clone())
+        .placeholder(hint)
+        .description(field.description.clone())
+        .error(field.error.clone())
+        .required(field.required)
+        .colors(t.muted, t.accent.alpha(0.18))
+        .disabled(field.disabled);
+    match tokens {
+        Some(look) => input.tokens(look),
+        None => input,
     }
 }
