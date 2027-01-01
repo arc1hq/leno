@@ -24,18 +24,18 @@ const WEEKS: f32 = 6.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     Days(Input),
-    /// The list of months in the heading.
-    Month(select::Input),
-    /// The list of years in the heading.
-    Year(select::Input),
+    /// The list of months in the heading of a month on show, counted from 0.
+    Month(u8, select::Input),
+    /// The list of years in such a heading.
+    Year(u8, select::Input),
 }
 
 /// The value, the months on show, the focused day and a half-picked range.
 #[derive(Clone, Debug)]
 pub struct Model {
     days: days::Model,
-    month: select::Model,
-    year: select::Model,
+    /// The months and the years to choose from, for each month on show.
+    lists: Vec<[select::Model; 2]>,
 }
 
 impl Model {
@@ -43,8 +43,7 @@ impl Model {
     pub fn new(value: Value, rules: &Rules<'_>) -> Self {
         Self {
             days: days::Model::new(value, rules),
-            month: select::Model::default(),
-            year: select::Model::default(),
+            lists: Vec::new(),
         }
     }
 
@@ -74,8 +73,7 @@ impl Model {
     /// Go back to the selection and drop a half-picked range.
     pub(crate) fn restart(&mut self, rules: &Rules<'_>) {
         self.days.restart(rules);
-        self.month = select::Model::default();
-        self.year = select::Model::default();
+        self.lists.clear();
     }
 
     /// Returns whether the value changed. Put the last one back with
@@ -90,20 +88,31 @@ impl Model {
         options: &Options<'_>,
         tx: &mut Tx,
     ) -> days::Outcome {
-        let (list, input) = match event {
+        let (list, at, input) = match event {
             Event::Days(input) => return self.days.on(input, options, tx),
-            Event::Month(input) => (List::Month, input),
-            Event::Year(input) => (List::Year, input),
+            Event::Month(at, input) => (List::Month, at, input),
+            Event::Year(at, input) => (List::Year, at, input),
         };
-        let choices = list.choices(&self.days.parts(options), options.names);
+        if at >= options.rules.months.max(1) {
+            return days::Outcome::default();
+        }
+        let choices = list.choices(&self.days.parts(options), at, options.names);
+        let place = usize::from(at);
+        if self.lists.len() <= place {
+            self.lists.resize_with(place + 1, Default::default);
+        }
+        let [months, years] = &mut self.lists[place];
         let model = match list {
-            List::Month => &mut self.month,
-            List::Year => &mut self.year,
+            List::Month => months,
+            List::Year => years,
         };
         let items = items(&choices);
-        let chosen = select::update(model, &list.key(options.id), &items, input, tx);
-        match chosen.and_then(|at| choices.get(at)) {
-            Some((option, _)) => self.days.on(Input::Show(option.month), options, tx),
+        let chosen = select::update(model, &list.key(options.id, at), &items, input, tx);
+        match chosen.and_then(|index| choices.get(index)) {
+            Some((option, _)) => {
+                let month = option.month;
+                self.days.on(Input::Show { month, at }, options, tx)
+            }
             None => days::Outcome::default(),
         }
     }
@@ -134,14 +143,18 @@ enum List {
 type Choices = Vec<(MonthOption, String)>;
 
 impl List {
-    fn key(self, id: &str) -> String {
-        match self {
-            Self::Month => format!("{id}-month"),
-            Self::Year => format!("{id}-year"),
+    fn key(self, id: &str, at: u8) -> String {
+        let list = match self {
+            Self::Month => "month",
+            Self::Year => "year",
+        };
+        match at {
+            0 => format!("{id}-{list}"),
+            _ => format!("{id}-{list}-{at}"),
         }
     }
 
-    fn choices(self, parts: &Parts<'_>, names: &Names) -> Choices {
+    fn choices(self, parts: &Parts<'_>, at: u8, names: &Names) -> Choices {
         let label = |option: MonthOption| {
             let name = match self {
                 Self::Month => names.month_short(option.month.number()).to_owned(),
@@ -150,8 +163,8 @@ impl List {
             (option, name)
         };
         let options = match self {
-            Self::Month => parts.month_options(),
-            Self::Year => parts.year_options(),
+            Self::Month => parts.month_options(at),
+            Self::Year => parts.year_options(at),
         };
         options.into_iter().map(label).collect()
     }
@@ -259,17 +272,22 @@ impl<'a> Calendar<'a> {
                 .iter()
                 .map(|page| self.page(&parts, page, ranged, &input)),
         );
+        let grid = self.dim(grid);
         let root = still(col())
             .self_start()
             .gap(SPACE.group)
             .padding(SPACE.group)
             .child(self.header(model, &parts, &pages, &input, &send))
             .child(parts.grid(grid, input.clone()));
-        let root = parts.root(root, self.name, input);
+        parts.root(root, self.name, input)
+    }
+
+    /// Dim what does not do it by itself while the calendar is disabled.
+    fn dim(&self, part: El) -> El {
         if self.options.rules.status == Status::Disabled {
-            root.opacity(DISABLED)
+            part.opacity(DISABLED)
         } else {
-            root
+            part
         }
     }
 
@@ -303,13 +321,14 @@ impl<'a> Calendar<'a> {
     ) -> El {
         let last = pages.len().saturating_sub(1);
         let side = self.turn_button().metrics(&self.theme).height;
-        let headings = pages.iter().enumerate().map(|(at, page)| {
-            let heading = if at == 0 && self.month_select {
-                self.selects(model, parts, send)
+        let headings = (0..).zip(pages).map(|(place, page)| {
+            let at = usize::from(place);
+            let heading = if self.month_select {
+                self.selects(model, parts, place, send)
             } else {
                 let name = self.options.names.heading(page.month, page.month);
                 let title = label(name, self.strong(), self.theme.ink).truncate();
-                parts.title(title.min_w(0.0), page.month)
+                parts.title(self.dim(title.min_w(0.0)), page.month)
             };
             let button = |shown, way| {
                 if shown {
@@ -359,22 +378,17 @@ impl<'a> Calendar<'a> {
                     .mirror_in_rtl()
                     .a11y_hidden(),
             );
-        let status = match parts.turn_status(way) {
-            // The whole calendar is dim already.
-            Status::Disabled => Status::Busy,
-            status @ (Status::Enabled | Status::Unavailable | Status::ReadOnly | Status::Busy) => {
-                status
-            }
-        };
-        let face = raised(face, t, ButtonKind::Ghost, status);
+        let face = raised(face, t, ButtonKind::Ghost, parts.turn_status(way));
         parts.turn(face, way, send.clone())
     }
 
-    /// The lists of months and years. They share the room between the buttons.
+    /// The lists of months and years for one month on show. They share the room
+    /// between the buttons.
     fn selects<S: 'static>(
         &self,
         model: &Model,
         parts: &Parts<'_>,
+        at: u8,
         send: &(impl Fn(&mut S, Event, &mut Tx) + Clone + 'static),
     ) -> El {
         let side = self.turn_button().metrics(&self.theme).height;
@@ -384,9 +398,9 @@ impl<'a> Calendar<'a> {
         let names = self.options.names;
         let trim = |face: El| face.pl(SPACE.stack).pr(SPACE.inline).gap(SPACE.tight);
         let list = |list: List, name: &str, model: &select::Model| {
-            let choices = list.choices(parts, names);
+            let choices = list.choices(parts, at, names);
             let send = send.clone();
-            Select::new(&list.key(self.options.id), name)
+            Select::new(&list.key(self.options.id, at), name)
                 .width(width)
                 .disabled(self.options.rules.status == Status::Disabled)
                 .style_trigger(&trim)
@@ -396,17 +410,22 @@ impl<'a> Calendar<'a> {
                     &items(&choices),
                     move |s: &mut S, input, tx: &mut Tx| {
                         let event = match list {
-                            List::Month => Event::Month(input),
-                            List::Year => Event::Year(input),
+                            List::Month => Event::Month(at, input),
+                            List::Year => Event::Year(at, input),
                         };
                         send(s, event, tx);
                     },
                 )
         };
+        let [months, years] = model
+            .lists
+            .get(usize::from(at))
+            .cloned()
+            .unwrap_or_default();
         still(row())
             .gap(SPACE.inline)
-            .child(list(List::Month, names.part(Part::Month), &model.month))
-            .child(list(List::Year, names.part(Part::Year), &model.year))
+            .child(list(List::Month, names.part(Part::Month), &months))
+            .child(list(List::Year, names.part(Part::Year), &years))
     }
 
     fn page<S: 'static>(

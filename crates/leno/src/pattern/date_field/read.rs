@@ -122,6 +122,11 @@ fn take_period(text: &mut String, names: &Names) -> Option<u16> {
     found.map(|(_, period)| period)
 }
 
+/// What may stand between the two dates of a range. Some also stand within one.
+fn splits(c: char) -> bool {
+    c.is_whitespace() || "/-~\u{2013}\u{2014}\u{2212}\u{301c}\u{ff5e}".contains(c)
+}
+
 fn iso(text: &str) -> Option<Value> {
     let date = || text.parse().map(Value::Date).ok();
     let time = || text.parse().map(Value::Time).ok();
@@ -185,6 +190,81 @@ impl Format {
             (None, None) => return None,
         };
         self.fit(value)
+    }
+
+    /// The start and end in text that someone copied as a range, in the order of
+    /// the text. Nothing for text that [`read`](Self::read) takes as one value.
+    ///
+    /// The two may have anything between them that is not part of either: a dash, a
+    /// slash, a tab or a word such as "to". A year on only one of them holds for
+    /// both, as in "Oct 16 \u{2013} Oct 20, 2026".
+    pub fn read_range(&self, text: &str, names: &Names, today: Date) -> Option<(Value, Value)> {
+        if self.read(text, names, today).is_some() {
+            return None;
+        }
+        // A dash on its own, a tab and a line end part whole dates, so they go first.
+        // Otherwise "Dec 28, 2030 - Jan 3" could end in 2030.
+        let parted = |at: usize, split: &str| {
+            let open = |c: Option<char>| c.is_some_and(char::is_whitespace);
+            let between = open(text[..at].chars().next_back())
+                && open(text[at + split.len()..].chars().next());
+            if split.trim().is_empty() {
+                split != " "
+            } else {
+                between
+            }
+        };
+        let (whole, rest): (Vec<_>, Vec<_>) = text
+            .match_indices(splits)
+            .partition(|(at, split)| parted(*at, split));
+        whole.into_iter().chain(rest).find_map(|(at, split)| {
+            let (head, tail) = (&text[..at], text[at + split.len()..].trim_start());
+            self.read(head, names, today)?;
+            let word = tail.split_once(char::is_whitespace);
+            let after = word.filter(|(word, _)| word.chars().all(char::is_alphabetic));
+            [Some(tail), after.map(|(_, after)| after)]
+                .into_iter()
+                .flatten()
+                .find_map(|tail| self.read_ends(head, tail, names, today))
+        })
+    }
+
+    fn read_ends(
+        &self,
+        head: &str,
+        tail: &str,
+        names: &Names,
+        today: Date,
+    ) -> Option<(Value, Value)> {
+        let ends = (
+            self.read(head, names, today)?,
+            self.read(tail, names, today)?,
+        );
+        let (Some(start), Some(end)) = (ends.0.date(), ends.1.date()) else {
+            return Some(ends);
+        };
+        // Without a year of its own, a date moves along with today.
+        let moves = |text: &str, date: Date| {
+            let later = self.read(text, names, today.add_years(1));
+            later.and_then(Value::date).map(Date::year) == Some(date.year() + 1)
+        };
+        let near = |text: &str, by: Date, years: i32| {
+            let value = self.read(text, names, by)?;
+            let past = match years {
+                ..0 => value.date() > Some(by),
+                _ => value.date() < Some(by),
+            };
+            if past {
+                self.read(text, names, by.add_years(years))
+            } else {
+                Some(value)
+            }
+        };
+        Some(match (moves(head, start), moves(tail, end)) {
+            (true, false) => (near(head, end, -1)?, ends.1),
+            (_, true) => (ends.0, near(tail, start, 1)?),
+            (false, false) => ends,
+        })
     }
 
     /// Text in this format, as the field shows it.

@@ -379,3 +379,24 @@ fn the_app_shows_a_month_and_reveals_a_day(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert_eq!(value(&view, cx), Value::Single(Some(day(2026, 12, 24))));
 }
+
+#[gpui::test]
+fn every_month_side_by_side_has_its_own_lists(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, Value::Single(None));
+    set(&view, cx, |view| {
+        view.selects = true;
+        view.rules.months = 2;
+    });
+    let click = |cx: &mut VisualTestContext, key: &'static str| {
+        let at = cx.debug_bounds(key).unwrap().center();
+        cx.simulate_click(at, Modifiers::default());
+        cx.run_until_parked();
+    };
+    tab(cx, 4);
+    cx.simulate_keystrokes("enter");
+    click(cx, "month-1:option:9");
+    assert_eq!(month(&view, cx), "2026-09", "October is the second month");
+    tab(cx, 1);
+    cx.simulate_keystrokes("enter down enter");
+    assert_eq!(month(&view, cx), "2027-09");
+}

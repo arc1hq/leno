@@ -35,6 +35,8 @@ impl Render for Invoice {
 
 People can type a date past the limits. Once focus leaves, the field says what is wrong, such as "Enter 10/16/2026 or later." `explain` words these errors, and an `error` of your own comes first. An unfinished date has no value.
 
+Paste fills the whole field. In a range, a pasted pair such as "Nov 2 – Nov 5, 2026" fills both ends. Text that is not a date changes nothing, and the field says so until the next key.
+
 ### Formats
 
 `Format::date` is `MM/dd/yyyy` and `Format::iso_date` is `yyyy-MM-dd`. `Format::new` reads the pattern of any language. `Format::date_time` and every pattern with an hour add a time to the same field.

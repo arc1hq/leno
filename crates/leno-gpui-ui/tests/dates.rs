@@ -2,8 +2,8 @@
 //! DateInput and TimeInput.
 
 use gpui::{
-    Bounds, Context, Entity, Focusable, Modifiers, MouseButton, Pixels, Point, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+    Bounds, ClipboardItem, Context, Entity, Focusable, Modifiers, MouseButton, Pixels, Point,
+    Render, Styled, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
 use leno_gpui_ui::{
     ButtonKind, ButtonSize, Controls, DateInput, Density, Editor, Input, TimeInput,
@@ -22,6 +22,7 @@ struct Page {
     error: &'static str,
     density: Density,
     opened: usize,
+    wide: f32,
     log: Vec<String>,
 }
 
@@ -58,6 +59,7 @@ impl Page {
             error: "",
             density: Density::Regular,
             opened: 0,
+            wide: 340.,
             log: Vec::new(),
         }
     }
@@ -104,7 +106,7 @@ impl Render for Page {
         let text = Input::new("text", "Text").build(t, &self.text, window, cx);
         div()
             .p(px(20.))
-            .w(px(340.))
+            .w(px(self.wide))
             .flex()
             .flex_col()
             .gap(px(12.))
@@ -331,4 +333,59 @@ fn a_disabled_or_removed_field_lets_go(cx: &mut TestAppContext) {
     app.write("1");
     app.set(|page| page.hidden = true);
     assert_eq!(app.log(), ["due 2026-11-01"]);
+}
+
+#[gpui::test]
+fn a_pasted_range_fills_both_ends_and_other_text_says_so(cx: &mut TestAppContext) {
+    let mut app = App::new(cx);
+    let paste = |app: &mut App, text: &str| {
+        app.cx
+            .write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+        app.keys("secondary-v");
+    };
+    let [start, end] = [
+        app.model(|page| &page.stay[0]),
+        app.model(|page| &page.stay[1]),
+    ];
+    for field in [&start, &end] {
+        app.focus(field);
+        paste(&mut app, "Nov 2 \u{2013} Nov 5, 2026");
+        let (from, to) = (app.shown(&start), app.shown(&end));
+        let plain = |text: String| text.replace(['[', ']'], "");
+        assert_eq!(plain(from), "2026-11-02");
+        assert_eq!(plain(to), "2026-11-05");
+        app.keys("secondary-backspace");
+    }
+    // One field has no place for two dates.
+    let due = app.model(|page| &page.due);
+    app.focus(&due);
+    paste(&mut app, "11/03/2026 - 11/04/2026");
+    assert_eq!(app.shown(&due), "[11]/02/2026");
+    assert!(app.tree().contains("The pasted text is not a date."));
+    app.keys("up");
+    assert!(!app.tree().contains("pasted text"));
+}
+
+#[gpui::test]
+fn a_narrow_field_scrolls_to_the_part_with_focus(cx: &mut TestAppContext) {
+    let mut app = App::new(cx);
+    app.set(|page| page.wide = 190.);
+    let start = app.model(|page| &page.stay[0]);
+    app.focus(&start);
+    app.write("2026110220261105");
+    app.set(|_| {});
+    let (field, clear) = (app.rect("stay-field"), app.rect("stay-clear"));
+    let day = app.rect("stay-end-day");
+    assert!(day.left() > field.left() && day.right() <= clear.left());
+    app.keys("left left left left left");
+    app.set(|_| {});
+    let year = app.rect("stay-start-year");
+    assert!(year.left() > field.left(), "{year:?} in {field:?}");
+    app.keys("right right right right right");
+    app.set(|_| {});
+    let due = app.model(|page| &page.due);
+    app.focus(&due);
+    app.set(|_| {});
+    let back = app.rect("stay-start-year");
+    assert!(back.left() >= year.left(), "it goes back to the start");
 }

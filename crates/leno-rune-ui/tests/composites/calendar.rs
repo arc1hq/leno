@@ -336,3 +336,22 @@ fn the_app_shows_a_month_and_reveals_a_day() {
     press(&mut rt, Key::Enter);
     assert_eq!(*value(&rt), Value::Single(Some(date)));
 }
+
+#[test]
+fn every_month_side_by_side_has_its_own_lists() {
+    let mut rt = build(Value::Single(None), |trip| {
+        trip.selects = true;
+        trip.rules.months = 2;
+    });
+    click(&mut rt, "trip-month-1");
+    click(&mut rt, "trip-month-1-option-9");
+    assert_eq!(month(&rt), "2026-09", "October is the second month");
+    click(&mut rt, "trip-year-1");
+    press(&mut rt, Key::Down);
+    press(&mut rt, Key::Enter);
+    assert_eq!(month(&rt), "2027-09");
+    assert_eq!(focused(&rt), "trip-year-1");
+    click(&mut rt, "trip-month");
+    click(&mut rt, "trip-month-option-7");
+    assert_eq!(month(&rt), "2027-08");
+}

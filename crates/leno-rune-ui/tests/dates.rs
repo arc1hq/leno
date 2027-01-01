@@ -23,6 +23,7 @@ struct App {
     error: &'static str,
     density: Density,
     opened: usize,
+    wide: f32,
     log: Vec<String>,
 }
 
@@ -97,13 +98,15 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
     let text = Input::new("text", "Text")
         .style_box(&|line| line.key("text-field"))
         .build(t, &s.text, |s: &mut App| &mut s.text, |_, _, _| {});
-    let page = col().w(340.0).px(20.0).py(20.0).gap(12.0);
+    let page = col().w(s.wide).px(20.0).py(20.0).gap(12.0);
     let page = page.children([due, at, stay, text]);
-    if s.mirrored {
+    let page = if s.mirrored {
         page.dir(rune::Direction::Rtl)
     } else {
         page
-    }
+    };
+    // The outermost box is always as wide as the window.
+    col().items_start().child(page)
 }
 
 fn runtime() -> Rt {
@@ -119,6 +122,7 @@ fn runtime() -> Rt {
         error: "",
         density: Density::Regular,
         opened: 0,
+        wide: 340.0,
         log: Vec::new(),
     };
     let mut rt = Runtime::new(app, view, (380.0, 480.0), Env::default());
@@ -343,4 +347,53 @@ fn a_mirrored_layout_keeps_numbers_from_left_to_right() {
     focus(&mut rt, "due-day");
     press(&mut rt, Key::Left);
     assert_eq!(rt.presented_focus_key(), Some("due-month"));
+}
+
+#[test]
+fn a_pasted_range_fills_both_ends_and_other_text_says_so() {
+    let mut rt = runtime();
+    let plain = |model: &Model| shown(model).replace(['[', ']'], "");
+    for key in ["stay-start-month", "stay-end-day"] {
+        focus(&mut rt, key);
+        rt.paste("Nov 2 \u{2013} Nov 5, 2026");
+        rt.frame(0.0);
+        assert_eq!(plain(&rt.state.stay[0]), "2026-11-02");
+        assert_eq!(plain(&rt.state.stay[1]), "2026-11-05");
+        click(&mut rt, "stay-clear");
+    }
+    // One field has no place for two dates.
+    focus(&mut rt, "due");
+    rt.paste("11/03/2026 - 11/04/2026");
+    rt.frame(0.0);
+    assert_eq!(shown(&rt.state.due), "[11]/02/2026");
+    assert!(tree(&rt).contains("The pasted text is not a date."));
+    press(&mut rt, Key::Up);
+    assert!(!tree(&rt).contains("pasted text"));
+}
+
+#[test]
+fn a_narrow_field_scrolls_to_the_part_with_focus() {
+    let mut rt = runtime();
+    set(&mut rt, |s| s.wide = 190.0);
+    let right = |[left, _, width, _]: [f32; 4]| left + width;
+    focus(&mut rt, "stay-start-year");
+    write(&mut rt, "2026110220261105");
+    rt.frame(0.0);
+    let [field, ..] = rect(&rt, "stay-field");
+    let day = rect(&rt, "stay-end-day");
+    assert!(day[0] > field && right(day) <= rect(&rt, "stay-clear")[0]);
+    for _ in 0..5 {
+        press(&mut rt, Key::Left);
+    }
+    rt.frame(0.0);
+    let year = rect(&rt, "stay-start-year");
+    assert!(year[0] > field);
+    for _ in 0..5 {
+        press(&mut rt, Key::Right);
+    }
+    rt.frame(0.0);
+    assert!(rect(&rt, "stay-start-year")[0] < field);
+    focus(&mut rt, "due");
+    rt.frame(0.0);
+    assert_eq!(rect(&rt, "stay-start-year"), year, "it goes back");
 }

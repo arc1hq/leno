@@ -407,3 +407,40 @@ fn each_wheel_is_announced_with_its_name_and_value() {
     let text = rt.accessibility_tree().nodes.into_iter();
     assert_eq!(text.filter(|(_, n)| n.label() == Some("08")).count(), 0);
 }
+
+#[test]
+fn a_wheel_without_options_takes_no_focus() {
+    let mut rt = start(|app| {
+        app.minute = Model::new("minute", [""; 0], 0);
+    });
+    press(&mut rt, Key::Tab);
+    press(&mut rt, Key::Right);
+    assert_eq!(focused(&rt), "half");
+}
+
+fn scroll(rt: &mut Runtime<App>, dx: f32, dy: f32) {
+    let (x, y) = center(rt, "hour");
+    let mut event = WheelEvent::default();
+    (event.x, event.y, event.dx, event.dy) = (x, y, dx, dy);
+    event.precise = true;
+    rt.wheel_event(event);
+    rt.frame(0.0);
+}
+
+#[test]
+fn the_app_can_refuse_an_option_that_a_trackpad_scrolls_to() {
+    let mut rt = start(|s| s.refuse = Some(7));
+    scroll(&mut rt, 0.0, -ROW);
+    for _ in 0..4 {
+        rt.frame(1.0);
+    }
+    assert_eq!(at(&rt), 6);
+    assert!(centered(&rt, "hour", 6));
+}
+
+#[test]
+fn a_scroll_across_the_wheel_leaves_it_alone() {
+    let mut rt = start(|_| {});
+    scroll(&mut rt, -60.0, -ROW);
+    assert_eq!(at(&rt), 6);
+}

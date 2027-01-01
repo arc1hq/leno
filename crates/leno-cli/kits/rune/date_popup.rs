@@ -5,10 +5,13 @@
 use super::button::{ButtonKind, raised};
 use super::calendar::{self, Calendar, Options, Status, Value};
 use super::controls::ButtonSize;
+use super::date_typed::Typed;
 use super::list_row::LIST_GAP;
 use super::popup::{anchored_on, surface};
+use super::segments::End;
 use super::style::{Theme, label};
 use super::theme::SPACE;
+use leno_rune::date_field::{self, Format};
 use leno_rune::{Reason, button, calendar::grid_key, popover, popup::Popup};
 use rune::{Align, El, ScrollSpec, Side, Tx, col, row};
 
@@ -33,6 +36,10 @@ impl Preset {
 pub enum Event {
     /// The button that opens the calendar was pressed.
     Trigger,
+    /// Alt and the down arrow were pressed in a field.
+    Open,
+    /// The start or the end was typed into. A single date is the start.
+    Typed(End, date_field::Event),
     Calendar(calendar::Event),
     Preset(Value),
     Clear,
@@ -43,6 +50,7 @@ pub enum Event {
 pub struct Model {
     pub(crate) popup: Popup,
     calendar: calendar::Model,
+    pub(crate) typed: Typed,
 }
 
 /// The same options for the calendar inside. A press on the selected day closes the
@@ -65,15 +73,49 @@ impl Model {
         Self {
             popup,
             calendar: calendar::Model::new(value, &options.rules),
+            typed: Typed::new(),
         }
+    }
+
+    /// Let people type the date as well, in the order of this format. A range gets a
+    /// start and an end. Several dates, and a format with a time, keep the button.
+    ///
+    /// A date that the rules do not allow stays in the field with its reason, and the
+    /// value is empty until it is right.
+    #[must_use]
+    pub fn typed(mut self, format: &Format) -> Self {
+        self.typed.show(format, self.calendar.value());
+        if self.typed.used {
+            let id = self.popup.trigger_id().to_owned();
+            self.popup = self
+                .popup
+                .triggered_by(format!("{id}-open"))
+                .anchored_to(format!("{id}-field"));
+        }
+        self
     }
 
     pub fn value(&self) -> &Value {
         self.calendar.value()
     }
 
+    /// A typed date that is unfinished or not allowed goes as well.
     pub fn set_value(&mut self, value: Value) {
         self.calendar.set_value(value);
+        self.fill();
+    }
+
+    fn fill(&mut self) {
+        self.typed.fill(self.calendar.value());
+    }
+
+    /// Start over on the value, or on a typed date that is not allowed.
+    fn restart(&mut self, options: &Options<'_>) {
+        self.calendar.restart(&options.rules);
+        let typed = self.typed.date();
+        if let Some(date) = typed.filter(|_| self.value().is_empty()) {
+            self.calendar.reveal(date, &options.rules);
+        }
     }
 
     pub fn is_open(&self) -> bool {
@@ -82,7 +124,7 @@ impl Model {
 
     /// Focus goes to the field once the calendar closes.
     pub fn open(&mut self, options: &Options<'_>, tx: &mut Tx) {
-        self.calendar.restart(&options.rules);
+        self.restart(options);
         self.popup.open(tx);
     }
 
@@ -103,16 +145,35 @@ impl Model {
         match event {
             Event::Trigger => {
                 if self.is_open() {
-                    self.calendar.restart(&options.rules);
+                    self.popup.return_focus_to(None);
+                    self.restart(options);
                 }
             }
+            Event::Open => {
+                if !self.is_open() {
+                    let part = tx.focused().map(str::to_owned);
+                    self.popup.return_focus_to(part);
+                    self.open(options, tx);
+                }
+            }
+            Event::Typed(_, date_field::Event::Change(date)) => {
+                if let Some(date) = date.and_then(date_field::Value::date) {
+                    self.calendar.reveal(date, &options.rules);
+                }
+                self.calendar.set_value(self.typed.value(&options.rules));
+            }
+            Event::Typed(..) => {}
             Event::Calendar(event) => {
                 let id = calendar_id(options.id);
                 let options = Options {
                     id: &id,
                     ..inner(options, &before)
                 };
-                if self.calendar.input(event, &options, tx).picked {
+                let outcome = self.calendar.input(event, &options, tx);
+                if outcome.changed {
+                    self.fill();
+                }
+                if outcome.picked {
                     self.popup.close(Reason::ItemPress, tx);
                 }
             }

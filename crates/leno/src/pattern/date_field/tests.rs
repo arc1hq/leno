@@ -668,6 +668,24 @@ fn a_part_tells_the_widest_text_it_shows() {
 }
 
 #[test]
+fn placeholders_take_room_only_until_the_field_has_a_value() {
+    let widest = |field: &DateField, part| segment(field, part).widest(&ENGLISH);
+    let mut field = us("");
+    type_in(&mut field, "1016");
+    assert_eq!(widest(&field, Part::Month), ["mm", "00"]);
+    type_in(&mut field, "202");
+    assert_eq!(widest(&field, Part::Month), ["mm", "00"]);
+    type_in(&mut field, "6");
+    assert_eq!(widest(&field, Part::Month), ["00"]);
+    // Typing over a part keeps it so.
+    field.on(Input::Focus(Part::Month), &rules());
+    type_in(&mut field, "1");
+    assert_eq!(widest(&field, Part::Day), ["00"]);
+    field.on(Input::Delete, &rules());
+    assert_eq!(widest(&field, Part::Month), ["mm", "00"]);
+}
+
+#[test]
 fn the_later_of_two_limits_counts() {
     let (day, noon) = (iso("2026-11-02"), iso("2026-11-02T12:00"));
     assert_eq!(day.later(iso("2026-11-03")), iso("2026-11-03"));
@@ -684,6 +702,112 @@ fn a_paste_sets_the_whole_value_or_leaves_it() {
     let refused = field.on(Input::Paste("tomorrow"), &rules());
     assert!(refused.refused && !refused.changed);
     assert_eq!(value(&field).unwrap(), "2026-12-25");
+}
+
+#[test]
+fn a_refused_paste_is_a_problem_until_the_next_edit() {
+    let refused = || {
+        let mut field = at(us("2026-12-25"), Part::Day);
+        field.on(Input::Paste("tomorrow"), &rules());
+        assert_eq!(field.problem(&rules()), Some(Problem::Unreadable));
+        field
+    };
+    // Leaving the field does not answer it, and neither does the focus it has.
+    for input in [Input::Blur, Input::Focus(Part::Day)] {
+        let mut field = refused();
+        field.on(input, &rules());
+        assert_eq!(field.problem(&rules()), Some(Problem::Unreadable));
+    }
+    for input in [
+        Input::Key(KeyEvent::new(LEFT)),
+        Input::Type("1"),
+        Input::Paste("12/26/2026"),
+        Input::Focus(Part::Year),
+        Input::Enter(Way::Ahead),
+        Input::Commit,
+    ] {
+        let mut field = refused();
+        field.on(input, &rules());
+        assert_eq!(field.problem(&rules()), None, "{input:?}");
+    }
+    let mut field = refused();
+    field.set_value(Some(iso("2026-12-25")));
+    assert_eq!(field.problem(&rules()), Some(Problem::Unreadable));
+    field.set_value(Some(iso("2026-12-26")));
+    assert_eq!(field.problem(&rules()), None);
+
+    let locked = Rules {
+        status: Status::ReadOnly,
+        ..rules()
+    };
+    let mut field = us("2026-12-25");
+    assert!(!field.on(Input::Paste("tomorrow"), &locked).refused);
+    assert_eq!(field.problem(&locked), None);
+}
+
+#[test]
+fn text_reads_as_a_range_with_anything_between() {
+    let range = |pattern: &str, text: &str| {
+        let ends = format(pattern).read_range(text, &ENGLISH, rules().today);
+        ends.map(|(start, end)| format!("{start} {end}"))
+    };
+    let trip = Some("2026-10-16 2026-10-20".to_owned());
+    for text in [
+        "10/16/2026 - 10/20/2026",
+        "10/16/2026 \u{2013} 10/20/2026",
+        "10/16/2026-10/20/2026",
+        "10-16-2026 - 10-20-2026",
+        "10/16/2026\t10/20/2026",
+        "10/16/2026\n10/20/2026",
+        "2026-10-16/2026-10-20",
+        "2026-10-16 \u{2013} 2026-10-20",
+        "10/16/2026 to 10/20/2026",
+        "Oct 16, 2026 \u{2013} Oct 20, 2026",
+        " Fri, Oct 16, 2026 to Tue, Oct 20, 2026 ",
+        "10/16 - 10/20",
+    ] {
+        assert_eq!(range("MM/dd/yyyy", text), trip, "{text}");
+    }
+    assert_eq!(range("dd.MM.yyyy", "16.10.2026\u{2013}20.10.2026"), trip);
+    // The order of the text stays, so that the field can say it is wrong.
+    let back = range("MM/dd/yyyy", "10/20/2026 - 10/16/2026");
+    assert_eq!(back.unwrap(), "2026-10-20 2026-10-16");
+    assert_eq!(
+        range("h:mm a", "9 am - 5:30 pm").unwrap(),
+        "09:00:00 17:30:00"
+    );
+    assert_eq!(
+        range("M/d/y, HH:mm", "10/16/2026 09:00 - 10/17/2026 17:00").unwrap(),
+        "2026-10-16T09:00:00 2026-10-17T17:00:00"
+    );
+    for text in [
+        "",
+        "-",
+        "10/16/2026",
+        "10/16/2026 -",
+        "10/16/2026 - later",
+        "10/16/2026 - 13/40/2026",
+        "10/16/2026 - 10/17/2026 - 10/18/2026",
+    ] {
+        assert_eq!(range("MM/dd/yyyy", text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_year_on_one_end_of_a_range_holds_for_both() {
+    let range = |text: &str| {
+        let ends = Format::date().read_range(text, &ENGLISH, rules().today);
+        ends.map(|(start, end)| format!("{start} {end}"))
+    };
+    for (text, ends) in [
+        ("Mar 2 \u{2013} Mar 5, 2031", "2031-03-02 2031-03-05"),
+        ("Dec 28 \u{2013} Jan 3, 2031", "2030-12-28 2031-01-03"),
+        ("Mar 2, 2031 \u{2013} Mar 5", "2031-03-02 2031-03-05"),
+        ("Dec 28, 2030 \u{2013} Jan 3", "2030-12-28 2031-01-03"),
+        ("Dec 28 \u{2013} Jan 3", "2026-12-28 2027-01-03"),
+    ] {
+        assert_eq!(range(text).as_deref(), Some(ends), "{text}");
+    }
 }
 
 fn read(pattern: &str, text: &str) -> Option<String> {

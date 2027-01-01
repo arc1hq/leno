@@ -98,11 +98,11 @@ assert_eq!(stay.value(), &Value::Range(Some(range)));
 | `across_unavailable` | A range may go over unavailable days. |
 | `status` | `ReadOnly` lets people look around. `Disabled` leaves no Tab stop. |
 
-`Day::access` says why a day cannot be picked. `Rules::allow` checks a whole value, such as a preset or a typed date. A value that the app sets is shown even if the rules would refuse it.
+`Day::access` says why a day cannot be picked. `Rules::allow` checks a whole value, such as a preset or a typed date, and `Rules::problem` has the reason for a message. A value that the app sets is shown even if the rules would refuse it.
 
 ## Choose a month or a year
 
-Send the month of an option back with `Show`. It stays within `min` and `max`.
+Each month side by side has options of its own, by its place from 0. Send the month of an option back with `Show` and the same place. It stays within `min` and `max`.
 
 ```rust
 use leno::behavior::grid::Way;
@@ -115,13 +115,13 @@ let rules = Rules {
     ..Rules::new(Date::new(2026, 10, 16).unwrap())
 };
 let mut calendar = Calendar::new(Value::Single(None), &rules);
-let december = calendar.month_options(&rules)[11];
+let december = calendar.month_options(0, &rules)[11];
 assert_eq!(ENGLISH.month(december.month.number()), "December");
 assert!(!december.enabled);
 
-let years = calendar.year_options(&rules);
+let years = calendar.year_options(0, &rules);
 assert_eq!(years[0].month.year(), 2024);
-calendar.on(Input::Show(years[0].month), &rules);
+calendar.on(Input::Show { month: years[0].month, at: 0 }, &rules);
 assert!(calendar.can_turn(Way::Ahead, &rules));
 ```
 

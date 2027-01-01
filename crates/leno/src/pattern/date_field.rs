@@ -154,7 +154,11 @@ impl Rules {
         let limit = match problem {
             Problem::BeforeMin => self.min,
             Problem::AfterMax => self.max,
-            Problem::Partial | Problem::Unavailable => None,
+            Problem::Partial
+            | Problem::Unreadable
+            | Problem::Unavailable
+            | Problem::TooShort
+            | Problem::TooLong => None,
         }?;
         let both = format.has(Part::Day) && format.has(Part::Hour);
         match limit {
@@ -189,15 +193,22 @@ impl fmt::Debug for Rules {
     }
 }
 
-/// Why a field is not valid. An empty field has no problem. Check that it is
-/// filled in the form.
+/// Why a field or a range is not valid. An empty field has no problem. Check that
+/// it is filled in the form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Problem {
     /// Some parts are still empty.
     Partial,
+    /// The text just pasted was no date or time, and the value stayed. Show it at
+    /// once. The next key, paste or focus ends it.
+    Unreadable,
     BeforeMin,
     AfterMax,
     Unavailable,
+    /// A range has too few or too many days. Only the rules of a
+    /// [calendar](crate::pattern::calendar::Rules::problem) tell.
+    TooShort,
+    TooLong,
 }
 
 /// Out of a field at one of its ends, or into the one that reads on from it.
@@ -239,7 +250,7 @@ pub struct Outcome {
     pub handled: bool,
     /// [`DateField::value`] is new. Tell the app.
     pub changed: bool,
-    /// The pasted text was no date, or the app turned the value down.
+    /// The pasted text was no date or time, or the app turned the value down.
     pub refused: bool,
     /// Move keyboard focus to this part.
     pub focus: Option<Part>,
@@ -263,13 +274,19 @@ pub struct Segment {
     pub min: u16,
     pub max: u16,
     pub value_text: String,
+    /// The field has a value, so that no part shows its placeholder.
+    filled: bool,
 }
 
 impl Segment {
     /// The widest texts this part shows, with a zero for any digit. Reserve room
     /// for each of them and use tabular digits, so that typing moves nothing.
+    ///
+    /// Placeholders are often wider than digits. They take no room once the field
+    /// has a value, which would otherwise read as unevenly spaced.
     pub fn widest(&self, names: &Names) -> Vec<String> {
-        let mut texts = vec![names.placeholder(self.part).to_owned()];
+        let placeholder = (!self.filled || self.empty).then(|| names.placeholder(self.part));
+        let mut texts: Vec<String> = placeholder.into_iter().map(str::to_owned).collect();
         match self.part {
             Part::Period => texts.extend(names.periods.iter().map(ToString::to_string)),
             Part::Year => texts.push("0000".to_owned()),
@@ -299,6 +316,8 @@ pub struct DateField {
     /// A part just filled up and passed focus on. The separator people type
     /// out of habit then does not skip another.
     advanced: bool,
+    /// The last paste was no date or time.
+    unreadable: bool,
     /// The input being handled went past an end.
     leave: Option<Way>,
 }
@@ -316,6 +335,7 @@ impl DateField {
             format,
             typing: None,
             advanced: false,
+            unreadable: false,
             leave: None,
         }
     }
@@ -345,6 +365,7 @@ impl DateField {
         let value = value.and_then(|value| self.format.fit(value));
         if value != self.value {
             self.value = value;
+            self.unreadable = false;
             self.restore();
         }
     }
@@ -365,7 +386,11 @@ impl DateField {
     }
 
     /// Show it once focus leaves, as a field being typed is often not valid yet.
+    /// Only [`Problem::Unreadable`] is for now.
     pub fn problem(&self, rules: &Rules) -> Option<Problem> {
+        if self.unreadable {
+            return Some(Problem::Unreadable);
+        }
         let Some(value) = self.value else {
             return (!self.is_empty()).then_some(Problem::Partial);
         };
@@ -406,6 +431,7 @@ impl DateField {
             value,
             min,
             max,
+            filled: self.value.is_some(),
             value_text: value.map_or_else(
                 || names.empty.to_string(),
                 |value| match part {
@@ -454,6 +480,18 @@ impl DateField {
             ..Outcome::default()
         };
         let advanced = std::mem::take(&mut self.advanced);
+        self.unreadable &= match input {
+            Input::Blur => true,
+            Input::Focus(part) => part == self.active,
+            Input::Key(_)
+            | Input::Type(_)
+            | Input::Backspace
+            | Input::Delete
+            | Input::Clear
+            | Input::Paste(_)
+            | Input::Enter(_)
+            | Input::Commit => false,
+        };
         match input {
             Input::Key(event) => outcome.handled = self.key(event, edits, rules),
             // The host may report the focus that this field just asked for.
@@ -490,10 +528,14 @@ impl DateField {
                 self.parts = Parts::default();
                 self.typing = None;
             }
-            Input::Paste(text) => match self.format.read(text, rules.words(), rules.today) {
-                Some(value) => self.fill(value),
-                None => outcome.refused = true,
-            },
+            Input::Paste(text) => {
+                if let Some(value) = self.format.read(text, rules.words(), rules.today) {
+                    self.fill(value);
+                } else {
+                    self.unreadable = true;
+                    outcome.refused = true;
+                }
+            }
         }
         self.settle(&before, accept, &mut outcome);
         outcome.focus = (self.active != before.active).then_some(self.active);

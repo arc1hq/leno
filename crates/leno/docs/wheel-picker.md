@@ -55,7 +55,7 @@ A renderer with its own springs needs no `Tick`. Draw the options `on_the_way` o
 | `Step` | A mouse wheel turns by a notch. |
 | `Key` | `Next` and `Previous` for the arrows along the wheel, also `First`, `Last`, `PageUp` and `PageDown`. Disabled options are skipped. |
 | `Pick` | An accessibility action or typeahead names an option. |
-| `Cancel` | Escape during a drag. The option from before the press returns. |
+| `Cancel` | Escape during a drag or a scroll. The option from before it returns. |
 
 `Typed` finds the option for a typed character. A 9 finds “09”, and so does 0 followed by 9.
 

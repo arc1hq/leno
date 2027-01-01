@@ -107,7 +107,7 @@ impl Render for Page {
         let models = [self.start.clone(), self.end.clone()];
         let rows = rows.into_iter().filter(|_| !self.hidden);
         let page = div().id("page").w(px(300.)).p(px(20.)).children(rows);
-        DateField::beside(&models, page, cx)
+        DateField::beside(&models, page, window, cx)
     }
 }
 

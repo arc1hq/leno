@@ -20,7 +20,7 @@ use super::{
     theme::SPACE,
 };
 
-type Explain = Rc<dyn Fn(Problem, &str) -> SharedString>;
+pub(crate) type Explain = Rc<dyn Fn(Problem, &str) -> SharedString>;
 
 /// What a date field and a time field share.
 pub(crate) struct Segments {
@@ -30,6 +30,12 @@ pub(crate) struct Segments {
     pub trailing: Option<AnyElement>,
     pub explain: Option<Explain>,
     pub ends: [SharedString; 2],
+    /// What is wrong with a start and an end together, and the limit it is about.
+    pub whole: Option<(Problem, String)>,
+    /// Something that hangs from the box is open.
+    pub open: bool,
+    /// Lay the box out from the right.
+    pub rtl: bool,
 }
 
 impl Segments {
@@ -41,20 +47,37 @@ impl Segments {
             trailing: None,
             explain: None,
             ends: ["Start".into(), "End".into()],
+            whole: None,
+            open: false,
+            rtl: false,
         }
     }
 
     /// Draw one field, or a start and an end.
     pub fn build(
-        mut self,
+        self,
         theme: &Theme,
-        mut field: Field,
+        field: Field,
         box_style: &StyleRefinement,
         models: &[Entity<DateField>],
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
         let t = theme.with_density(field.density.unwrap_or(theme.density));
+        let (field, line) = self.line(&t, field, box_style, models, window, cx);
+        field.frame(&t, line)
+    }
+
+    /// The box, and the field to frame it with. Something can hang from the box.
+    pub fn line(
+        mut self,
+        t: &Theme,
+        mut field: Field,
+        box_style: &StyleRefinement,
+        models: &[Entity<DateField>],
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (Field, Stateful<Div>) {
         self.configure(field.disabled, models, window, cx);
         if field.error.is_empty()
             && let Some(error) = self.error(models, window, cx)
@@ -66,23 +89,25 @@ impl Segments {
             clear,
             trailing,
             ends,
+            open,
+            rtl,
             ..
         } = self;
         let key = field.key.clone();
         let surface = Surface {
-            focused: models.iter().any(|model| model.read(cx).is_focused(window)),
+            focused: open || models.iter().any(|model| model.read(cx).is_focused(window)),
             invalid: !field.error.is_empty(),
             disabled: field.disabled,
         };
         let group = match models {
-            [model] => Some(row(&t, &key, model, window, cx)),
+            [model] => Some(row(t, &key, model, window, cx)),
             _ => None,
         };
         let group = group.unwrap_or_else(|| {
             let mut group = div().id(key.clone()).flex().items_center();
             for (at, (model, name)) in models.iter().zip(ends).enumerate() {
                 let key = format!("{key}-{}", if at == 0 { "start" } else { "end" });
-                let part = row(&t, &key, model, window, cx).aria_label(name);
+                let part = row(t, &key, model, window, cx).aria_label(name);
                 let part = DateField::control(model, part, false, "", "", cx);
                 if at > 0 {
                     let dash = div().px(px(SPACE.inline)).text_color(t.muted);
@@ -115,11 +140,13 @@ impl Segments {
             .items_center()
             .h_full()
             .min_w(px(0.))
-            .overflow_hidden()
             .whitespace_nowrap()
             // The first part has room of its own around its text.
-            .pl(px(control.padding - SPACE.tight))
-            .child(group);
+            .map(|el| {
+                let edge = px(control.padding - SPACE.tight);
+                if rtl { el.pr(edge) } else { el.pl(edge) }
+            })
+            .child(group.when(rtl, Styled::ml_auto));
         let tabular = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
         let line = surface
             .build(&t, box_style)
@@ -127,22 +154,30 @@ impl Segments {
             .debug_selector(|| format!("{key}-field"))
             .h(px(control.height))
             .w_full()
-            .pr(px(SPACE.tight))
+            .map(|el| {
+                let edge = px(SPACE.tight);
+                if rtl {
+                    el.flex_row_reverse().pl(edge)
+                } else {
+                    el.pr(edge)
+                }
+            })
             .font_features(tabular)
             .child(typography(
-                DateField::beside(models, area, cx),
+                DateField::beside(models, area, window, cx),
                 t.sizes().field,
             ));
         let empty = models.iter().all(|model| model.read(cx).is_empty());
         let clear = clear.filter(|_| !read_only && !field.disabled && !empty);
         let line = line
-            .children(clear.map(|(key, name)| clear_button(&t, models, key, name)))
+            .children(clear.map(|(key, name)| clear_button(t, models, key, name)))
             .children(trailing);
         let line = restyle(line, box_style);
-        match first {
-            Some(model) => field.focus(model.focus_handle(cx)).frame(&t, line),
-            None => field.frame(&t, line),
-        }
+        let field = match first {
+            Some(model) => field.focus(model.focus_handle(cx)),
+            None => field,
+        };
+        (field, line)
     }
 
     fn configure(
@@ -192,23 +227,45 @@ impl Segments {
             }
             rules = rules.starting(model.value());
         }
-        None
+        let (problem, limit) = self.whole.as_ref()?;
+        Some(match &self.explain {
+            Some(explain) => explain(*problem, limit),
+            None => explained_whole(*problem, limit).into(),
+        })
+    }
+}
+
+/// The words for a start and an end that are right on their own.
+fn explained_whole(problem: Problem, limit: &str) -> String {
+    let days = if limit == "1" { "day" } else { "days" };
+    match problem {
+        Problem::TooShort => format!("Choose at least {limit} {days}."),
+        Problem::TooLong => format!("Choose at most {limit} {days}."),
+        Problem::Partial => "Enter both dates.".to_owned(),
+        Problem::Unavailable | Problem::Unreadable | Problem::BeforeMin | Problem::AfterMax => {
+            "Some of these dates are not available.".to_owned()
+        }
     }
 }
 
 fn explained(problem: Problem, limit: &str, format: &Format) -> String {
     match problem {
-        Problem::Partial => {
+        Problem::Partial | Problem::Unreadable => {
             let what = match (format.has(Part::Day), format.has(Part::Hour)) {
                 (true, true) => "date and time",
                 (true, false) => "date",
                 (false, _) => "time",
             };
-            format!("Enter a full {what}.")
+            if problem == Problem::Partial {
+                format!("Enter a full {what}.")
+            } else {
+                format!("The pasted text is not a {what}.")
+            }
         }
         Problem::BeforeMin => format!("Enter {limit} or later."),
         Problem::AfterMax => format!("Enter {limit} or earlier."),
         Problem::Unavailable => "This date is not available.".to_owned(),
+        Problem::TooShort | Problem::TooLong => explained_whole(problem, limit),
     }
 }
 

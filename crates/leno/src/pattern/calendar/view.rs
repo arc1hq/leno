@@ -93,7 +93,7 @@ pub fn week_number(week: &[Option<Day>; 7]) -> Option<u8> {
 /// A month or a year to choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MonthOption {
-    /// Send it with [`Input::Show`](super::Input::Show).
+    /// Send it with [`Input::Show`](super::Input::Show) and the same place.
     pub month: Month,
     pub current: bool,
     pub enabled: bool,
@@ -274,40 +274,49 @@ impl Calendar {
         (!said.is_empty()).then(|| said.join(". "))
     }
 
-    /// The twelve months of the first year shown. Name one with
-    /// [`Names::month`].
-    pub fn month_options(&self, rules: &Rules<'_>) -> Vec<MonthOption> {
+    /// The twelve months of the year of a [`shown`](Self::shown) month, to change
+    /// that month. `at` is its place, from 0. Name one with [`Names::month`].
+    pub fn month_options(&self, at: u8, rules: &Rules<'_>) -> Vec<MonthOption> {
+        let shown = self.month.add_months(at.into());
         (1..=12)
-            .filter_map(|number| Month::new(self.month.year(), number))
-            .map(|month| option(month, month == self.month, rules))
+            .filter_map(|number| Month::new(shown.year(), number))
+            .map(|month| option(month, at, month == shown, rules))
             .collect()
     }
 
-    /// The years from `min` to `max`, or ten either side of the shown one.
-    pub fn year_options(&self, rules: &Rules<'_>) -> Vec<MonthOption> {
-        let year = self.month.year();
+    /// The years for the month at the same place: from `min` to `max`, or ten
+    /// either side of the shown one.
+    pub fn year_options(&self, at: u8, rules: &Rules<'_>) -> Vec<MonthOption> {
+        let shown = self.month.add_months(at.into());
+        let year = shown.year();
         let first = rules.min.map_or(year.saturating_sub(YEARS), Date::year);
         let last = rules.max.map_or(year + YEARS, Date::year);
         (first.min(year)..=last.max(year))
-            .filter_map(|year| Month::new(year, self.month.number()))
+            .filter_map(|year| Month::new(year, shown.number()))
             .map(|month| {
                 // The first and last years may lack this month.
-                let near = rules.turned_to(month);
+                let near = landing(month, at, rules);
                 let month = if near.year() == month.year() {
                     near
                 } else {
                     month
                 };
-                option(month, month.year() == year, rules)
+                option(month, at, month.year() == year, rules)
             })
             .collect()
     }
 }
 
-fn option(month: Month, current: bool, rules: &Rules<'_>) -> MonthOption {
+/// The month that shows in place `at` after [`Input::Show`](super::Input::Show).
+fn landing(month: Month, at: u8, rules: &Rules<'_>) -> Month {
+    let at = i32::from(at);
+    rules.turned_to(month.add_months(-at)).add_months(at)
+}
+
+fn option(month: Month, at: u8, current: bool, rules: &Rules<'_>) -> MonthOption {
     MonthOption {
         month,
         current,
-        enabled: rules.status != Status::Disabled && rules.turned_to(month) == month,
+        enabled: rules.status != Status::Disabled && landing(month, at, rules) == month,
     }
 }

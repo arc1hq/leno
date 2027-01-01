@@ -420,7 +420,7 @@ fn key(event: &KeyEvent, held: bool) -> Option<Event> {
 pub fn group<S: 'static>(element: El, wheels: &[&WheelPicker]) -> El {
     let ids: Vec<String> = wheels
         .iter()
-        .filter(|wheel| !wheel.disabled)
+        .filter(|wheel| !wheel.disabled && wheel.selected().is_some())
         .map(|wheel| wheel.id.clone())
         .collect();
     element
