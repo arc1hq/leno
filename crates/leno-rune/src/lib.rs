@@ -2,7 +2,7 @@
 #![doc = include_str!("../README.md")]
 
 pub use leno::behavior::choice;
-pub use leno::pattern::{avatar, field, progress};
+pub use leno::pattern::{avatar, field, progress, week};
 pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
@@ -32,6 +32,7 @@ pub mod scroll_area;
 pub mod select;
 pub mod separator;
 pub mod slider;
+pub mod spans;
 pub mod switch;
 pub mod table;
 pub mod tabs;

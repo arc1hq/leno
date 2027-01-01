@@ -71,6 +71,8 @@ struct Shared {
     at: Cell<ScrollPos>,
     view: Cell<[f32; 2]>,
     content: Cell<[f32; 2]>,
+    /// The content in the window, which scrolling moves.
+    origin: Cell<[f32; 2]>,
     inside: Cell<bool>,
     held: Cell<Option<Side>>,
 }
@@ -82,6 +84,7 @@ pub struct ScrollArea {
     vertical: Live<[f32; 4]>,
     horizontal: Live<[f32; 4]>,
     shown: Live<f32>,
+    shift: Live<[f32; 2]>,
 }
 
 impl Default for ScrollArea {
@@ -97,6 +100,7 @@ impl ScrollArea {
             vertical: Live::new([0.0; 4]),
             horizontal: Live::new([0.0; 4]),
             shown: Live::new(0.0),
+            shift: Live::new([0.0; 2]),
         }
     }
 
@@ -113,6 +117,12 @@ impl ScrollArea {
     /// The size of the viewport, `[width, height]`.
     pub(crate) fn view(&self) -> [f32; 2] {
         self.shared.view.get()
+    }
+
+    /// The content in the window, `[x, y, width, height]`.
+    pub(crate) fn content(&self) -> [f32; 4] {
+        let ([x, y], [w, h]) = (self.shared.origin.get(), self.shared.content.get());
+        [x, y, w, h]
     }
 
     /// How far the content can scroll along an axis.
@@ -152,7 +162,8 @@ impl ScrollArea {
         let content = col()
             .key(format!("{key}-content"))
             .child(content)
-            .on_layout_any(move |[_, _, w, h], tx| {
+            .on_layout_any(move |[x, y, w, h], tx| {
+                filled.shared.origin.set([x, y]);
                 filled.measure(tx, |shared| shared.content.set([w, h]));
             });
         let content = if axis == Axis::Vertical {
@@ -212,8 +223,16 @@ impl ScrollArea {
         self.place();
     }
 
+    /// Move an element outside the viewport sideways with the content, such as
+    /// a row of headings above it. Clip it to the width of the viewport.
+    pub fn beside(&self, element: El) -> El {
+        element.live_offset(&self.shift)
+    }
+
     fn follow(&self, at: ScrollPos) {
         self.shared.at.set(at);
+        let [x, _] = at.offset;
+        self.shift.set([if self.rtl() { x } else { -x }, 0.0]);
         self.place();
         if at.source != ScrollSource::None {
             self.reveal(true);
@@ -230,7 +249,7 @@ impl ScrollArea {
         }
     }
 
-    fn rtl(&self) -> bool {
+    pub(crate) fn rtl(&self) -> bool {
         self.shared.at.get().direction == Direction::Rtl
     }
 
