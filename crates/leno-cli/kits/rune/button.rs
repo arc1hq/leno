@@ -190,7 +190,7 @@ impl<'a> Controls<'a> {
         self
     }
 
-    fn button_row(&self, kind: ButtonKind) -> El {
+    pub(crate) fn button_row(&self, kind: ButtonKind) -> El {
         let d = self.button_size.metrics(&self.theme);
         let base = row()
             .center_y()

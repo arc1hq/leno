@@ -29,8 +29,8 @@
 use std::f32::consts::TAU;
 
 use gpui::{
-    App, Bounds, Hsla, LineCap, LineJoin, PathBuilder, PathStyle, Pixels, StrokeOptions, Window,
-    canvas, point, prelude::*, px,
+    App, Bounds, FillOptions, Hsla, LineCap, LineJoin, PathBuilder, PathStyle, Pixels,
+    StrokeOptions, Window, canvas, point, prelude::*, px,
 };
 
 const GRID: f32 = 256.;
@@ -231,6 +231,88 @@ pub(crate) const ARROW_UP: Icon = Icon {
     curves: &[],
 };
 
+pub(crate) const CHECK: Icon = Icon {
+    circle: None,
+    lines: &[&[(40., 144.), (96., 200.), (224., 72.)]],
+    curves: &[],
+};
+
+pub(crate) const CARET_LEFT: Icon = Icon {
+    circle: None,
+    lines: &[&[(160., 48.), (80., 128.), (160., 208.)]],
+    curves: &[],
+};
+
+pub(crate) const CARET_RIGHT: Icon = Icon {
+    circle: None,
+    lines: &[&[(96., 48.), (176., 128.), (96., 208.)]],
+    curves: &[],
+};
+
+pub(crate) const DOTS_THREE: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((56., 128.)),
+        Step::Arc(4., true, (64., 128.)),
+        Step::Arc(4., true, (56., 128.)),
+        Step::From((124., 128.)),
+        Step::Arc(4., true, (132., 128.)),
+        Step::Arc(4., true, (124., 128.)),
+        Step::From((192., 128.)),
+        Step::Arc(4., true, (200., 128.)),
+        Step::Arc(4., true, (192., 128.)),
+    ],
+};
+
+pub(crate) const STAR: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((128., 189.09)),
+        Step::Line((182.72, 222.74)),
+        Step::Arc(8.4, false, (195.24, 213.57)),
+        Step::Line((180.36, 150.78)),
+        Step::Line((229.06, 108.78)),
+        Step::Arc(8.46, false, (224.27, 94.)),
+        Step::Line((160.36, 88.8)),
+        Step::Line((135.74, 29.2)),
+        Step::Arc(8.36, false, (120.26, 29.2)),
+        Step::Line((95.64, 88.8)),
+        Step::Line((31.73, 94.)),
+        Step::Arc(8.46, false, (26.94, 108.83)),
+        Step::Line((75.64, 150.83)),
+        Step::Line((60.76, 213.57)),
+        Step::Arc(8.4, false, (73.28, 222.74)),
+        Step::Line((128., 189.09)),
+    ],
+};
+
+/// The outer edge of a star. Draw it with [`Icon::solid`].
+pub(crate) const STAR_FILL: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((234.29, 114.85)),
+        Step::Line((189.29, 153.68)),
+        Step::Line((203., 211.75)),
+        Step::Arc(16.4, true, (178.5, 229.57)),
+        Step::Line((128., 198.49)),
+        Step::Line((77.47, 229.57)),
+        Step::Arc(16.4, true, (53., 211.75)),
+        Step::Line((66.76, 153.68)),
+        Step::Line((21.76, 114.85)),
+        Step::Arc(16.46, true, (31.08, 86.)),
+        Step::Line((90.08, 81.24)),
+        Step::Line((112.84, 26.16)),
+        Step::Arc(16.36, true, (143.11, 26.16)),
+        Step::Line((165.86, 81.24)),
+        Step::Line((224.86, 86.)),
+        Step::Arc(16.46, true, (234.23, 114.86)),
+        Step::Line((234.29, 114.85)),
+    ],
+};
+
 impl Icon {
     pub fn draw(&'static self, side: f32, ink: Hsla) -> impl IntoElement {
         canvas(
@@ -257,7 +339,39 @@ impl Icon {
         canvas(|_, _, _| (), paint).size_full()
     }
 
+    /// Fill the glyph's outline with its text color.
+    pub fn solid(&'static self, side: f32) -> impl IntoElement {
+        let paint = move |bounds, (), window: &mut Window, _: &mut App| {
+            let ink = window.text_style().color;
+            self.trace(
+                bounds,
+                0.,
+                PathStyle::Fill(FillOptions::default()),
+                ink,
+                window,
+            );
+        };
+        canvas(|_, _, _| (), paint).flex_none().size(px(side))
+    }
+
     fn paint(&self, bounds: Bounds<Pixels>, turns: f32, ink: Hsla, window: &mut Window) {
+        let stroke = StrokeOptions {
+            line_width: (bounds.size.width / GRID * STROKE).as_f32(),
+            line_cap: LineCap::Round,
+            line_join: LineJoin::Round,
+            ..StrokeOptions::default()
+        };
+        self.trace(bounds, turns, PathStyle::Stroke(stroke), ink, window);
+    }
+
+    fn trace(
+        &self,
+        bounds: Bounds<Pixels>,
+        turns: f32,
+        style: PathStyle,
+        ink: Hsla,
+        window: &mut Window,
+    ) {
         let unit = bounds.size.width / GRID;
         let middle = GRID / 2.;
         let (sin, cos) = (turns * TAU).sin_cos();
@@ -266,12 +380,7 @@ impl Icon {
             let turned = point(x * cos - y * sin, x * sin + y * cos);
             bounds.origin + turned.map(|v| unit * (v + middle))
         };
-        let mut path = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
-            line_width: (unit * STROKE).as_f32(),
-            line_cap: LineCap::Round,
-            line_join: LineJoin::Round,
-            ..StrokeOptions::default()
-        }));
+        let mut path = PathBuilder::default().with_style(style);
         if let Some(Circle {
             middle: (x, y),
             radius,
