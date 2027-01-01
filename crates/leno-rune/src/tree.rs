@@ -1,4 +1,7 @@
-//! A tree with one Tab stop. Keep focus on the tree and draw its visible rows.
+//! A tree with one Tab stop. Keep focus on the tree and draw its visible rows. A [`Reorder`]
+//! also lets people move its rows.
+
+mod reorder;
 
 use std::collections::HashMap;
 
@@ -10,6 +13,8 @@ use rune::{Direction, El, Key, KeyEvent, Tx};
 pub use leno::behavior::listbox::Reveal;
 pub use leno::behavior::roving::Nav;
 pub use leno::behavior::tree_collection::{TreeItemData, tree_from_paths};
+
+pub use reorder::{Limits, MoveEvent, Moved, Reorder, Target};
 
 use crate::listbox;
 use crate::scroll_area::ScrollArea;
@@ -33,6 +38,7 @@ pub struct Model {
     selected: Option<String>,
     hovered: Option<String>,
     area: ScrollArea,
+    moves: reorder::Moves,
 }
 
 impl Default for Model {
@@ -49,6 +55,7 @@ impl Model {
             selected: None,
             hovered: None,
             area: ScrollArea::new(),
+            moves: reorder::Moves::default(),
         }
     }
 
@@ -96,8 +103,9 @@ impl Model {
         self.tree.highlight()
     }
 
+    /// Whether the pointer is on an item. None is while the pointer drags one.
     pub fn is_hovered(&self, key: &str) -> bool {
-        self.hovered.as_deref() == Some(key)
+        !self.moves.is_dragging() && self.hovered.as_deref() == Some(key)
     }
 
     /// The visible rows, top to bottom.
@@ -195,7 +203,7 @@ impl Row<'_> {
 
 /// The element key of a row. Item keys may hold slashes, which separate keys in a Rune path.
 pub fn row_key(id: &str, key: &str) -> String {
-    format!("{id}-row-{}", key.replace('~', "~0").replace('/', "~1"))
+    format!("{id}-row-{}", crate::drag::escaped(key))
 }
 
 /// The element key of the scrolling view.
