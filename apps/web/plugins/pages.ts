@@ -17,6 +17,8 @@ export interface PageSource extends Omit<Page, "title"> {
   /** Slugs, with the framework in front of those of components. */
   related: string[]
   content?: () => Partial<BuiltContent>
+  /** Pages about the logic alone. Searches show finished components before them. */
+  section?: "own"
   /** The module of `leno` that `module` is in. */
   namespace?: string
 }
@@ -107,8 +109,8 @@ export function createPages(api: boolean) {
   }
 
   const manifest: Page[] = pages.map(
-    ({ path, slug, title, group, framework, section, module, demo }) => ({
-      ...{ path, slug, title, group, framework, section, module, demo },
+    ({ path, slug, title, group, framework, module, demo }) => ({
+      ...{ path, slug, title, group, framework, module, demo },
     }),
   )
   return { pages, manifest, content, search, llms }

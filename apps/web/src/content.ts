@@ -24,8 +24,6 @@ export interface Page {
   title: string
   group: string
   framework?: Framework
-  /** Pages about the logic alone have a sidebar of their own. */
-  section?: "own"
   /** The Rust module of a behavior. */
   module?: string
   /** The component that shows the module at work, and what to try with it. */

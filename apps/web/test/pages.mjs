@@ -18,6 +18,5 @@ export const pages = createPages(api).pages.map((page) => {
   return { ...page, html, sections, markdownPath: markdownPath(page.path) }
 })
 export const guides = pages.filter((page) => !page.framework)
-export const docs = guides.filter((page) => !page.section)
-/** The pages about the logic alone, which have a sidebar of their own. */
+/** The pages about the logic alone. */
 export const own = guides.filter((page) => page.section)

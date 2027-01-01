@@ -136,10 +136,10 @@ export function Search({ page, copy, label, close }: SearchProps) {
   }, [input])
   const dark = useDark()
   const Scheme = dark ? SunIcon : MoonIcon
-  const list = page.framework ?? page.section ?? "guides"
+  const list = page.framework ?? "guides"
   const [recent] = useState(recentPages)
   const items = useMemo(() => {
-    const pages = pagesOf(list)
+    const pages = list === "guides" ? [...pagesOf("guides"), ...pagesOf("own")] : pagesOf(list)
     const commands: Entry[] = [
       {
         title: dark ? "Switch to light theme" : "Switch to dark theme",
@@ -164,13 +164,10 @@ export function Search({ page, copy, label, close }: SearchProps) {
     ]
     if (normalize(input)) {
       // A finished component comes before the logic below it.
-      const others: List[] = page.framework
-        ? ["guides", "own"]
-        : page.section
-          ? ["guides", "rune", "gpui"]
-          : ["rune", "gpui", "own"]
+      const others: List[] = list === "guides" ? ["rune", "gpui", "own"] : ["guides", "own"]
+      const headings = list === "guides" ? [...headingsOf("guides"), ...headingsOf("own")] : headingsOf(list)
       const elsewhere = others.flatMap((other) => pagesOf(other, lists[other]))
-      return results([...pages, ...elsewhere, ...headingsOf(list), ...commands], input)
+      return results([...pagesOf(list), ...elsewhere, ...headings, ...commands], input)
     }
     const visited = recent.flatMap((path) =>
       path === page.path ? [] : pages.filter(({ href }) => href === path),

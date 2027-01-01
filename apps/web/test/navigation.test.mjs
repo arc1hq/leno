@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import { setup, waitForPreview } from "./browser.mjs"
 import { components } from "../plugins/catalog.ts"
-import { docs, own } from "./pages.mjs"
+import { guides } from "./pages.mjs"
 
 async function open(t, path) {
   const { page, errors } = await setup(t)
@@ -72,17 +72,15 @@ test("the header stays aligned with the sidebar when the document moves at a scr
   assert.deepEqual(await header.boundingBox(), initial)
 })
 
-test("Docs, Build your own and Components have separate indexes, navigation and mobile sidebars", async (t) => {
-  const page = await open(t, "docs/" + own.at(-1).slug)
+test("Docs and Components have separate indexes, navigation and mobile sidebars", async (t) => {
+  const page = await open(t, "docs/" + guides.at(-1).slug)
   const sidebar = page.locator("#list a")
   const slugs = () => sidebar.evaluateAll((links) => links.map((link) => link.dataset.slug))
-  assert.deepEqual(await slugs(), ["getting-started", ...own.map((item) => item.slug)])
+  assert.deepEqual(
+    await slugs(),
+    guides.map((item) => item.slug),
+  )
   assert.equal(await page.locator("#next").isDisabled(), true)
-  await sidebar.getByText("Back to docs").click()
-  await page.getByRole("heading", { name: "Introduction", level: 1 }).waitFor()
-  await sidebar.getByText("Build your own").click()
-  await page.getByRole("heading", { name: "Build your own", level: 1 }).waitFor()
-  assert.equal(await page.locator("#prev").isDisabled(), true)
   await page.setViewportSize({ width: 320, height: 740 })
   await page.locator("#components-nav").click()
   await page.waitForURL("**/components/rune")
@@ -102,7 +100,10 @@ test("Docs, Build your own and Components have separate indexes, navigation and 
   await waitForPreview(page, "select")
   await page.locator("#docs-nav").click()
   await page.getByRole("heading", { name: "Introduction", level: 1 }).waitFor()
-  assert.deepEqual(await slugs(), [...docs.map((item) => item.slug), "all-behaviors"])
+  assert.deepEqual(
+    await slugs(),
+    guides.map((item) => item.slug),
+  )
 })
 
 test("the command palette uses a centered desktop panel and fills a phone screen", async (t) => {

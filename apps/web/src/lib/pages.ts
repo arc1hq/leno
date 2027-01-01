@@ -8,8 +8,7 @@ export const hasPreview = (page: Page) =>
   page.framework ? page.slug !== "components" : page.slug === "styling" || Boolean(page.demo)
 
 /** The pages of the same sidebar. */
-export const siblings = (page?: Page) => 
-  pages.filter((item) => item.framework === page?.framework && item.section === page?.section)
+export const siblings = (page?: Page) => pages.filter((item) => item.framework === page?.framework)
 
 export function findPage(pathname: string) {
   return known.get(pathname.replace(/(.)\/$/, "$1"))

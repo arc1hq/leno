@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { components } from "../plugins/catalog.ts"
 import { createHost } from "../host.mjs"
 import { dist, setup } from "./browser.mjs"
-import { api, docs, fileOf, guides, home, pages, read } from "./pages.mjs"
+import { api, fileOf, guides, home, pages, read } from "./pages.mjs"
 
 const respond = createHost(dist)
 const inside = (html, tag) => html.match(new RegExp("<" + tag + "[ >][\\s\\S]*</" + tag + ">"))[0]
@@ -160,7 +160,7 @@ function watchFailures(server) {
 test("without JavaScript every page shows its text, its code, its image and working links", async (t) => {
   const { page, server } = await setup(t, { javaScriptEnabled: false })
   const failures = watchFailures(server)
-  await visitAll(page, async (tab, { path, slug, title, sections, framework, section }) => {
+  await visitAll(page, async (tab, { path, slug, title, sections, framework }) => {
     await tab.goto("http://leno.localhost" + path)
     assert.equal(await tab.locator("h1").innerText(), title)
     const visible = await tab.evaluate(() => {
@@ -178,7 +178,7 @@ test("without JavaScript every page shows its text, its code, its image and work
     })
     assert.ok(visible.text >= 200, path)
     assert.equal(visible.headings, sections.length, path)
-    assert.ok(visible.links > (framework || section ? 40 : docs.length), path)
+    assert.ok(visible.links > 40, path)
     // Previous on the first page and Next on the last are the only buttons, and they are off.
     assert.ok(visible.controls <= 1, path + " shows " + visible.controls + " dead controls")
     if (!framework || slug === "components") return

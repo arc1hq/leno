@@ -183,7 +183,7 @@ export function guidePages(api: boolean): PageSource[] {
   const gpui = (path: string) => readFile("crates/leno-gpui-ui/" + path)
   const start = { group: "Getting started" }
   const own = { section: "own" } as const
-  const first = { ...own, group: "Start here" }
+  const first = { ...own, group: "Your own controls" }
   const guides: (Pick<PageSource, "slug" | "group" | "markdown" | "module" | "namespace" | "section" | "demo">)[] = [
     { ...start, slug: "getting-started", markdown: readFile(site + "introduction.md") },
     { ...start, slug: "installation", markdown: installationGuide() },

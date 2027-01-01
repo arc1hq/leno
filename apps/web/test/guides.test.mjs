@@ -79,7 +79,6 @@ test("read the core guides, follow section links and open a generated API page",
   await page.waitForFunction(
     () => document.getElementById("extend-a-range")?.getBoundingClientRect().top < 155,
   )
-  await page.locator('#list a[data-slug="getting-started"]').click()
   await page.locator('#list a[href="/docs/reference"]').click()
   await page.locator("#guide a").getByText("popup_controller", { exact: true }).click()
   const target = api ? "api/leno/behavior/popup_controller/" : "docs/behaviors/popup-controller"
@@ -175,7 +174,6 @@ test("the index connects every behavior to its own page and distinguishes Rune c
   await page.locator('#results a[href="/components/rune/select"]').click()
   await waitForPreview(page, "select")
   await page.locator("#docs-nav").click()
-  await page.locator('#list a[data-slug="all-behaviors"]').click()
   await page.locator('#list a[href="/docs/behaviors/focus-recovery"]').click()
   await page.locator(".lab .items button").first().click()
   assert.equal(await page.locator(".lab output").innerText(), "Focus previous chip")
