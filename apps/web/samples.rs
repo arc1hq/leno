@@ -339,6 +339,7 @@ pub fn view_icon(view: &str) -> &'static [[f32; 4]] {
 }
 
 use crate::{ButtonKind, ButtonSize, TabVariant};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IconPosition {
@@ -355,6 +356,8 @@ pub struct Options {
     pub loading: bool,
     pub tabs: TabVariant,
     pub vertical: bool,
+    /// What the reader picked of the choices that only this component has.
+    picks: [u8; 3],
 }
 
 impl Default for Options {
@@ -364,8 +367,14 @@ impl Default for Options {
 }
 
 impl Options {
+    /// The place of the pick in the choice at `at`. The first one is the default.
+    pub fn pick(self, at: usize) -> u8 {
+        self.picks.get(at).copied().unwrap_or_default()
+    }
+
     pub const fn from_bits(bits: u32) -> Self {
         Self {
+            picks: [pick(bits, 16), pick(bits, 18), pick(bits, 20)],
             kind: match bits & 7 {
                 1 => ButtonKind::Outline,
                 2 => ButtonKind::Secondary,
@@ -394,6 +403,10 @@ impl Options {
             },
         }
     }
+}
+
+const fn pick(bits: u32, at: u32) -> u8 {
+    (bits >> at & 3).to_le_bytes()[0]
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -450,6 +463,116 @@ pub const TAGS: [(&str, &str); 6] = [
     ("research", "Research"),
     ("security", "Security"),
 ];
+/// The tags that load as someone types.
+const MORE_TAGS: [(&str, &str); 22] = [
+    ("accounts", "Accounts"),
+    ("api", "API"),
+    ("billing", "Billing"),
+    ("bug", "Bug"),
+    ("colors", "Colors"),
+    ("design", "Design"),
+    ("docs", "Docs"),
+    ("errors", "Errors"),
+    ("icons", "Icons"),
+    ("imports", "Imports"),
+    ("infra", "Infrastructure"),
+    ("invoices", "Invoices"),
+    ("keyboard", "Keyboard"),
+    ("mobile", "Mobile"),
+    ("onboarding", "Onboarding"),
+    ("performance", "Performance"),
+    ("printing", "Printing"),
+    ("research", "Research"),
+    ("search", "Search"),
+    ("security", "Security"),
+    ("sharing", "Sharing"),
+    ("translations", "Translations"),
+];
+const TAGS_A_PAGE: usize = 8;
+pub const TAG_SECONDS: f64 = 0.8;
+pub const TAG_HINT: &str = "Search for “errors” to see one fail.";
+
+/// A key and a name for each tag on a page, and whether there are more.
+pub type Tags = (Vec<(String, String)>, bool);
+
+/// What a server would answer. `fails` has the search that goes wrong the first time.
+pub fn find_tags(query: &str, page: usize, fails: &AtomicBool) -> Result<Tags, ()> {
+    let query = query.trim().to_lowercase();
+    if query.starts_with("err") && fails.fetch_xor(true, Relaxed) {
+        return Err(());
+    }
+    let found = MORE_TAGS.iter().filter(|(_, name)| {
+        let name = name.to_lowercase();
+        name.split(' ').any(|word| word.starts_with(&query))
+    });
+    let rest: Vec<_> = found.skip(page * TAGS_A_PAGE).collect();
+    let tags = rest.iter().take(TAGS_A_PAGE);
+    let tags = tags.map(|(key, name)| ((*key).to_owned(), (*name).to_owned()));
+    Ok((tags.collect(), rest.len() > TAGS_A_PAGE))
+}
+
+#[test]
+fn a_page_of_tags_says_whether_more_follow_and_one_search_fails_once() {
+    let fails = AtomicBool::new(true);
+    let count = |query, page| find_tags(query, page, &fails).map(|(tags, more)| (tags.len(), more));
+    assert_eq!(count("", 0), Ok((8, true)));
+    assert_eq!(count("", 2), Ok((6, false)));
+    assert_eq!(count("zebra", 0), Ok((0, false)));
+    assert_eq!(count("errors", 0), Err(()));
+    assert_eq!(count("errors", 0), Ok((1, false)));
+}
+
+/// The key, name and work of people to mention.
+pub const CREW: [(&str, &str, &str); 6] = [
+    ("ada", "Ada Lovelace", "Product"),
+    ("alan", "Alan Turing", "Research"),
+    ("grace", "Grace Hopper", "Engineering"),
+    ("katherine", "Katherine Johnson", "Data"),
+    ("edsger", "Edsger Dijkstra", "Engineering"),
+    ("barbara", "Barbara Liskov", "Design"),
+];
+/// The key, name and other words of each command, and what it says once it ran.
+pub const ACTIONS: [(&str, &str, &str, &str); 4] = [
+    ("close", "Close this issue", "done resolve", "Issue closed"),
+    ("assign", "Assign to me", "take own", "Assigned to you"),
+    ("copy", "Copy the link", "share url", "Link copied"),
+    ("mute", "Mute this issue", "silence", "Issue muted"),
+];
+/// The text and tokens that the token input starts with.
+pub const FILTER: &str = "[@Grace Hopper](person:grace) [@Design](tag:design) ";
+
+pub const GREETING: &str = "Hello! Where would you like to go?";
+pub const ANSWER: &str = "The coast is calm this time of year. Take the early train, leave your \
+    bags at the harbor and walk up to the lighthouse before lunch. The path back through the \
+    dunes takes about an hour.";
+/// How long the app thinks before it answers, and then how long each word takes.
+pub const THINKING: f64 = 0.8;
+pub const WORD: f64 = 0.12;
+
+/// The start of the answer. None once every word is there.
+pub fn answer(words: usize) -> Option<String> {
+    let mut all = ANSWER.split_whitespace();
+    let start: Vec<_> = all.by_ref().take(words).collect();
+    all.next().map(|_| start.join(" "))
+}
+
+pub const ATTACHMENT_TYPES: &str = "image/*,application/pdf";
+pub const PHOTO_TYPES: &str = "image/png,image/jpeg";
+pub const PHOTO_SIZE: u64 = 5_000_000;
+pub const PHOTO_RULES: &str = "PNG or JPEG, up to 5 MB each. This page uploads nothing.";
+/// The width and height of the photo to crop.
+pub const PHOTO: [u16; 2] = [480, 320];
+
+pub fn length(pixels: u32) -> f32 {
+    f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
+}
+
+/// The place and the size of a crop.
+pub fn crop_text([x, y, width, height]: [u32; 4]) -> [String; 2] {
+    [format!("x {x}, y {y}"), format!("{width} × {height} px")]
+}
+pub const UPLOAD_FAILED: &str = "Upload failed";
+
 /// A group, then each command's key, name, keywords and shortcut.
 pub type Commands = (
     &'static str,

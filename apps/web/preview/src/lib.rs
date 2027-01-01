@@ -1,3 +1,4 @@
+mod chats;
 mod choices;
 mod disclosures;
 mod display;
@@ -6,11 +7,16 @@ mod fields;
 mod inputs;
 mod journey;
 mod lists;
+mod media;
 mod overlays;
 mod panels;
+#[path = "../../picture.rs"]
+mod picture;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
+#[path = "../../uploads.rs"]
+mod uploads;
 mod values;
 mod workspace;
 
@@ -31,7 +37,7 @@ enum Change {
 pub struct State {
     pending: Option<(Change, f64)>,
     demo: &'static str,
-    render: fn(&Self) -> El,
+    render: Draw,
     pub choices: choices::Choices,
     pub panels: panels::Panels,
     pub feedback: feedback::Feedback,
@@ -46,16 +52,45 @@ pub struct State {
     pub overlays: overlays::Overlays,
     pub values: values::Values,
     pub workspace: workspace::Workspace,
+    pub chats: chats::Chats,
+    pub media: media::Media,
+    /// Draws a frame when something outside the app is done.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    waker: Option<rune::Waker>,
+    /// The width and height of the stage, for demos that need to know.
+    pub stage: Cell<(f32, f32)>,
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
-    /// The width of the stage, for demos that have a narrow form.
-    width: Cell<f32>,
 }
 
-type Demo = (&'static str, fn(&State) -> El);
+type Draw = fn(&State, &mut Cx<State>) -> El;
+type Demo = (&'static str, Draw);
 
-const DEMOS: &[Demo] = &[
+/// A demo takes the context of the view only if it needs it.
+trait Render<Needs> {
+    fn render(self, s: &State, cx: &mut Cx<State>) -> El;
+}
+
+impl<F: Fn(&State) -> El> Render<()> for F {
+    fn render(self, s: &State, _: &mut Cx<State>) -> El {
+        self(s)
+    }
+}
+
+impl<F: Fn(&State, &mut Cx<State>) -> El> Render<Cx<State>> for F {
+    fn render(self, s: &State, cx: &mut Cx<State>) -> El {
+        self(s, cx)
+    }
+}
+
+macro_rules! demos {
+    ($(($slug:literal, $demo:path)),* $(,)?) => {
+        &[$(($slug, |s, cx| Render::render($demo, s, cx))),*]
+    };
+}
+
+const DEMOS: &[Demo] = demos![
     ("dropdown", panels::dropdown),
     ("popover", panels::popover),
     ("tooltip", panels::tooltip),
@@ -101,6 +136,12 @@ const DEMOS: &[Demo] = &[
     ("resizable", workspace::resizable),
     ("tree", workspace::tree),
     ("table", workspace::table),
+    ("composer", chats::composer),
+    ("trigger-menu", chats::trigger_menu),
+    ("token-input", chats::token_input),
+    ("file-input", media::file_input),
+    ("image-cropper", media::image_cropper),
+    ("carousel", media::carousel),
     ("rating", values::rating),
     ("color-picker", values::color_picker),
     ("editable", values::editable),
@@ -129,11 +170,32 @@ impl State {
             overlays: overlays::Overlays::default(),
             values: values::Values::default(),
             workspace: workspace::Workspace::default(),
+            chats: chats::Chats::default(),
+            media: media::Media::default(),
+            #[cfg(any(test, target_arch = "wasm32"))]
+            waker: None,
+            stage: Cell::default(),
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
-            width: Cell::default(),
         }
+    }
+
+    /// Start a demo again. What the reader set on the page stays.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn restart(&mut self, demo: Demo) {
+        let mut next = Self {
+            theme: self.theme,
+            disabled: self.disabled,
+            options: self.options,
+            waker: self.waker.take(),
+            ..Self::new(demo)
+        };
+        if let Some(waker) = &next.waker {
+            next.lists.set_waker(waker.clone());
+        }
+        next.media.follow(next.options, self.media.round());
+        *self = next;
     }
 
     fn queue(&mut self, change: Change, tx: &mut rune::Tx) {
@@ -152,19 +214,24 @@ impl State {
         tx: &mut rune::Tx,
     ) {
         if demo.0 != self.demo {
-            *self = Self::new(demo);
+            self.restart(demo);
         } else if disabled && !self.disabled {
             self.pending = None;
             self.panels.dismiss(tx);
             self.lists.dismiss(tx);
             self.overlays.dismiss(tx);
+            self.chats.dismiss(tx);
             for menu in [&mut self.role, &mut self.fields.access] {
                 menu.close(leno_rune::Reason::Disabled);
             }
         }
         self.theme = samples::preview_theme(dark, compact, options);
         self.disabled = disabled;
-        self.options = samples::Options::from_bits(options);
+        let options = samples::Options::from_bits(options);
+        if options != self.options {
+            self.media.follow(options, self.media.round());
+            self.options = options;
+        }
     }
 }
 
@@ -175,7 +242,13 @@ impl Default for State {
 }
 
 pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
-    let changed = s.panels.hint.poll(tx) | s.overlays.card.poll(tx) | s.feedback.poll(now, tx);
+    let moves = s.theme.motion_scale() > 0.;
+    let changed = s.panels.hint.poll(tx)
+        | s.overlays.card.poll(tx)
+        | s.feedback.poll(now, tx)
+        | s.lists.poll(tx)
+        | s.chats.poll(moves, tx)
+        | s.media.poll(moves, tx);
     let Some((change, _)) = s.pending.take_if(|(_, queued)| now > *queued) else {
         return changed;
     };
@@ -194,7 +267,7 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
 }
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
-    s.width.set(cx.window_size().0);
+    s.stage.set(cx.window_size());
     leno_rune::overlay::root(
         col()
             .w_full()
@@ -202,7 +275,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             .center()
             .fill(s.theme.bg)
             .key(format!("stage-{}", s.demo))
-            .child((s.render)(s))
+            .child((s.render)(s, cx))
             .child(feedback::toaster(s)),
     )
 }
@@ -224,6 +297,10 @@ mod web {
         pub fn new() -> Result<Preview, JsValue> {
             let mut spec = AppSpec::new("Leno", (640.0, 288.0), State::default, view);
             spec.poll = Some(super::poll);
+            spec.setup = Some(|s, waker| {
+                s.waker = Some(waker);
+                s.restart((s.demo, s.render));
+            });
             let app = App::new(spec)
                 .canvas_id("rune-preview")
                 .cpu_first(CpuFirst::Only)
@@ -239,11 +316,7 @@ mod web {
 
         pub fn reset(&self) {
             self.handle.update(|state, _| {
-                *state = State {
-                    theme: state.theme,
-                    disabled: state.disabled,
-                    ..State::new((state.demo, state.render))
-                };
+                state.restart((state.demo, state.render));
             });
         }
 

@@ -36,6 +36,16 @@ use entry::{
 mod journey;
 mod values;
 
+mod chats;
+use chats::{Chats, composer, token_input, trigger_menu};
+mod media;
+use media::{Media, carousel, file_input, image_cropper};
+
+#[path = "../../picture.rs"]
+mod picture;
+#[path = "../../uploads.rs"]
+mod uploads;
+
 #[path = "../../samples.rs"]
 mod samples;
 use samples::{FILE_TYPES, IconPosition, Options, ROLES, VIEWS};
@@ -87,6 +97,12 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("resizable", resizable),
     ("tree", tree),
     ("table", table),
+    ("composer", composer),
+    ("trigger-menu", trigger_menu),
+    ("token-input", token_input),
+    ("file-input", file_input),
+    ("image-cropper", image_cropper),
+    ("carousel", carousel),
     ("rating", values::rating),
     ("color-picker", values::color_picker),
     ("editable", values::editable),
@@ -139,6 +155,10 @@ pub struct Gallery {
     panes: resizable::Model,
     files: tree::Model,
     invoices: table::Model,
+    chats: Chats,
+    media: Media,
+    /// Moves the uploads on.
+    uploading: Option<Task<()>>,
     confirmed: bool,
     draft: Draft,
 }
@@ -236,6 +256,9 @@ impl Gallery {
             panes: resizable::Model::new("panes"),
             files: tree::Model::new(cx).opened(["src"]).selected("src/main.rs"),
             invoices: table::Model::new(cx),
+            chats: Chats::new(window, cx),
+            media: Media::new(cx),
+            uploading: None,
             confirmed: false,
             draft: Draft::Editing,
         }
@@ -258,6 +281,7 @@ impl Gallery {
             self.menus.close();
             self.card.close(Reason::Disabled, window, cx);
             self.entry.dismiss(window, cx);
+            self.chats.dismiss(window, cx);
             self.hint.close(Reason::Disabled, window, cx);
         }
         if self.slug != slug || settings.reset {
@@ -266,8 +290,13 @@ impl Gallery {
         self.disabled = settings.disabled;
         self.volume.set_disabled(settings.disabled);
         self.price.set_disabled(settings.disabled);
-        self.options = Options::from_bits(settings.options);
+        let options = Options::from_bits(settings.options);
+        if options != self.options {
+            self.media.follow(options, cx);
+            self.options = options;
+        }
         self.theme = settings.theme;
+        self.run_uploads(cx);
         cx.notify();
     }
 
@@ -325,6 +354,8 @@ impl Render for Gallery {
                     .track_focus(&self.boundary),
             )
         };
+        #[cfg(target_family = "wasm")]
+        let root = web::with_file_dialog(root, cx);
         root.on_key_down(|event, window, cx| {
             if event.keystroke.key == "tab" {
                 if event.keystroke.modifiers.shift {

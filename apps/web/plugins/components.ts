@@ -44,6 +44,7 @@ const origins: Record<string, string | [string, string] | Partial<Record<Framewo
   spinner: none,
   switch: { gpui: "choices.rs" },
   textarea: "input.rs",
+  "token-input": { gpui: "input.rs" },
   toggle: { gpui: "choices.rs" },
 }
 

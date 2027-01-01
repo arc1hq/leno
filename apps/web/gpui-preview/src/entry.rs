@@ -1,4 +1,6 @@
 //! Demos of the controls that take text or offer options as someone types.
+use std::{rc::Rc, sync::atomic::AtomicBool, time::Duration};
+
 use gpui::{
     AnyElement, App, Context, Entity, Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
@@ -9,6 +11,7 @@ use leno_gpui_ui::{
     listbox::{self, Row},
     number_input::{self, Number},
     otp_input,
+    primitives::async_options::{AsyncOptions, Options, Page},
     theme::{SPACE, TYPE},
     typography,
 };
@@ -22,7 +25,8 @@ pub struct Entry {
     budget: Entity<number_input::Model>,
     code: Entity<otp_input::Model>,
     language: listbox::Model,
-    tags: Entity<combobox::Model>,
+    pub tags: Entity<combobox::Model>,
+    pub found: Entity<AsyncOptions<(String, String), ()>>,
     spoken: Entity<combobox::Model>,
     pub palette: Entity<command::Model>,
     pub ran: SharedString,
@@ -54,6 +58,32 @@ impl Entry {
                 s.search(window, cx);
             }
         });
+        let fails = Rc::new(AtomicBool::new(true));
+        let found = cx.new(|cx| {
+            AsyncOptions::new(Options::default(), cx, move |ask, cx| {
+                // Stands in for a server.
+                let wait = Duration::from_secs_f64(samples::TAG_SECONDS);
+                let (timer, fails) = (cx.background_executor().timer(wait), fails.clone());
+                async move {
+                    timer.await;
+                    let (items, has_more) = samples::find_tags(&ask.query, ask.page, &fails)?;
+                    Ok(Page { items, has_more })
+                }
+            })
+        });
+        cx.observe(&found, |_, _, cx| cx.notify()).detach();
+        let tags = cx.new(|cx| {
+            let mut tags = combobox::Model::multiple(Vec::new(), window, cx);
+            tags.set_source(&found);
+            tags
+        });
+        // The names of the first choice, which nothing loaded yet.
+        let known =
+            samples::TAGS.map(|(key, label)| Row::Item(listbox::Item::new(key.into(), label)));
+        combobox::Model::sync(&tags, &known, false, window, cx);
+        tags.update(cx, |tags, cx| {
+            tags.choose(vec!["design".into(), "docs".into()], cx);
+        });
         Self {
             password: cx.new(|cx| Editor::new(samples::PASSWORD, window, cx)),
             shown: false,
@@ -61,9 +91,8 @@ impl Entry {
             budget: cx.new(|cx| number_input::Model::new(Some(samples::BUDGET.0), window, cx)),
             code,
             language: listbox::Model::single(Some("en".into()), cx),
-            tags: cx.new(|cx| {
-                combobox::Model::multiple(vec!["design".into(), "docs".into()], window, cx)
-            }),
+            tags,
+            found,
             spoken: cx.new(|cx| combobox::Model::free_text("", window, cx)),
             palette,
             ran: SharedString::default(),
@@ -176,10 +205,19 @@ pub fn listbox(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> A
 }
 
 pub fn combobox(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
-    let tags = samples::TAGS.map(|(key, label)| Row::Item(listbox::Item::new(key.into(), label)));
+    let found = s.entry.found.read(cx).state().items.clone();
+    let found = found.iter();
+    let tags: Vec<_> = found
+        .map(|(key, name)| Row::Item(listbox::Item::new(key.clone(), name)))
+        .collect();
     Combobox::new("tags", "Tags")
         .placeholder("Add tags")
         .clear("Clear tags")
+        .description(samples::TAG_HINT)
+        .loading("Loading tags")
+        .failed("Could not load tags", "Try again")
+        .results(|count| format!("{count} tags found").into())
+        .empty("No tags found")
         .disabled(s.disabled)
         .build(s.theme, &s.entry.tags, &tags, window, cx)
         .w(field_width(s, window))

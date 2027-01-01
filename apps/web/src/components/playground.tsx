@@ -16,6 +16,9 @@ interface StageProps {
   onReset: () => void
 }
 
+// What these open, or show side by side, needs a taller stage.
+const tall = ["composer", "file-input", "image-cropper"]
+
 // The canvas and the frame stay in the page, so a renderer goes on when the reader opens another
 // component. A picture is there from the start, until the renderer has drawn the control.
 function Stage({ framework, settings, hidden, scheme, onReset }: StageProps) {
@@ -39,7 +42,7 @@ function Stage({ framework, settings, hidden, scheme, onReset }: StageProps) {
   })
   const poster = (scheme: string) => `url(/posters/${framework}/${scheme}/${slug}.png)`
   return (
-    <div className="stage">
+    <div className={tall.includes(slug) ? "stage tall" : "stage"}>
       <div {...host("rune")} ref={rune}>
         <canvas id="rune-preview" aria-label="Rune preview" tabIndex={0} />
       </div>

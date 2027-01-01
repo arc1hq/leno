@@ -6,6 +6,20 @@ export interface Focus {
 const isTab = (event: KeyboardEvent) =>
   event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey
 
+/**
+ * GPUI holds what moves by itself while its window is behind another. The frame is only a part of
+ * the page, so while `plays` says so, the whole page counts as the window. Call what this returns
+ * when that changes.
+ */
+export function bindWindow(plays: () => boolean) {
+  const focused = document.hasFocus.bind(document)
+  document.hasFocus = () => focused() || (plays() && parent.document.hasFocus())
+  const look = () => window.dispatchEvent(new Event("focus"))
+  parent.addEventListener("focus", look)
+  parent.addEventListener("blur", look)
+  return look
+}
+
 /** Moves the focus into the frame and out of it, between the controls of the page around it. */
 export function bindFocus({ enter_preview, leave_preview }: Focus) {
   const receiver = document.querySelector("textarea")!

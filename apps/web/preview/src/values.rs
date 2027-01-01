@@ -117,7 +117,7 @@ pub fn color_picker(s: &State) -> El {
         )
         .child(Progress::new(own, "Orders today", Some(65.0)).build())
         .child(row().child(order));
-    let width = (s.width.get() - SPACE.card).min(392.0);
+    let width = (s.stage.get().0 - SPACE.card).min(392.0);
     row()
         .w(width)
         .gap(SPACE.card)

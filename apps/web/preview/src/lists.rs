@@ -1,5 +1,8 @@
 use crate::{State, fields::field_width, samples};
-use leno_rune::button;
+use leno_rune::{
+    async_options::{AsyncOptions, Options, Page},
+    button,
+};
 use leno_rune_ui::{
     Autocomplete, ButtonKind, Combobox, Command, CommandDialog, Controls, Kbd, Listbox,
     autocomplete, combobox,
@@ -9,6 +12,7 @@ use leno_rune_ui::{
     theme::{SPACE, TYPE},
 };
 use rune::{El, KeyEvent, LiveRegion, Tx, row};
+use std::{sync::atomic::AtomicBool, time::Duration};
 
 #[cfg(test)]
 mod tests;
@@ -16,6 +20,7 @@ mod tests;
 pub struct Lists {
     pub(super) language: listbox::Model,
     pub(super) tags: combobox::Model,
+    found: AsyncOptions<(String, String), ()>,
     pub(super) typed: autocomplete::Model,
     pub(super) palette: Palette,
     pub(super) ran: &'static str,
@@ -23,9 +28,12 @@ pub struct Lists {
 
 impl Default for Lists {
     fn default() -> Self {
+        let mut tags = combobox::Model::multiple(Vec::new()).matching(combobox::Matching::External);
+        tags.set(vec!["design".into(), "docs".into()], &known_tags());
         Self {
             language: listbox::Model::single(Some("en".into())),
-            tags: combobox::Model::multiple(vec!["design".into(), "docs".into()]),
+            tags,
+            found: AsyncOptions::new(Options::default(), load_tags()),
             typed: autocomplete::Model::default(),
             palette: Palette::new("commands"),
             ran: "",
@@ -35,9 +43,25 @@ impl Default for Lists {
 
 impl Lists {
     pub fn dismiss(&mut self, tx: &mut Tx) {
-        self.tags.close(&tags(), tx);
+        self.tags.close(&tag_rows(&self.found.state().items), tx);
         self.typed.close(&languages(), tx);
         self.palette.close(tx);
+    }
+
+    /// Pass the waker of the app, which draws a frame once an answer is there.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub fn set_waker(&mut self, waker: rune::Waker) {
+        self.found.set_waker(waker);
+    }
+
+    pub fn poll(&mut self, tx: &mut Tx) -> bool {
+        let changed = self.tags.poll(&mut self.found, tx);
+        if changed {
+            let rows = tag_rows(&self.found.state().items);
+            self.tags
+                .on("tags", combobox::Input::RowsChanged, &rows, tx);
+        }
+        changed
     }
 
     /// Open the palette with Command-K, or Ctrl-K where that is the shortcut key.
@@ -55,7 +79,24 @@ fn languages() -> [Row<'static, String>; 7] {
         .map(|(key, label, enabled)| Row::Item(Item::new(key.into(), label).enabled(enabled)))
 }
 
-fn tags() -> [Row<'static, String>; 6] {
+/// Stands in for a server. It runs off the main thread, so it can wait.
+fn load_tags() -> impl Fn(&str, usize) -> Result<Page<(String, String)>, ()> + Send + Sync {
+    let fails = AtomicBool::new(true);
+    move |query, page| {
+        // Nothing can wait in a browser, so there the answer comes at once.
+        rune::task::sleep(Duration::from_secs_f64(samples::TAG_SECONDS));
+        let (items, has_more) = samples::find_tags(query, page, &fails)?;
+        Ok(Page { items, has_more })
+    }
+}
+
+fn tag_rows(tags: &[(String, String)]) -> Vec<Row<'_, String>> {
+    let rows = tags.iter();
+    rows.map(|(key, name)| Row::Item(Item::new(key.clone(), name)))
+        .collect()
+}
+
+fn known_tags() -> [Row<'static, String>; 6] {
     samples::TAGS.map(|(key, label)| Row::Item(Item::new(key.into(), label)))
 }
 
@@ -91,14 +132,20 @@ pub fn combobox(s: &State) -> El {
     Combobox::new("tags", "Tags")
         .placeholder("Add tags")
         .clear("Clear tags")
+        .description(samples::TAG_HINT)
+        .loading("Loading tags")
+        .failed("Could not load tags", "Try again")
+        .results(&|count| format!("{count} tags found"))
+        .empty("No tags found")
         .disabled(s.disabled)
         .build(
             s.theme,
             &s.lists.tags,
-            &tags(),
+            &tag_rows(&s.lists.found.state().items),
             |s: &mut State| &mut s.lists.tags,
             |s, input, tx| {
-                s.lists.tags.on("tags", input, &tags(), tx);
+                let rows = tag_rows(&s.lists.found.state().items);
+                s.lists.tags.on("tags", input, &rows, tx);
             },
         )
         .max_w(field_width(s))

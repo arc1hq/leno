@@ -34,7 +34,7 @@ impl Default for Journey {
 
 pub fn pagination(s: &State) -> El {
     let t = s.theme;
-    let narrow = s.width.get() < 440.0;
+    let narrow = s.stage.get().0 < 440.0;
     let invoices = samples::invoices(s.journey.page).map(|(number, customer, total)| {
         row()
             .gap(SPACE.card)
@@ -65,7 +65,7 @@ pub fn pagination(s: &State) -> El {
 pub fn stepper(s: &State) -> El {
     let t = s.theme;
     let setup = s.journey.setup;
-    let vertical = s.options.vertical || s.width.get() < 408.0;
+    let vertical = s.options.vertical || s.stage.get().0 < 408.0;
     let steps = samples::SETUP.map(|(key, title, _)| {
         let step = Step::new(key, title).disabled(s.disabled);
         match key {
