@@ -50,6 +50,26 @@ fn a_file_is_selected_inside_its_folder() {
 }
 
 #[test]
+fn a_file_moves_into_another_folder() {
+    let mut rt = runtime("tree");
+    let space = || Key::Text(" ".into());
+    for key in [Key::Tab, Key::End, space(), Key::Right, Key::Enter] {
+        press(&mut rt, key);
+    }
+    let archive = rt
+        .state
+        .workspace
+        .paths
+        .iter()
+        .find(|item| item.label == "archive");
+    let inside = archive
+        .and_then(|item| item.children.as_deref())
+        .unwrap_or_default();
+    assert_eq!(inside.len(), 1);
+    assert_eq!(inside[0].value, "README.md");
+}
+
+#[test]
 fn invoices_sort_by_value_and_return_to_their_order() {
     let mut rt = runtime_at_width("table", 264.0);
     let first = |rt: &Runtime<State>| rt.state.workspace.rows[0].0;

@@ -34,6 +34,16 @@ use entry::{
     Entry, autocomplete, combobox, command, listbox, number_input, otp_input, password_input,
 };
 
+mod diagram;
+mod moves;
+mod plans;
+use diagram::Diagram;
+use leno_gpui_ui as ui;
+use moves::Moves;
+use plans::Plans;
+
+#[path = "../../moving.rs"]
+mod moving;
 #[path = "../../samples.rs"]
 mod samples;
 use samples::{FILE_TYPES, IconPosition, Options, ROLES, VIEWS};
@@ -85,6 +95,11 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("resizable", resizable),
     ("tree", tree),
     ("table", table),
+    ("week-view", plans::week_view),
+    ("board", plans::board),
+    ("sortable", moves::sortable),
+    ("swipe-actions", moves::swipe_actions),
+    ("canvas", diagram::canvas),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -128,7 +143,11 @@ pub struct Gallery {
     ran: SharedString,
     panes: resizable::Model,
     files: tree::Model,
+    paths: Vec<tree::Item>,
     invoices: table::Model,
+    plans: Plans,
+    moves: Moves,
+    diagram: Diagram,
     confirmed: bool,
     draft: Draft,
 }
@@ -223,7 +242,11 @@ impl Gallery {
             ran: SharedString::default(),
             panes: resizable::Model::new("panes"),
             files: tree::Model::new(cx).opened(["src"]).selected("src/main.rs"),
+            paths: tree::tree_from_paths(&samples::PATHS),
             invoices: table::Model::new(cx),
+            plans: Plans::new(cx),
+            moves: Moves::new(cx),
+            diagram: Diagram::new(window, cx),
             confirmed: false,
             draft: Draft::Editing,
         }
@@ -332,7 +355,11 @@ impl Render for Gallery {
         )
         .child(
             Toaster::new(self.theme)
-                .on_action(cx.listener(|s, id: &str, _, cx| s.toasts.close(id, cx)))
+                .on_action(cx.listener(|s, id: &str, _, cx| {
+                    s.moves.mail.undo(id);
+                    s.toasts.close(id, cx);
+                    cx.notify();
+                }))
                 .build(&self.toasts, window, cx),
         )
     }
@@ -1332,16 +1359,15 @@ pub fn resizable(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) ->
 }
 
 pub fn tree(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
+    let on_move = tree::Handler::new(cx.listener(|s, moved: &tree::Moved, _, cx| {
+        s.paths.clone_from(&moved.items);
+        cx.notify();
+    }));
     let files = Tree::new(s.theme, "files", "Files")
         .icon(tree::files)
+        .reorder(on_move)
         .disabled(s.disabled)
-        .build(
-            &tree::tree_from_paths(&samples::PATHS),
-            &s.files,
-            |_, _, _| {},
-            window,
-            cx,
-        );
+        .build(&s.paths, &s.files, |_, _, _| {}, window, cx);
     div().w(px(240.)).child(files).into_any_element()
 }
 

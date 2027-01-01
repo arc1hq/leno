@@ -1,17 +1,23 @@
 mod choices;
+mod diagram;
 mod disclosures;
 mod display;
 mod feedback;
 mod fields;
 mod inputs;
 mod lists;
+mod moves;
+#[path = "../../moving.rs"]
+mod moving;
 mod overlays;
 mod panels;
+mod plans;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
 mod workspace;
 
+use leno_rune_ui as ui;
 use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, theme};
 use rune::{Cx, El, col};
 
@@ -40,6 +46,9 @@ pub struct State {
     pub lists: lists::Lists,
     pub overlays: overlays::Overlays,
     pub workspace: workspace::Workspace,
+    pub plans: plans::Plans,
+    pub moves: moves::Moves,
+    pub diagram: diagram::Diagram,
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
@@ -93,6 +102,11 @@ const DEMOS: &[Demo] = &[
     ("resizable", workspace::resizable),
     ("tree", workspace::tree),
     ("table", workspace::table),
+    ("week-view", plans::week_view),
+    ("board", plans::board),
+    ("sortable", moves::sortable),
+    ("swipe-actions", moves::swipe_actions),
+    ("canvas", diagram::canvas),
 ];
 
 impl State {
@@ -113,6 +127,9 @@ impl State {
             lists: lists::Lists::default(),
             overlays: overlays::Overlays::default(),
             workspace: workspace::Workspace::default(),
+            plans: plans::Plans::default(),
+            moves: moves::Moves::default(),
+            diagram: diagram::Diagram::default(),
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
@@ -158,7 +175,11 @@ impl Default for State {
 }
 
 pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
-    let changed = s.panels.hint.poll(tx) | s.overlays.card.poll(tx) | s.feedback.poll(now, tx);
+    let changed = s.panels.hint.poll(tx)
+        | s.overlays.card.poll(tx)
+        | s.feedback.poll(now, tx)
+        | s.plans.board.poll(tx)
+        | s.moves.swipes.poll(tx);
     let Some((change, _)) = s.pending.take_if(|(_, queued)| now > *queued) else {
         return changed;
     };

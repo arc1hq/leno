@@ -1,6 +1,8 @@
 use super::{Draft, Gallery};
 use gpui::{KeyUpEvent, Keystroke, TestAppContext, VisualTestContext};
 
+mod moving;
+
 fn enter(cx: &mut VisualTestContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_event(KeyUpEvent {
