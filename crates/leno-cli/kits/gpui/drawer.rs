@@ -4,15 +4,19 @@
 //! [`Popup::dialog`] in the view.
 
 use gpui::{
-    App, ClickEvent, Div, SharedString, StyleRefinement, Window, div, prelude::*, px, relative,
+    App, ClickEvent, Div, Pixels, SharedString, Stateful, StyleRefinement, Window, div, prelude::*,
+    px, relative,
 };
 use leno_gpui::panels::Surface;
-pub use leno_gpui::{Side, panels::Popup};
+pub use leno_gpui::{
+    Side,
+    panels::{Popup, SnapPoint, Snaps},
+};
 
 use super::{
     panel::Panel,
     popup::elevated,
-    style::{Theme, restyle},
+    style::{Theme, halo, restyle},
     theme::{Density, SHADOW, SPACE},
 };
 
@@ -23,6 +27,7 @@ use super::{
 pub struct Drawer {
     panel: Panel,
     side: Side,
+    snaps: Option<Snaps>,
     style: StyleRefinement,
 }
 
@@ -37,6 +42,7 @@ impl Drawer {
         Self {
             panel: Panel::new(theme, trigger, title, description, close),
             side: Side::default(),
+            snaps: None,
             style: StyleRefinement::default(),
         }
     }
@@ -44,6 +50,15 @@ impl Drawer {
     /// The edge to slide from. The default is the bottom.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
+        self
+    }
+
+    /// Let the drawer rest at several sizes. Its handle then takes focus and
+    /// resizes it with the arrow keys, and dragging the content by touch moves
+    /// it once the content is at its start. [`SnapPoint::Content`] is the usual
+    /// width on the left and right.
+    pub fn snaps(mut self, snaps: Snaps) -> Self {
+        self.snaps = Some(snaps);
         self
     }
 
@@ -98,10 +113,14 @@ impl Drawer {
 
     /// Bind the trigger and the drawer together.
     pub fn build(self, popup: &Popup, window: &mut Window, cx: &mut App) -> Div {
-        let (side, style) = (self.side, self.style);
+        let (side, snaps, style) = (self.side, self.snaps, self.style);
+        // The actions can be out of view at a small size.
+        if snaps.is_some() && !popup.has_initial_focus() {
+            popup.set_initial_focus(Some(popup.handle_focus().clone()));
+        }
         self.panel.bind(
             popup,
-            move |panel, popup, window| surface(panel, side, &style, popup, window),
+            move |panel, popup, window| surface(panel, side, snaps, &style, popup, window),
             window,
             cx,
         )
@@ -111,6 +130,7 @@ impl Drawer {
 fn surface(
     mut panel: Panel,
     side: Side,
+    snaps: Option<Snaps>,
     style: &StyleRefinement,
     popup: &Popup,
     window: &Window,
@@ -119,9 +139,6 @@ fn surface(
     let m = t.metrics.drawer;
     let viewport = window.viewport_size();
     let upright = matches!(side, Side::Left | Side::Right);
-    // More of the drawer, for a drag away from the edge.
-    let bleed = div().absolute().bg(t.surface);
-    let (corner, square) = (px(t.radii.xl), px(0.));
     let body = elevated(
         div().id(popup.id()),
         &t,
@@ -133,49 +150,20 @@ fn surface(
     .flex()
     .flex_col()
     .flex_none()
-    .rounded(square)
     .aria_label(panel.title.clone())
     .aria_description(panel.description.clone());
-    let body = match side {
-        Side::Bottom => body
-            .rounded_t(corner)
-            .child(bleed.top(relative(1.)).left_0().right_0().h(px(m.room))),
-        Side::Top => body
-            .rounded_b(corner)
-            .child(bleed.bottom(relative(1.)).left_0().right_0().h(px(m.room))),
-        Side::Left => body
-            .rounded_r(corner)
-            .child(bleed.right(relative(1.)).top_0().bottom_0().w(px(m.room))),
-        Side::Right => body
-            .rounded_l(corner)
-            .child(bleed.left(relative(1.)).top_0().bottom_0().w(px(m.room))),
+    let body = attach(body, side, &t);
+    // A window too short for the room above still shows half the drawer.
+    let most = |length: Pixels| (length - px(m.room)).max(length / 2.);
+    let width = px(m.width).min(viewport.width * m.share);
+    let snapping = snaps.is_some();
+    let body = match (upright, snapping) {
+        (true, false) => body.h_full().w(width),
+        (false, false) => body.w_full().max_h(most(viewport.height)),
+        (_, true) => body.size_full(),
     };
-    let body = if upright {
-        body.h_full().w(px(m.width).min(viewport.width * m.share))
-    } else {
-        // A window too short for the room above still shows half the drawer.
-        let height = (viewport.height - px(m.room)).max(viewport.height / 2.);
-        body.w_full().max_h(height)
-    };
-    let body = restyle(body, style);
-    let [width, height] = m.handle;
-    let handle = |id: &'static str| {
-        let bar = div()
-            .w(px(width))
-            .h(px(height))
-            .rounded_full()
-            .bg(t.pressed);
-        let grip = div()
-            .id(id)
-            .debug_selector(|| format!("{}-handle", popup.id()))
-            .flex()
-            .flex_none()
-            .w_full()
-            .justify_center()
-            .cursor_grab()
-            .child(bar);
-        popup.drag_area(grip)
-    };
+    let body = restyle(body, style).when(snapping, Styled::size_full);
+    let handle = handle(&t, side, snapping, &panel.title, popup, window);
     let description = panel.describe();
     let header = div()
         .id("header")
@@ -191,6 +179,7 @@ fn surface(
             .debug_selector(|| format!("{}-body", popup.id()))
             .min_h_0()
             .overflow_y_scroll()
+            .when(snapping, |el| el.track_scroll(popup.snap_scroll()))
             .px(px(m.padding))
             .py(px(SPACE.group))
             .mb(px(-SPACE.group))
@@ -200,21 +189,106 @@ fn surface(
         .actions(popup)
         .p(px(m.padding))
         .when(upright, Styled::mt_auto);
-    let body = body
-        .when(side == Side::Bottom, |el| {
-            el.child(handle("handle").pt(px(SPACE.stack)))
+    let parts = |el: Stateful<Div>| {
+        el.child(popup.drag_area(header))
+            .children(content)
+            .child(actions)
+    };
+    let body = if snapping {
+        // What does not fit is cut off, so the handle stays in view.
+        let inner = div().id("parts").flex().flex_col().flex_auto();
+        let inner = parts(inner.min_w_0().min_h_0().overflow_hidden());
+        match side {
+            Side::Bottom => body.child(handle).child(inner),
+            Side::Top => body.child(inner).child(handle),
+            Side::Left => body.flex_row().child(inner).child(handle),
+            Side::Right => body.flex_row().child(handle).child(inner),
+        }
+    } else {
+        match side {
+            Side::Bottom => parts(body.child(handle)),
+            Side::Top => parts(body).child(handle),
+            Side::Left | Side::Right => parts(body),
+        }
+    };
+    let surface = match snaps {
+        Some(snaps) if upright => {
+            Surface::new(body).snaps(snaps.content(width).limit(most(viewport.width)))
+        }
+        Some(snaps) => Surface::new(body).snaps(snaps.limit(most(viewport.height))),
+        None => Surface::new(body),
+    };
+    surface.edge(side).backdrop(div().bg(t.scrim)).motion(
+        m.enter.seconds * t.motion_scale(),
+        m.exit.seconds * t.motion_scale(),
+    )
+}
+
+/// Round the corners away from the edge.
+fn attach(body: Stateful<Div>, side: Side, t: &Theme) -> Stateful<Div> {
+    let room = px(t.metrics.drawer.room);
+    let corner = px(t.radii.xl);
+    // More of the drawer, for a drag away from the edge.
+    let bleed = div().absolute().bg(t.surface);
+    let body = body.rounded(px(0.));
+    match side {
+        Side::Bottom => body
+            .rounded_t(corner)
+            .child(bleed.top(relative(1.)).left_0().right_0().h(room)),
+        Side::Top => body
+            .rounded_b(corner)
+            .child(bleed.bottom(relative(1.)).left_0().right_0().h(room)),
+        Side::Left => body
+            .rounded_r(corner)
+            .child(bleed.right(relative(1.)).top_0().bottom_0().w(room)),
+        Side::Right => body
+            .rounded_l(corner)
+            .child(bleed.left(relative(1.)).top_0().bottom_0().w(room)),
+    }
+}
+
+/// The bar that says the drawer can be dragged. With snap points it is a control.
+fn handle(
+    t: &Theme,
+    side: Side,
+    snapping: bool,
+    name: &SharedString,
+    popup: &Popup,
+    window: &Window,
+) -> Stateful<Div> {
+    let [long, thick] = t.metrics.drawer.handle;
+    let focused =
+        popup.handle_focus().is_focused(window) && window.last_input_was_keyboard() && snapping;
+    let upright = matches!(side, Side::Left | Side::Right);
+    let bar = div()
+        .relative()
+        .map(|el| {
+            if upright {
+                el.w(px(thick)).h(px(long))
+            } else {
+                el.w(px(long)).h(px(thick))
+            }
         })
-        .child(popup.drag_area(header))
-        .children(content)
-        .child(actions)
-        .when(side == Side::Top, |el| {
-            el.child(handle("handle").pb(px(SPACE.stack)))
-        });
-    Surface::new(body)
-        .edge(side)
-        .backdrop(div().bg(t.scrim))
-        .motion(
-            m.enter.seconds * t.motion_scale(),
-            m.exit.seconds * t.motion_scale(),
-        )
+        .rounded_full()
+        .bg(t.pressed)
+        .when(focused, |el| el.child(halo(t, thick)));
+    let grip = div()
+        .id("handle")
+        .debug_selector(|| format!("{}-handle", popup.id()))
+        .flex()
+        .flex_none()
+        .justify_center()
+        .cursor_grab()
+        .child(bar);
+    let grip = match side {
+        Side::Bottom => grip.w_full().pt(px(SPACE.stack)),
+        Side::Top => grip.w_full().pb(px(SPACE.stack)),
+        Side::Left => grip.h_full().items_center().pr(px(SPACE.stack)),
+        Side::Right => grip.h_full().items_center().pl(px(SPACE.stack)),
+    };
+    if snapping {
+        popup.snap_handle(grip.aria_label(name.clone()))
+    } else {
+        popup.drag_area(grip)
+    }
 }

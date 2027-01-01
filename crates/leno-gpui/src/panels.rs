@@ -4,6 +4,7 @@
 mod focus;
 mod layout;
 mod slide;
+mod snaps;
 
 use std::{
     cell::{Cell, RefCell},
@@ -25,6 +26,8 @@ use crate::fade::Fade;
 
 pub(crate) use layout::{MARGIN, room};
 pub use layout::{Surface, attached};
+pub use leno::behavior::snap_points::SnapPoint;
+pub use snaps::Snaps;
 
 struct State {
     id: SharedString,
@@ -41,6 +44,7 @@ struct State {
     placement: Cell<(Anchor, Pixels)>,
     fade: Fade,
     slide: slide::Slide,
+    rest: snaps::Rest,
     priority: Cell<usize>,
 }
 
@@ -90,6 +94,7 @@ impl Popup {
             placement: Cell::new((Anchor::BottomCenter, px(4.))),
             fade: Fade::default(),
             slide: slide::Slide::default(),
+            rest: snaps::Rest::new(cx),
             priority: Cell::new(1),
         }))
     }
@@ -177,9 +182,11 @@ impl Popup {
                 Effect::Changed(open) => {
                     self.0.fade.start(cx);
                     if open {
+                        self.0.rest.open();
                         self.push(window, cx);
                     } else {
                         self.0.slide.close(cx);
+                        self.0.rest.close(cx);
                         self.pop(window, cx);
                     }
                     window.refresh();
