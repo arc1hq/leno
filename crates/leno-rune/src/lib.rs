@@ -26,6 +26,7 @@ pub mod dropdown;
 mod errand;
 pub mod file_input;
 pub mod hover_card;
+pub mod image_cropper;
 pub mod inline_edit;
 pub mod input;
 pub mod label;

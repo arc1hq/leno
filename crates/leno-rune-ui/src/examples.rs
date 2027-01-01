@@ -72,6 +72,9 @@ pub mod file_input {}
 #[doc = include_str!("../docs/examples/hover-card.md")]
 pub mod hover_card {}
 
+#[doc = include_str!("../docs/examples/image-cropper.md")]
+pub mod image_cropper {}
+
 #[doc = include_str!("../docs/examples/input.md")]
 pub mod input {}
 

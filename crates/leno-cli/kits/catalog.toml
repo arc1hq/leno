@@ -304,6 +304,23 @@ keys = [
 ]
 
 [[component]]
+name = "image-cropper"
+title = "Image Cropper"
+category = "Forms"
+icon = "crop"
+description = "Choose the part of an image to keep."
+keys = [
+  ["Arrow", "Move the frame"],
+  ["Alt+arrow", "Resize the frame"],
+  ["Shift+arrow", "Take a larger step, also with Alt"],
+  ["+ / −", "Zoom in or out"],
+  ["0", "Show the whole image"],
+  ["Home", "Go back to the largest crop"],
+  ["Space+drag", "Move the image"],
+  ["Esc", "Put a drag back"],
+]
+
+[[component]]
 name = "wheel-picker"
 title = "Wheel Picker"
 category = "Forms"
