@@ -160,6 +160,8 @@ impl Field {
             .child(label.when_some(focus, |el, focus| {
                 el.on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     focus.focus(window, cx);
+                    // A focusable element around the field would take the focus.
+                    window.prevent_default();
                 })
             }))
             .when(!self.status.is_empty(), |el| {

@@ -25,6 +25,8 @@ pub mod button_group {}
 pub mod canvas {}
 #[doc = include_str!("../docs/examples/calendar.md")]
 pub mod calendar {}
+#[doc = include_str!("../docs/examples/carousel.md")]
+pub mod carousel {}
 
 #[doc = include_str!("../docs/examples/checkbox.md")]
 pub mod checkbox {}
@@ -63,6 +65,9 @@ pub mod editable {}
 
 #[doc = include_str!("../docs/examples/field.md")]
 pub mod field {}
+
+#[doc = include_str!("../docs/examples/file-input.md")]
+pub mod file_input {}
 
 #[doc = include_str!("../docs/examples/hover-card.md")]
 pub mod hover_card {}

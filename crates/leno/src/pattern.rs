@@ -4,15 +4,12 @@
 //! | Task | Modules |
 //! | --- | --- |
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [trigger_menu], [tree] |
-//! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
+//! | Coordinate form state | [checkbox], [field], [files], [number], [otp], [rating], [slider] |
 //! | Pick or type a date | [calendar], [date_field] |
-//! | Coordinate form state | [checkbox], [field], [number], [otp], [rating], [slider] |
-//! | Move through pages or steps | [pagination], [stepper] |
+//! | Move through pages, steps or slides | [pagination], [stepper], [carousel] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
-//! | Resize or order content | [panes], [table], [timeline] |
-//! | Resize or order content | [panes], [table] |
+//! | Resize or order content | [board], [panes], [table], [timeline] |
 //! | Lay out a calendar | [week] |
-//! | Resize or order content | [board], [panes], [table] |
 //! | Arrange and link items on an infinite surface | [canvas] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
@@ -46,12 +43,14 @@ pub mod board;
 pub mod calendar;
 pub mod canvas;
 pub mod card;
+pub mod carousel;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
 pub mod date_field;
 pub mod dialog;
 pub mod field;
+pub mod files;
 pub mod menu;
 pub mod menubar;
 pub mod number;

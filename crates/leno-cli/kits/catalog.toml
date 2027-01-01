@@ -171,6 +171,18 @@ keys = [
 ]
 
 [[component]]
+name = "file-input"
+title = "File Input"
+category = "Forms"
+icon = "upload-simple"
+description = "Take files from a dialog, a drop or the clipboard, and show their uploads."
+keys = [
+  ["Enter / Space", "Open the system dialog, or press a file's button"],
+  ["⌘V / Ctrl+V", "Add the copied files or image"],
+  ["Delete / Backspace", "Remove the file that has focus"],
+]
+
+[[component]]
 name = "textarea"
 title = "Textarea"
 category = "Forms"
@@ -675,6 +687,20 @@ description = "Show or hide one section of content."
 keys = [
   ["Enter / Space", "Open or close the section"],
   ["Tab", "Move from the title into open content"],
+]
+
+[[component]]
+name = "carousel"
+title = "Carousel"
+category = "Layout"
+icon = "slideshow"
+description = "Move through slides by dragging, scrolling or stepping."
+keys = [
+  ["← / →", "Go to the previous or next page"],
+  ["↑ / ↓", "The same when the slides are stacked"],
+  ["Home / End", "Go to the first or last page"],
+  ["Tab", "Move through the slides in view and the buttons"],
+  ["Escape", "Put the slides back during a drag"],
 ]
 
 [[component]]

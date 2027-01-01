@@ -44,6 +44,17 @@ pub struct Stars {
     pub gap: f32,
 }
 
+/// The drop area holds its text `padding` from the edge. Each file's row holds
+/// a square of `media` beside its text, `inset` from the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FileInput {
+    pub padding: f32,
+    pub icon: f32,
+    pub media: f32,
+    pub inset: f32,
+    pub gap: f32,
+}
+
 /// Dimensions that change with the view's density. `field` is the type inside
 /// text editors and select triggers. A dialog action wraps below `action_width`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -59,6 +70,7 @@ pub struct Sizes {
     pub select_row: f32,
     pub slot: Slot,
     pub stars: Stars,
+    pub file_input: FileInput,
 }
 
 /// Button sizes that ignore the view's density.
@@ -337,6 +349,16 @@ pub struct Canvas {
     pub inset: f32,
 }
 
+/// `gap` separates two slides. A page takes `settle` seconds to come to rest.
+/// `hit` is the side that takes the pointer around each `dot`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Carousel {
+    pub gap: f32,
+    pub settle: f32,
+    pub dot: f32,
+    pub hit: f32,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -374,6 +396,7 @@ pub struct Metrics {
     pub board: Board,
     pub color_picker: ColorPicker,
     pub canvas: Canvas,
+    pub carousel: Carousel,
 }
 
 const REGULAR: Size = Size {
@@ -433,6 +456,13 @@ pub const METRICS: Metrics = Metrics {
             size: 20.0,
             gap: 4.0,
         },
+        file_input: FileInput {
+            padding: 24.0,
+            icon: 24.0,
+            media: 40.0,
+            inset: 8.0,
+            gap: 8.0,
+        },
     },
     compact: Sizes {
         control: COMPACT,
@@ -459,6 +489,13 @@ pub const METRICS: Metrics = Metrics {
         stars: Stars {
             size: 16.0,
             gap: 2.0,
+        },
+        file_input: FileInput {
+            padding: 16.0,
+            icon: 20.0,
+            media: 32.0,
+            inset: 6.0,
+            gap: 8.0,
         },
     },
     button: Buttons {
@@ -690,6 +727,12 @@ pub const METRICS: Metrics = Metrics {
         handle: 8.0,
         link: 1.5,
         inset: 12.0,
+    },
+    carousel: Carousel {
+        gap: 16.0,
+        settle: 0.4,
+        dot: 6.0,
+        hit: 16.0,
     },
 };
 

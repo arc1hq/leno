@@ -111,7 +111,8 @@ impl ButtonKind {
     }
 }
 
-fn overlay(base: Hsla, tint: Hsla) -> Hsla {
+/// Lay `tint` over `base`, which can be translucent itself.
+pub(crate) fn overlay(base: Hsla, tint: Hsla) -> Hsla {
     let alpha = tint.a + base.a * (1. - tint.a);
     if alpha == 0. {
         return base;
@@ -268,6 +269,29 @@ impl Controls {
         let face = div().id(id).aria_label(label);
         let face = sized(face, self.button_size.metrics(&self.theme));
         raised(face, &self.theme, kind, self.status)
+    }
+
+    /// A square button that shows only a symbol, before it is bound.
+    pub(crate) fn symbol_button(
+        &self,
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        kind: ButtonKind,
+        symbol: impl FnOnce(f32) -> AnyElement,
+    ) -> Stateful<Div> {
+        let d = self.button_size.metrics(&self.theme);
+        let id = id.into();
+        let face = div()
+            .debug_selector(|| id.to_string())
+            .id(id)
+            .aria_label(label.into())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(d.height))
+            .rounded(px(d.radius));
+        raised(face, &self.theme, kind, self.status).child(symbol(d.icon))
     }
 
     /// A standalone button with a stable ID. Pass a GPUI context listener to mutate the view.

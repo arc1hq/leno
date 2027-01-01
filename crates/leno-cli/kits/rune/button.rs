@@ -253,6 +253,23 @@ impl<'a> Controls<'a> {
         base
     }
 
+    /// A square button that shows only a symbol, before it is bound.
+    pub(crate) fn symbol_button(
+        &self,
+        key: &str,
+        name: &str,
+        kind: ButtonKind,
+        symbol: &'static Icon,
+    ) -> El {
+        let d = self.button_size.metrics(&self.theme);
+        let symbol = icon(symbol, d.icon).color(kind.ink(self.theme));
+        let base = row().size(d.height, d.height).center().radius(d.radius);
+        raised(base, self.theme, kind, self.status)
+            .key(key)
+            .label(name)
+            .child(restyle(symbol.a11y_hidden(), self.icon_style))
+    }
+
     /// Bind an action to a labeled button.
     pub fn button<S: 'static>(
         &self,
