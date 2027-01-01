@@ -48,6 +48,12 @@ impl Rating {
         self.inner.shown(value)
     }
 
+    /// The score under the pointer, such as to name it beside the stars. Nothing while
+    /// they show the saved one.
+    pub fn previewing(&self) -> Option<f32> {
+        self.inner.previewing().filter(|_| !self.disabled)
+    }
+
     /// Returns a score other than `value`, to save or ignore.
     pub fn on(&mut self, input: Input, value: Option<f32>, tx: &mut Tx) -> Option<Change> {
         if self.disabled {

@@ -34,4 +34,6 @@ app.frame(0.0);
 assert_eq!(app.state.score, Some(3.5));
 ```
 
+To name the score below the pointer, such as "Good", read `review.stars.previewing()` in the view. It is `None` while the stars show the saved score.
+
 `display` only shows a score, and takes any fraction of a star.
