@@ -4,7 +4,8 @@
 //! | Task | Modules |
 //! | --- | --- |
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
-//! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
+//! | Coordinate form state | [checkbox], [field], [files], [number], [otp], [slider] |
+//! | Page through slides | [carousel] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
 //! | Report load state or progress | [avatar], [progress] |
@@ -36,11 +37,13 @@
 
 pub mod avatar;
 pub mod card;
+pub mod carousel;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
 pub mod dialog;
 pub mod field;
+pub mod files;
 pub mod menu;
 pub mod menubar;
 pub mod number;
