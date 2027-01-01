@@ -6,7 +6,7 @@
 use super::style::{Part, Theme, restyle};
 use super::theme::{DISABLED, FOCUS};
 use leno_rune::slider::{control, thumb};
-use rune::{El, Orientation, Shadow, Spring, Tx, col, el, row};
+use rune::{Direction, El, Orientation, Shadow, Spring, Tx, col, el, row};
 
 pub use leno_rune::slider::{Event, Slider as Model, Step, Steps};
 
@@ -81,7 +81,11 @@ impl<'a> Slider<'a> {
         } else {
             row().w_full().h(m.thumb)
         };
-        let mut track = base.label(self.name).child(self.track(&slider));
+        // The model mirrors the thumbs already.
+        let mut track = base
+            .dir(Direction::Ltr)
+            .label(self.name)
+            .child(self.track(&slider));
         for at in 0..slider.values.len() {
             let fraction = slider.fraction(at).unwrap_or_default();
             track = track.child(

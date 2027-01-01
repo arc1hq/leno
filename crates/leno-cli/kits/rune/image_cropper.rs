@@ -292,10 +292,7 @@ impl<'a> ImageCropper<'a> {
             .center_y()
             .gap(SPACE.inline)
             .child(step("out", &MINUS, Zoom::Out, "Zoom out"))
-            .child(
-                // The slider mirrors itself.
-                row().dir(Direction::Ltr).w(0.0).grow(1.0).child(slider),
-            )
+            .child(row().w(0.0).grow(1.0).child(slider))
             .child(step("in", &PLUS, Zoom::In, "Zoom in"))
             .child(reset)
     }

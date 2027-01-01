@@ -4,7 +4,7 @@ use leno_rune_ui::{
     theme,
     theme::SLIDER,
 };
-use rune::{Cx, El, Env, Key, KeyEvent, Orientation, Runtime, Tx, col, row};
+use rune::{Cx, Direction, El, Env, Key, KeyEvent, Orientation, Runtime, Tx, col, row};
 
 const TRACK: f32 = 212.0;
 const TRAVEL: f32 = TRACK - SLIDER.thumb;
@@ -12,6 +12,7 @@ const TRAVEL: f32 = TRACK - SLIDER.thumb;
 struct App {
     slider: Model,
     names: &'static [&'static str],
+    page: Direction,
     commits: usize,
 }
 
@@ -32,6 +33,7 @@ fn view(s: &App, _: &mut Cx<App>) -> El {
         col().w(TRACK)
     };
     col()
+        .dir(s.page)
         .w_full()
         .h_full()
         .padding(20.0)
@@ -45,6 +47,7 @@ fn runtime(values: &[f32], adjust: impl FnOnce(&mut Model)) -> Runtime<App> {
     let app = App {
         slider,
         names: &["Minimum", "Maximum"],
+        page: Direction::Ltr,
         commits: 0,
     };
     let mut rt = Runtime::new(app, view, (260.0, 260.0), Env::default());
@@ -95,6 +98,23 @@ fn the_pointer_and_the_thumb_agree_along_the_whole_track() {
         rt.pointer_up(pointer, y + 6.0);
         rt.frame(0.0);
         assert_eq!(rt.state.commits, 1);
+    }
+}
+
+#[test]
+fn the_page_direction_does_not_mirror_the_track_again() {
+    for rtl in [false, true] {
+        let mut rt = runtime(&[20.0], |slider| slider.rtl = rtl);
+        rt.state.page = Direction::Rtl;
+        rt.frame(0.0);
+        let [x, y, ..] = rect(&rt, "price");
+        let share = if rtl { 0.8 } else { 0.2 };
+        near(center(&rt, 0).0, x + SLIDER.thumb / 2.0 + TRAVEL * share);
+        let pointer = x + SLIDER.thumb / 2.0 + TRAVEL * 0.3;
+        rt.pointer_down(pointer, y + 6.0);
+        rt.frame(0.0);
+        assert_eq!(rt.state.slider.values, [if rtl { 70.0 } else { 30.0 }]);
+        near(center(&rt, 0).0, pointer);
     }
 }
 
