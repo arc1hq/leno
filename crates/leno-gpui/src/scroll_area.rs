@@ -164,6 +164,18 @@ impl ScrollArea {
         self.0.scroll.set_offset(offset);
     }
 
+    /// Keep the right end in view while it is there, also when the content grows.
+    /// Text from right to left starts there. Call it in every render, before
+    /// [`view`](Self::view).
+    pub fn hold_right(&self) {
+        let mut offset = self.0.scroll.offset();
+        if offset.x <= -self.0.scroll.max_offset().x {
+            // The layout of this frame stops it at the end.
+            offset.x = px(f32::MIN);
+            self.0.scroll.set_offset(offset);
+        }
+    }
+
     /// The view measured over its content.
     pub fn bar(&self, orientation: Orientation) -> Bar {
         let view = self.0.scroll.bounds().size;
