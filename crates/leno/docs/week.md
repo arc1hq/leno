@@ -1,6 +1,6 @@
 Days side by side, with events that can run over midnight.
 
-The whole view is one long [track](crate::behavior::spans) of minutes that is folded into a column for each day, so an event from Monday night to Tuesday morning stays one event. Whole-day events lie on a track of their own. Both go on one [board](crate::behavior::spans::board).
+The whole view is one long [track](crate::behavior::spans) of minutes that is folded into a column for each day, so an event from Monday night to Tuesday morning stays one event. Whole-day events lie on a track of their own. Both tracks go on one [board](crate::behavior::spans::board), where people can move an event from one to the other. In the hours it then lasts as long as a new one.
 
 ```rust
 use leno::pattern::week::{Change, Moment, Slot, Week, describe};

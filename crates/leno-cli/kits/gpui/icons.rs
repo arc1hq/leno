@@ -77,6 +77,26 @@ pub(crate) const X_CIRCLE: Icon = Icon {
     curves: &[],
 };
 
+pub(crate) const LOCK: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((48., 88.)),
+        Step::Line((208., 88.)),
+        Step::Arc(8., true, (216., 96.)),
+        Step::Line((216., 208.)),
+        Step::Arc(8., true, (208., 216.)),
+        Step::Line((48., 216.)),
+        Step::Arc(8., true, (40., 208.)),
+        Step::Line((40., 96.)),
+        Step::Arc(8., true, (48., 88.)),
+        Step::From((88., 88.)),
+        Step::Line((88., 56.)),
+        Step::Arc(40., true, (168., 56.)),
+        Step::Line((168., 88.)),
+    ],
+};
+
 pub(crate) const X: Icon = Icon {
     circle: None,
     lines: &[&[(200., 56.), (56., 200.)], &[(200., 200.), (56., 56.)]],

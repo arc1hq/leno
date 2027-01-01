@@ -183,3 +183,18 @@ fn a_full_list_takes_its_own_items_back() {
     moves.sync(gone, Ms(0));
     assert!(moves.move_item(&4, &"doing", 0).proposal.is_none());
 }
+
+#[test]
+fn a_group_member_that_is_disabled_during_a_move_stays_behind() {
+    let mut moves = Transfer::new(board());
+    moves.options.group = vec![1, 2, 3];
+    moves.grab(&1);
+    moves.move_to(&"done", 0);
+    moves.options.disabled = vec![2];
+    moves.rebase();
+    assert_eq!(moves.draft().unwrap().keys, [1, 3]);
+    assert_eq!(moves.lists()[0].1, [2]);
+    assert_eq!(moves.lists()[2].1, [1, 3]);
+    let change = moves.release(Ms(0)).proposal.unwrap();
+    assert_eq!(change.value[0].1, [2]);
+}

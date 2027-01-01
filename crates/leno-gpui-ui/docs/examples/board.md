@@ -44,4 +44,4 @@ impl Render for Release {
 }
 ```
 
-`accepts` decides which cards a column takes. To say no only after a drop, call `Model::refuse` in `on_move`. With Shift, ⌘ or Ctrl, a click selects several cards that then move together. A button inside a card should call `cx.stop_propagation()` when it is clicked, or the card opens as well.
+`accepts` decides which cards a column takes. To say no only after a drop, call `Model::refuse` in `on_move`. With Shift, ⌘ or Ctrl, a click selects several cards that then move together. A button inside a card keeps its own presses when it can take focus. Anything else that listens for clicks there should call `cx.stop_propagation()`, or the card opens as well.

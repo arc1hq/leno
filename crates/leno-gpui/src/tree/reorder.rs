@@ -24,7 +24,8 @@ use leno::{
 use super::{Item, Options, Row, State, Tree};
 pub use crate::reorder::Handler;
 use crate::{
-    drag::{Drag, Hold, Send, Voice, key, pair, pull, rect},
+    announcer::Announcer,
+    drag::{Drag, Hold, Send, key, pair, pull, rect},
     held::{is_held, released},
 };
 
@@ -63,7 +64,7 @@ pub(super) struct Moves {
     timer: RefCell<Option<(Ms, Task<()>)>>,
     /// An item that was dropped and its new parent.
     landed: RefCell<Option<(String, Option<String>)>>,
-    pub voice: Voice,
+    pub voice: Announcer,
 }
 
 impl Default for Moves {
@@ -76,7 +77,7 @@ impl Default for Moves {
             rest: RefCell::default(),
             timer: RefCell::default(),
             landed: RefCell::default(),
-            voice: Voice::default(),
+            voice: Announcer::default(),
         }
     }
 }
@@ -84,7 +85,7 @@ impl Default for Moves {
 /// What a tree needs to move its rows while it renders.
 pub(super) struct Live {
     pub reorder: Reorder,
-    send: Send,
+    pub send: Send,
 }
 
 /// What a key did in a tree whose rows move.
@@ -132,8 +133,8 @@ impl Tree {
         self.finish(&out);
     }
 
-    /// Bind a tree whose rows also move. The whole row drags with a mouse, and
-    /// a finger on it scrolls. Draw the picked up rows with
+    /// Bind a tree whose rows also move. The whole row drags. A finger on it
+    /// scrolls, and drags once it has rested. Draw the picked up rows with
     /// [`is_moving`](Self::is_moving) and the place with [`target`](Self::target).
     ///
     /// Space picks up a row here. Enter still selects it.
@@ -155,7 +156,7 @@ impl Tree {
         let live = Live { reorder, send };
         let (element, view) =
             self.connect(element, options, Some(&live), face, on_select, window, cx);
-        let element = element.children(self.0.moves.voice.node());
+        let element = element.children(self.0.moves.voice.urgent());
         if options.disabled {
             return (element, view);
         }
@@ -226,7 +227,7 @@ impl Tree {
         let name = |key: &String| label(&items, key);
         let parent = message.place.parent.as_ref().and_then(name);
         let words = tree_reorder_message(message, name(&message.key).unwrap_or_default(), parent);
-        self.0.moves.voice.say(words);
+        self.0.moves.voice.put(words);
     }
 
     fn finish(&self, out: &TreeOutcome<String>) {

@@ -60,3 +60,7 @@ Let the element around the sheets keep the focus, and name the active piece as i
 | Escape | | Put it back. |
 
 Up and Down lead from one sheet to the next. A span that is locked can be reached and opened, but not changed.
+
+## Move a span to another sheet
+
+Set `shares` on the sheets that exchange spans. Up and Down then carry a held span over the edge between them, and a pointer does it with `drag_over`, which takes the sheet under the pointer. `over` says which sheet shows the held span. It keeps its length when it comes back before the drop, and the app gets one change with the new track.

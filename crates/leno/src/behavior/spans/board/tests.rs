@@ -498,3 +498,199 @@ fn a_row_can_keep_all_spans_equally_tall() {
     assert!((rows[0][3] * 3. - 1.).abs() < 0.001 && rows[0][1] == 0.);
     assert!((rows[1][3] * 3. - 1.).abs() < 0.001 && (rows[1][1] * 3. - 1.).abs() < 0.001);
 }
+
+/// Whole days above the hours, which share their spans. The day row is 30 high.
+fn shared(spans: &[Span]) -> (Board, [Sheet; 2]) {
+    let whole = days();
+    let options = Options {
+        click_size: Some(1.),
+        ..whole.options
+    };
+    let sheets = [
+        Sheet {
+            options,
+            shares: true,
+            draws: true,
+            ..whole
+        },
+        Sheet {
+            shares: true,
+            ..week()
+        },
+    ];
+    let mut board = Board::default();
+    board.sync(&sheets, spans);
+    board.measure(0, [700., 30.]);
+    board.measure(1, [700., 1440.]);
+    (board, sheets)
+}
+
+fn trip() -> [Span; 2] {
+    [
+        Span::new("trip", "days", 1., 3.),
+        span("talk", at(3, 600., 720.)),
+    ]
+}
+
+fn track(board: &Board, id: &str) -> Vec<(usize, String)> {
+    let pieces = (0..2).flat_map(|sheet| board.pieces(sheet).into_iter().map(move |p| (sheet, p)));
+    pieces
+        .filter(|(_, piece)| piece.span.id == id)
+        .map(|(sheet, piece)| (sheet, piece.span.track))
+        .collect()
+}
+
+#[test]
+fn a_pointer_takes_a_span_to_another_sheet_and_back() {
+    let (mut board, sheets) = shared(&trip());
+    board.press(1, [350., 660.]);
+    board.drag([350., 640.]);
+    assert_eq!(ends(&board, "talk"), Some(at(3, 585., 705.)));
+    // Over the whole days it is one day long, and it is nowhere else.
+    board.drag([450., -20.]);
+    board.drag_over(0, [450., 10.]);
+    assert_eq!(track(&board, "talk"), [(0, "days".to_owned())]);
+    assert_eq!(ends(&board, "talk"), Some((4., 5.)));
+    assert_eq!(
+        (board.over(), board.action("talk"), board.is_dragging()),
+        (Some(0), Some(Action::Move), true)
+    );
+    // Back over the hours it has its old length again.
+    board.drag([450., 660.]);
+    board.drag_over(1, [450., 660.]);
+    assert_eq!(ends(&board, "talk"), Some(at(4, 600., 720.)));
+    assert_eq!(track(&board, "talk").len(), 1);
+    board.drag_over(0, [250., 10.]);
+    let effects = board.release();
+    assert_eq!(asked(&effects), Some((Action::Move, 2., 3.)));
+    let mut saved = trip();
+    saved[1] = Span::new("talk", "days", 2., 3.);
+    assert_eq!(said(&board.settle(Ok(()))), [Notice::Dropped]);
+    assert_eq!(track(&board, "talk").len(), 1);
+    board.sync(&sheets, &saved);
+    assert_eq!(board.active(), Some("talk"));
+    assert_eq!((board.over(), board.pressed()), (None, None));
+    assert_eq!(ends(&board, "talk"), Some((2., 3.)));
+}
+
+#[test]
+fn a_refused_or_cancelled_visit_puts_the_span_back() {
+    let away = |board: &mut Board| {
+        board.press(0, [250., 10.]);
+        board.drag([250., 40.]);
+        board.drag_over(1, [250., 600.]);
+        assert_eq!(ends(board, "trip"), Some(at(2, 570., 630.)));
+    };
+    let (mut board, sheets) = shared(&trip());
+    away(&mut board);
+    assert!(asked(&board.release()).is_some());
+    let effects = board.settle(Err("Keep it".into()));
+    let Some(Effect::Say(Notice::Refused(_), shown)) = effects.first() else {
+        unreachable!("{effects:?}")
+    };
+    assert_eq!(*shown, trip()[0]);
+    assert_eq!(track(&board, "trip"), [(0, "days".to_owned())]);
+
+    away(&mut board);
+    assert_eq!(said(&press(&mut board, Key::Escape)), [Notice::PutBack]);
+    assert_eq!(ends(&board, "trip"), Some((1., 3.)));
+
+    // The app locks it, takes it away or moves it itself.
+    let mut locked = trip();
+    locked[0].disabled = true;
+    let mut moved = trip();
+    moved[0] = Span {
+        id: "trip".into(),
+        ..span("", at(5, 60., 120.))
+    };
+    for (spans, left) in [(&locked[..], 1), (&trip()[1..], 0), (&moved[..], 1)] {
+        board.sync(&sheets, &trip());
+        away(&mut board);
+        board.sync(&sheets, spans);
+        assert!(!board.is_dragging());
+        assert_eq!(track(&board, "trip").len(), left);
+        assert_eq!(board.release(), []);
+    }
+}
+
+#[test]
+fn spans_stay_on_a_sheet_that_does_not_share_and_an_end_does_not_cross() {
+    let mut board = Board::default();
+    board.sync(&[days(), week()], &trip());
+    board.measure(1, [700., 1440.]);
+    board.press(1, [350., 660.]);
+    board.drag([350., 100.]);
+    board.drag_over(0, [350., 10.]);
+    assert_eq!(track(&board, "talk"), [(1, "week".to_owned())]);
+
+    let (mut board, _) = shared(&trip());
+    board.press(1, [350., 602.]);
+    board.drag([350., 0.]);
+    board.drag_over(0, [350., 10.]);
+    assert_eq!(board.action("talk"), Some(Action::Resize));
+    assert_eq!(track(&board, "talk"), [(1, "week".to_owned())]);
+}
+
+#[test]
+fn a_carried_span_goes_down_to_the_hours_and_up_from_midnight() {
+    let (mut board, sheets) = shared(&trip());
+    board.enter(None);
+    board.key(Key::Space);
+    board.key(arrow(Arrow::Right));
+    let effects = press(&mut board, arrow(Arrow::Down));
+    assert_eq!(said(&effects), [Notice::Carried]);
+    assert!(matches!(effects.last(), Some(Effect::Reveal(1, _))));
+    assert_eq!(ends(&board, "trip"), Some(at(2, 540., 600.)));
+    board.key(arrow(Arrow::Down));
+    assert_eq!(ends(&board, "trip"), Some(at(2, 555., 615.)));
+    // The app says no, and the keyboard keeps it where it is.
+    assert!(asked(&press(&mut board, Key::Enter)).is_some());
+    board.settle(Err(String::new()));
+    assert_eq!((board.is_carrying(), board.over()), (true, Some(1)));
+    for _ in 0..37 {
+        board.key(arrow(Arrow::Up));
+    }
+    assert_eq!(ends(&board, "trip"), Some(at(2, 0., 60.)));
+    board.key(arrow(Arrow::Right));
+    board.key(arrow(Arrow::Up));
+    // At home it is as long as it was.
+    assert_eq!(ends(&board, "trip"), Some((3., 5.)));
+    board.key(arrow(Arrow::Down));
+    let effects = press(&mut board, Key::Space);
+    assert_eq!(
+        asked(&effects),
+        Some((Action::Move, at(3, 540., 600.).0, at(3, 540., 600.).1))
+    );
+    board.settle(Ok(()));
+    let mut saved = trip();
+    saved[0] = Span {
+        id: "trip".into(),
+        ..span("", at(3, 540., 600.))
+    };
+    board.sync(&sheets, &saved);
+    assert!(!board.is_carrying());
+    assert_eq!(board.active(), Some("trip"));
+}
+
+#[test]
+fn a_new_span_can_cross_and_the_time_comes_back_with_the_span() {
+    let (mut board, _) = shared(&trip());
+    board.place(Some(("week".into(), at(4, 0., 0.).0)));
+    board.key(arrow(Arrow::Up));
+    assert_eq!(ends(&board, NEW), Some((4., 5.)));
+    let effects = press(&mut board, Key::Enter);
+    assert_eq!(asked(&effects), Some((Action::Draw, 4., 5.)));
+    board.settle(Err(String::new()));
+    assert_eq!(said(&press(&mut board, Key::Escape)), [Notice::Discarded]);
+
+    board.sync(
+        &shared(&[]).1,
+        &[span("early", at(3, 0., 90.)), trip()[0].clone()],
+    );
+    board.set_active(Some("early".into()));
+    board.key(Key::Space);
+    board.key(arrow(Arrow::Up));
+    board.key(arrow(Arrow::Left));
+    board.key(arrow(Arrow::Down));
+    assert_eq!(ends(&board, "early"), Some(at(2, 0., 90.)));
+}

@@ -3,8 +3,9 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    Bounds, Context, Entity, Focusable, KeyDownEvent, Keystroke, Modifiers, MouseButton, Pixels,
-    Point, Render, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size,
+    Bounds, Context, Entity, Focusable, KeyDownEvent, Keystroke, LongPressEvent, Modifiers,
+    MouseButton, Pixels, Point, Render, TestAppContext, TouchPhase, VisualTestContext, Window, div,
+    point, prelude::*, px, size,
 };
 use leno_gpui_ui::{
     Tree, theme,
@@ -648,4 +649,30 @@ fn a_drag_reads_levels_from_the_right(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("end space up up left");
     let after = Target::After("assets/logo.svg".to_owned(), 2);
     assert_eq!(target(&view, cx), Some(after));
+}
+
+#[gpui::test]
+fn a_finger_rests_on_a_row_to_move_it(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    let from = row(cx, "README.md").unwrap().center();
+    let to = point(from.x, row(cx, "assets/logo.svg").unwrap().bottom());
+    let touch = |cx: &mut VisualTestContext, phase, position| {
+        cx.simulate_event(LongPressEvent {
+            phase,
+            start_position: from,
+            position,
+        });
+        cx.run_until_parked();
+    };
+    touch(cx, TouchPhase::Started, from);
+    touch(cx, TouchPhase::Moved, to);
+    assert!(target(&view, cx).is_some());
+    touch(cx, TouchPhase::Cancelled, to);
+    assert_eq!(target(&view, cx), None);
+    assert_eq!(text(&view, cx), START);
+    touch(cx, TouchPhase::Started, from);
+    touch(cx, TouchPhase::Moved, to);
+    touch(cx, TouchPhase::Ended, to);
+    let (moves, chosen) = view.read_with(cx, |v, _| (v.moves.len(), v.chosen.len()));
+    assert_eq!((moves, chosen), (1, 0));
 }

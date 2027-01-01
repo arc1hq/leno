@@ -63,8 +63,8 @@ impl Sortable {
         self
     }
 
-    /// Without a handle the whole item drags with a mouse, and a finger on it
-    /// scrolls.
+    /// Without a handle the whole item drags. A finger on it scrolls, and drags
+    /// once it has rested.
     pub fn handle(mut self, handle: bool) -> Self {
         self.handle = handle;
         self

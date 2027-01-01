@@ -1,9 +1,9 @@
 #![cfg(test)]
 
 use gpui::{
-    Bounds, Context, Entity, Focusable, KeyDownEvent, Keystroke, Modifiers, MouseButton, Pixels,
-    Point, Render, TestAppContext, TouchDragEvent, TouchPhase, VisualTestContext, Window, div,
-    point, prelude::*, px, size,
+    Bounds, Context, Entity, Focusable, KeyDownEvent, Keystroke, LongPressEvent, Modifiers,
+    MouseButton, Pixels, Point, Render, TestAppContext, TouchDragEvent, TouchPhase,
+    VisualTestContext, Window, div, point, prelude::*, px, size,
 };
 use leno_gpui_ui::{
     Sortable,
@@ -468,6 +468,32 @@ fn a_whole_item_drags_and_still_takes_clicks(cx: &mut TestAppContext) {
     drop_at(cx, at + point(px(0.), px(60.)));
     assert_eq!(order(&view, cx), "bea ada cy dot eve");
     assert_eq!(view.read_with(cx, |v, _| v.clicks), 1, "a drag is no click");
+}
+
+#[gpui::test]
+fn a_finger_rests_on_a_whole_item_to_drag_it(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    set(&view, cx, |v| v.handle = false);
+    let from = row(cx, "ada").center();
+    let to = from + point(px(0.), px(60.));
+    for (last, after) in [
+        (TouchPhase::Cancelled, "ada bea cy dot eve"),
+        (TouchPhase::Ended, "bea ada cy dot eve"),
+    ] {
+        for (phase, position) in [
+            (TouchPhase::Started, from),
+            (TouchPhase::Moved, to),
+            (last, to),
+        ] {
+            cx.simulate_event(LongPressEvent {
+                phase,
+                start_position: from,
+                position,
+            });
+            cx.run_until_parked();
+        }
+        assert_eq!(order(&view, cx), after);
+    }
 }
 
 #[gpui::test]

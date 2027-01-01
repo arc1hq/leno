@@ -12,21 +12,35 @@ pub(crate) struct Announcer {
 
 impl Announcer {
     pub fn say(&self, words: impl Into<SharedString>, window: &mut Window) {
-        self.words.replace(words.into());
-        self.serial.set(self.serial.get() + 1);
+        self.put(words);
         window.refresh();
     }
 
+    /// Like [`say`](Self::say), while a frame is being drawn or is already due.
+    pub fn put(&self, words: impl Into<SharedString>) {
+        self.words.replace(words.into());
+        self.serial.set(self.serial.get() + 1);
+    }
+
     pub fn node(&self) -> Option<impl IntoElement + use<>> {
+        self.speak(Role::Status, Live::Polite)
+    }
+
+    /// A node that interrupts what a screen reader says.
+    pub fn urgent(&self) -> Option<impl IntoElement + use<>> {
+        self.speak(Role::Alert, Live::Assertive)
+    }
+
+    fn speak(&self, role: Role, live: Live) -> Option<impl IntoElement + use<>> {
         let words = self.words.borrow().clone();
         (!words.is_empty()).then(|| {
             div()
                 .id(("announcement", self.serial.get()))
                 .absolute()
-                .role(Role::Status)
+                .role(role)
                 .aria_label(words.clone())
                 .aria_value(words)
-                .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))
+                .a11y_synthetic_children(move |tree| tree.parent_node().set_live(live))
         })
     }
 }

@@ -28,7 +28,8 @@ use leno::{
 use web_time::Instant;
 
 use crate::{
-    drag::{Drag, Hold, Send, Voice, key, pair, pull, rect},
+    announcer::Announcer,
+    drag::{Drag, Hold, Send, key, pair, pull, rect},
     held::{is_held, released},
     scroll_area::ScrollArea,
     spring::Spring,
@@ -68,7 +69,7 @@ pub struct Options<'a> {
     /// selected ones.
     pub group: &'a [String],
     /// Drag only by the handle that `face` places. Otherwise the whole item
-    /// drags with a mouse, and a finger on it scrolls.
+    /// drags. A finger on it scrolls, and drags once it has rested.
     pub handle: bool,
     /// How long items take to make room, in seconds. Reduced motion skips it.
     pub motion: f32,
@@ -161,7 +162,7 @@ struct State {
     /// Stays above the others while it settles.
     last: RefCell<Option<String>>,
     scroll: RefCell<AutoScroll<()>>,
-    voice: Voice,
+    voice: Announcer,
     rtl: Cell<bool>,
     area: ScrollArea,
 }
@@ -187,7 +188,7 @@ impl Reorder {
             drawn: RefCell::default(),
             last: RefCell::default(),
             scroll: RefCell::default(),
-            voice: Voice::default(),
+            voice: Announcer::default(),
             rtl: Cell::default(),
             area: ScrollArea::new("items", cx),
         }))
@@ -232,7 +233,7 @@ impl Reorder {
         let items = self.0.items.borrow();
         let item = items.iter().find(|item| item.key == message.key);
         let label = item.map_or("", |item| item.label.as_str());
-        self.0.voice.say(reorder_message(message, label));
+        self.0.voice.put(reorder_message(message, label));
     }
 
     fn finish(&self, out: ReorderOutcome<String>) -> Option<Change> {
@@ -340,6 +341,7 @@ impl Reorder {
             self.enter();
         }
         let page = window.current_view();
+        let send = self.sender(handler.clone(), page);
         let order = self.order();
         let mut children = Vec::with_capacity(options.items.len());
         for item in options.items {
@@ -369,7 +371,7 @@ impl Reorder {
                 .when(row.moving, |el| el.aria_description("Picked up"))
                 .when(!free, |el| el.aria_description("Disabled"));
             let el = if free && !options.handle {
-                state.hold.mouse(el, key)
+                state.hold.whole(el, key, &send)
             } else {
                 el
             };
@@ -383,11 +385,11 @@ impl Reorder {
         let element = element
             .role(Role::List)
             .aria_label(options.name.to_owned())
-            .children(state.voice.node());
+            .children(state.voice.urgent());
         let items = Items {
             list: self.clone(),
             children,
-            send: self.sender(handler.clone(), page),
+            send,
             live: !options.disabled,
             motion: options.motion,
             style: StyleRefinement::default(),

@@ -77,13 +77,10 @@ impl Render for Work {
                 &self.model.clone(),
                 move |card, _, _| {
                     let (name, pressed) = (format!("inner-{card}"), inner.clone());
-                    let button = div().id("inner").size(px(16.));
+                    let button = div().id("inner").size(px(16.)).focusable();
                     let button = button
                         .debug_selector(move || name)
-                        .on_click(move |_, _, cx| {
-                            pressed.set(pressed.get() + 1);
-                            cx.stop_propagation();
-                        });
+                        .on_click(move |_, _, _| pressed.set(pressed.get() + 1));
                     div().h(px(16.)).flex().child(button).child(card.to_owned())
                 },
                 window,
@@ -360,6 +357,28 @@ fn a_button_inside_a_card_keeps_its_presses(cx: &mut TestAppContext) {
         assert_eq!(v.inner.get(), 1);
         assert_eq!(*v.opened.borrow(), [""; 0]);
     });
+    let to = column(cx, "done").center();
+    down(cx, inner, Modifiers::default());
+    drag(cx, to);
+    assert!(bounds(cx, "preview").is_none(), "nor does it drag the card");
+    up(cx, to, Modifiers::default());
+    assert_eq!(saved(&view, cx), "abc de -");
+    // The next press on the card is its own again.
+    let a = card(cx, "a").center();
+    click(cx, a, Modifiers::default());
+    view.read_with(cx, |v, _| assert_eq!(*v.opened.borrow(), ["a"]));
+}
+
+#[gpui::test]
+fn a_selected_card_that_is_disabled_during_a_drag_stays(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    view.read_with(cx, |v, _| v.model.select(["a", "c"]));
+    let (from, to) = (card(cx, "c").center(), column(cx, "done").center());
+    down(cx, from, Modifiers::default());
+    drag(cx, to);
+    set(&view, cx, |v| v.fixed = vec!["a"]);
+    up(cx, to, Modifiers::default());
+    assert_eq!(saved(&view, cx), "ab de c");
 }
 
 #[gpui::test]

@@ -595,3 +595,36 @@ fn the_board_says_what_it_is_and_what_happened() {
     let found = found.and_then(|(_, node)| node.author_id());
     assert_eq!(found, Some(card_key("b", "a").as_str()));
 }
+
+#[test]
+fn a_sideways_swipe_glides_on() {
+    let mut rt = open(|s| s.size = (300.0, 300.0));
+    let at = middle(card(&rt, "a"));
+    rt.touch(1, TouchPhase::Started, at.0, at.1, 1.0);
+    for step in 1..=4_u8 {
+        let time = 1.0 + f64::from(step) * 0.016;
+        let to = at.0 - f32::from(step) * 12.0;
+        rt.touch(1, TouchPhase::Moved, to, at.1, time);
+        rt.frame(0.016);
+    }
+    rt.touch(1, TouchPhase::Ended, at.0 - 48.0, at.1, 1.07);
+    let lifted = column(&rt, "todo")[0];
+    for _ in 0..30 {
+        rt.frame(0.016);
+    }
+    let after = column(&rt, "todo")[0];
+    assert!(after < lifted - 20.0, "{lifted} {after}");
+    assert_eq!(rt.state.opened, [""; 0]);
+}
+
+#[test]
+fn a_selected_card_that_is_disabled_during_a_drag_stays() {
+    let mut rt = open(|_| {});
+    rt.state.model.select(["a", "c"]);
+    let (from, to) = (middle(card(&rt, "c")), middle(column(&rt, "done")));
+    down(&mut rt, from);
+    drag(&mut rt, to);
+    set(&mut rt, |s| s.fixed = vec!["a"]);
+    up(&mut rt, to);
+    assert_eq!(saved(&rt), "ab de c");
+}

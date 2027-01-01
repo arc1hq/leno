@@ -172,6 +172,8 @@ struct Drag {
     operation: Operation,
     started: bool,
     draft: Option<Vec<Span>>,
+    /// Whether the span belongs to other spans, which still have it.
+    guest: bool,
 }
 
 fn find_track<'a>(tracks: &[Track<'a>], id: &str) -> Option<Track<'a>> {
@@ -323,7 +325,7 @@ impl Spans {
         };
         let current = self.latest();
         let owner = current.iter().find(|s| s.id == drag.base.id);
-        let lost = if drag.operation.action() == Action::Draw {
+        let lost = if drag.guest || drag.operation.action() == Action::Draw {
             owner.is_some()
         } else {
             owner.is_none_or(|s| s.disabled)
@@ -350,6 +352,7 @@ impl Spans {
             operation,
             started: false,
             draft: None,
+            guest: false,
         });
     }
 
@@ -374,7 +377,7 @@ impl Spans {
         let carried = matches!(drag.operation, Operation::Carry { .. });
         let span = if drag.started {
             let span = drag.draft?.into_iter().find(|s| s.id == drag.base.id)?;
-            if carried && action == Action::Move {
+            if carried && action == Action::Move && !drag.guest {
                 action = moved_or_resized(&drag.base, &span);
             }
             span
@@ -409,7 +412,51 @@ impl Spans {
             operation: Operation::Carry { new },
             started: true,
             draft,
+            guest: false,
         });
+    }
+
+    /// Hold a span that belongs to other spans, by its middle or from the
+    /// keyboard. A pointer gives it a place with the next [`Input::Move`].
+    fn host(&mut self, base: Span, pointer: bool) {
+        let operation = if pointer {
+            Operation::Move((base.end - base.start) / 2.0)
+        } else {
+            Operation::Carry { new: false }
+        };
+        let draft = (!pointer).then(|| {
+            let mut draft = self.latest().to_vec();
+            draft.push(base.clone());
+            draft
+        });
+        self.drag = Some(Drag {
+            base,
+            press: [0.0; 2],
+            operation,
+            started: true,
+            draft,
+            guest: true,
+        });
+    }
+
+    /// Put the carried span at another start, unless it may not lie there.
+    fn shift(&mut self, start: f64) -> bool {
+        let Some(mut drag) = self.drag.take() else {
+            return false;
+        };
+        let held = drag.draft.as_ref();
+        let held = held.and_then(|draft| draft.iter().find(|s| s.id == drag.base.id));
+        let mut span = held.unwrap_or(&drag.base).clone();
+        span.end += start - span.start;
+        span.start = start;
+        let span = self.options.fit(span, Keep::Whole);
+        let allowed = self.options.allowed(self.latest(), &span);
+        if allowed {
+            let draft = drag.draft.get_or_insert_with(|| self.latest().to_vec());
+            replace(draft, span);
+        }
+        self.drag = Some(drag);
+        allowed
     }
 
     /// Move the carried span, past the ones it may not overlap.

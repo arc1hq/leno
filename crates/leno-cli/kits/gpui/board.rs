@@ -122,8 +122,8 @@ impl Board {
         self
     }
 
-    /// `draw` gives the content of a card by its key. A button in there should
-    /// call `cx.stop_propagation()`, or the card opens as well.
+    /// `draw` gives the content of a card by its key. A control in
+    /// there that takes focus keeps its own presses.
     pub fn build<E: IntoElement>(
         self,
         model: &Model,
@@ -287,12 +287,14 @@ impl Board {
             .relative()
             .w_full()
             .rounded(px(self.radius()))
-            .p(px(t.metrics.board.padding));
+            .p(px(t.metrics.board.padding))
+            .when(self.rtl, Styled::text_right);
         let card = bar::key(card, t);
         let card = if selected {
             card.bg(t.pressed)
         } else if let Some(group) = lights {
-            let light = t.item_highlight;
+            // The shadow of the card would show through a clear fill.
+            let light = t.soft.blend(t.item_highlight);
             card.group_hover(group, move |s| s.bg(light))
         } else {
             card
@@ -311,11 +313,15 @@ impl Board {
         let held = parts.is_held(key);
         let gap = held && parts.is_dragging();
         let selected = parts.is_selected(key);
-        let disabled = self
+        let column = self
             .columns
             .iter()
-            .flat_map(|column| &column.cards)
-            .any(|card| card.key == *key && card.disabled);
+            .find(|column| column.cards.iter().any(|card| card.key == *key));
+        let disabled = column.is_some_and(|column| {
+            let mut cards = column.cards.iter();
+            cards.any(|card| card.key == *key && card.disabled)
+        });
+        let faded = disabled || self.disabled || column.is_some_and(|c| !parts.takes(&c.key));
         let over = || div().absolute().inset_0().rounded(px(self.radius()));
         let name = format!("{}-card-{key}", self.key);
         let group = SharedString::from(name.clone());
@@ -327,7 +333,9 @@ impl Board {
             .when(held, |el| {
                 el.shadow(elevation(t, SHADOW.popup_near, SHADOW.popup_far))
             })
-            .when(disabled, |el| el.opacity(DISABLED));
+            // A faded card would show its shadow through its fill.
+            .when(faded && !held, |el| el.shadow(Vec::new()))
+            .when(disabled && !self.disabled, |el| el.opacity(DISABLED));
         let ring = if ringed && parts.is_current(key) {
             Some(FOCUS.width)
         } else {
