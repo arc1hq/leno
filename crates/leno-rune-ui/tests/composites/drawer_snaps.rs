@@ -520,3 +520,20 @@ fn a_drawer_that_must_stay_settles_on_its_smallest_stop() {
     assert!(close(height(&rt), 120.0));
     assert_eq!(log(&mut rt), [PEEK]);
 }
+
+#[test]
+fn the_actions_stay_at_the_bottom_below_short_content() {
+    for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+        let mut rt = opened(|s| {
+            s.side = side;
+            s.rows = 2;
+        });
+        snap(&mut rt, FULL);
+        let [_, top, _, height] = rect(&rt, "places");
+        let [_, close_top, _, close_height] = rect(&rt, "places-close");
+        let below = top + height - close_top - close_height;
+        assert!((0.0..60.0).contains(&below), "{side:?} {below}");
+        let [_, row, _, row_height] = rect(&rt, "row-1");
+        assert!(close_top > row + row_height + 50.0, "{side:?}");
+    }
+}

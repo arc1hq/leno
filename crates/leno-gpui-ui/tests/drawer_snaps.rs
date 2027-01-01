@@ -581,3 +581,29 @@ fn a_drawer_that_must_stay_settles_on_its_smallest_stop(cx: &mut TestAppContext)
     assert!((height(cx) - 120.).abs() < 0.1);
     assert_eq!(log(&view, cx), [PEEK]);
 }
+
+#[gpui::test]
+fn the_actions_stay_at_the_bottom_below_short_content(cx: &mut TestAppContext) {
+    let (view, cx) = start(cx);
+    for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+        set(&view, cx, |v| {
+            v.side = side;
+            v.lines = 2;
+        });
+        show(&view, cx);
+        snap(&view, cx, FULL);
+        let (panel, actions) = (panel(cx), cx.debug_bounds("places-actions").unwrap());
+        // At the top the handle lies below the actions.
+        let end = if side == Side::Top {
+            cx.debug_bounds("places-handle").unwrap().top()
+        } else {
+            panel.bottom()
+        };
+        assert_eq!(actions.bottom(), end, "{side:?}");
+        let content = cx.debug_bounds("places-body").unwrap();
+        assert!(actions.top() > content.bottom() + px(50.), "{side:?}");
+        let popup = popup(&view, cx);
+        cx.update(|window, cx| popup.close(window, cx));
+        frame(cx, 2_000);
+    }
+}
