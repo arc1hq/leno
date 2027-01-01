@@ -1,6 +1,6 @@
 # Shared Rust behaviors
 
-This index maps UI SDK behaviors to Leno's public Rust types. Import the modules from `leno::behavior` unless the path starts with `util`. A behavior can map to several types when the interaction state and the data model have different owners.
+This index maps UI SDK behaviors to Leno's public Rust types. Import the modules from `leno::behavior` unless the path starts with `pattern` or `util`. A behavior can map to several types when the interaction state and the data model have different owners.
 
 ## Focus, popups and lists
 
@@ -16,6 +16,24 @@ This index maps UI SDK behaviors to Leno's public Rust types. Import the modules
 | createAsyncOptions | [async_options::AsyncOptions](src/behavior/async_options.rs) | Debounce queries, issue page requests, reject stale results and retry failures. |
 | createInlineEdit | [inline_edit::InlineEdit](src/behavior/inline_edit.rs) | Edit a draft, commit or cancel, and decide what happens on blur. |
 | createPreview | [preview::Preview](src/behavior/preview.rs) | Track a temporary value separately from the committed value. |
+
+Smaller parts of the same popups, lists and gestures have modules of their own.
+
+| UI SDK | Leno | Interaction |
+| --- | --- | --- |
+| createPopupLayer and createPopupPayload | [popup::Popup](src/behavior/popup.rs) and [handle::Handle](src/behavior/handle.rs) | Share one panel between triggers, each with its own content. |
+| initialFocusPlan | [focus::initial](src/behavior/focus.rs) | Choose where focus goes when a popup opens. |
+| layers and dismissal | [layer::Layers](src/behavior/layer.rs) | Let Escape and outside presses reach the innermost popup. |
+| createHoverIntent and safe-area | [hover::Hover](src/behavior/hover.rs) | Open on a resting pointer, and stay open on the way to the content. |
+| popup-hover-presets | [group::Group](src/behavior/group.rs) | Open the next tooltip at once while one is warm. |
+| presence | [presence::Presence](src/behavior/presence.rs) | Delay an entry, keep it long enough to read, and wait for the exit. |
+| createToastTimers | [auto_close::AutoClose](src/behavior/auto_close.rs) | Close after a delay that hover and focus pause. |
+| disclosure | [disclosure::Disclosure](src/behavior/disclosure.rs) | Open and close a section. |
+| collection | [collection::Collection](src/behavior/collection.rs) | Keep items in order, and know which can take focus. |
+| spatial | [spatial](src/behavior/spatial.rs) | Find the nearest item in a direction. |
+| createFilteredListbox | [filter](src/behavior/filter.rs) | Filter grouped options and choose the next highlight. |
+| The debounce in createAsyncOptions | [search::Search](src/behavior/search.rs) | Wait for a pause in typing, and keep the last results meanwhile. |
+| chips in Combobox | [chips](src/behavior/chips.rs) | Navigate and remove chips from a text field. |
 
 ## Text
 
@@ -53,6 +71,47 @@ This index maps UI SDK behaviors to Leno's public Rust types. Import the modules
 | createSpans | [spans::Spans](src/behavior/spans.rs) | Create, move, resize and stack intervals on tracks. |
 | createViewport | [viewport::Viewport](src/behavior/viewport.rs) | Pan, zoom, fit, reveal and map between canvas and screen coordinates. |
 | createConnect | [connect::Connect](src/behavior/connect.rs) | Link eligible ports by pointer or keyboard with snapping and cancellation. |
+
+## Patterns
+
+| UI SDK | Leno | Interaction |
+| --- | --- | --- |
+| Calendar | [pattern::calendar::Calendar](src/pattern/calendar.rs) | Pick one day, several days or a range from a grid of months, within limits. |
+| DateInput, TimeInput | [pattern::date_field::DateField](src/pattern/date_field.rs) | Type a date, a time or both one part at a time, and read pasted text. |
+| Carousel | [pattern::carousel::Pages](src/pattern/carousel.rs), [Track](src/pattern/carousel.rs) and [Autoplay](src/pattern/carousel.rs) | Divide slides into pages, turn and drag them, and play on until someone takes over. |
+| validateFiles, dragStatus, formatFileSize | [pattern::files::Rules](src/pattern/files.rs) | Decide which files a field takes, and say why it refuses the others. |
+| Pagination | [pattern::pagination::Pages](src/pattern/pagination.rs) | Choose the page numbers to show and where the gaps go. |
+| Rating | [pattern::rating::Rating](src/pattern/rating.rs) | Preview and pick a score in whole or half stars. |
+| Stepper | [pattern::stepper::Stepper](src/pattern/stepper.rs) | Decide which steps of a task people can go to. |
+| createViewport, createLasso, createMove, createResize and createConnect together | [pattern::canvas::Canvas](src/pattern/canvas.rs) | Send each press and key on an infinite surface to exactly one of them. |
+
+The other patterns follow the UI SDK component of the same name: [avatar](src/pattern/avatar.rs), [checkbox](src/pattern/checkbox.rs), [combobox](src/pattern/combobox.rs), [command](src/pattern/command.rs), [dialog](src/pattern/dialog.rs), [field](src/pattern/field.rs), [menu](src/pattern/menu.rs), [menubar](src/pattern/menubar.rs), [progress](src/pattern/progress.rs), [scroll_area](src/pattern/scroll_area.rs), [select](src/pattern/select.rs), [slider](src/pattern/slider.rs), [toast](src/pattern/toast.rs), [tooltip](src/pattern/tooltip.rs) and [tree](src/pattern/tree.rs). Four have another name there: [card](src/pattern/card.rs) is HoverCard, [number](src/pattern/number.rs) is NumberInput, [otp](src/pattern/otp.rs) is OTPInput, and [panes](src/pattern/panes.rs) is Resizable.
+
+## Utilities
+
+| UI SDK | Leno | Use |
+| --- | --- | --- |
+| parseColor, formatColor, convertColor, contrastRatio, namedColors | [util::color::Color](src/util/color.rs) | Read, convert and write colors, and keep a hue that no longer shows. |
+| addDays, addMonths, monthGrid, monthNames and the other date functions | [util::date](src/util/date.rs) | Calendar dates, times, months and their names in any language. |
+| fuzzyScore, fuzzyFilter | [util::fuzzy](src/util/fuzzy.rs) | Score and rank text against a query. |
+| matchRanges, matchSegments | [util::text_match](src/util/text_match.rs) | Find the matched parts of a label, to highlight them. |
+| rubberBand, projectDistance, sectorOf | [util::gesture](src/util/gesture.rs) | Resist a pull past the end, project a release and divide a circle. |
+
+`createUndoStack` and `createVelocityTracker` are in the tables above.
+
+## Not from UI SDK
+
+These modules are our own. Some build on the adapted ones above.
+
+| Leno | Interaction |
+| --- | --- |
+| [spans::board](src/behavior/spans/board.rs) | Hit testing, keys and announcements for a surface of spans. |
+| [pattern::board](src/pattern/board.rs) | Columns of cards to open, select and move. |
+| [pattern::table](src/pattern/table.rs) | The column that orders a table. |
+| [pattern::timeline](src/pattern/timeline.rs) | Headings and lines between dated events. |
+| [pattern::trigger_menu](src/pattern/trigger_menu.rs) | A trigger and the list of suggestions it opens. |
+| [pattern::week](src/pattern/week.rs) | Days side by side, with events that can run over midnight. |
+| [util::time](src/util/time.rs) | `Ms`, the time that the host passes in. |
 
 ## Host responsibilities
 

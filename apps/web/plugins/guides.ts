@@ -13,38 +13,66 @@ const groups: [title: string, names: string, namespace?: string][] = [
     "Lists and trees",
     "collection listbox filter search async_options chips inline_edit preview tree_collection",
   ],
+  ["Text", "trigger token_text"],
   ["Drag and drop", "drag hold auto_scroll reorder tree_reorder transfer"],
-  ["Movement", "movement resize area spans swipe swipe_actions"],
+  ["Movement", "movement resize area spans spans::board swipe swipe_actions snap_points wheel_picker"],
   [
     "Popups and timing",
     "popup popup_controller layer handle hover group presence auto_close disclosure",
   ],
   ["Canvas", "viewport connect"],
+  // These list every module that has a guide.
   ["Composed patterns", "", "pattern"],
   ["Utilities", "", "util"],
 ]
-const behaviors = groups.flatMap(([group, names]) =>
-  names.split(" ").filter(Boolean).map((module) => {
-    const file = module === "roving" ? "roving-focus" : module.replaceAll("_", "-")
-    const slug = ["roving", "selection", "popup"].includes(module) ? file : "behaviors/" + file
-    const path = "docs/" + file + ".md"
-    if (!read("src/behavior/" + module + ".rs").includes('include_str!("../../' + path + '")'))
-      throw Error("Missing Rust guide for " + module)
-    return { slug, group, module, markdown: read(path) }
+const folders: Record<string, string> = { behavior: "behaviors", pattern: "patterns", util: "utilities" }
+
+const modulesOf = (namespace: string) =>
+  [...read("src/" + namespace + ".rs").matchAll(/^pub mod (\w+);/gm)].map((match) => match[1]!)
+
+function behavior(group: string, namespace: string, module: string) {
+  const source = read("src/" + namespace + "/" + module.replaceAll("::", "/") + ".rs")
+  const file = source.match(/^#!\[doc = include_str!\("(?:\.\.\/)+docs\/([\w-]+)\.md"\)\]/m)?.[1]
+  if (!file) return
+  const slug = ["roving", "selection", "popup"].includes(module) ? file : folders[namespace] + "/" + file
+  return { slug, group, namespace, module, markdown: read("docs/" + file + ".md") }
+}
+
+const sources = groups.flatMap(([group, names, namespace = "behavior"]) =>
+  (names ? names.split(" ") : modulesOf(namespace)).flatMap((module) => {
+    const guide = behavior(group, namespace, module)
+    if (!guide && names) throw Error("Missing Rust guide for " + module)
+    return guide ?? []
   }),
 )
+const unlisted = modulesOf("behavior").filter((name) => sources.every(({ module }) => module !== name))
+if (unlisted.length) throw Error("Add these to a group in plugins/guides.ts: " + unlisted.join(", "))
+
+// Rustdoc links by the path of an item. Here they lead to its guide, or to the page of its module.
+function withoutRustPaths({ namespace, module, markdown }: (typeof sources)[number]) {
+  const parent = [namespace, ...module.split("::").slice(0, -1)].join("::")
+  return markdown.replace(/\]\((crate::[\w:]+|super)\)/g, (_, target: string) => {
+    const path = target === "super" ? parent : target.slice(7)
+    const guide = sources
+      .filter((item) => (path + "::").startsWith(item.namespace + "::" + item.module + "::"))
+      .sort((a, b) => b.module.length - a.module.length)[0]
+    return "](" + (guide ? "#" + guide.slug : "./api/leno/" + path.replaceAll("::", "/") + "/index.html") + ")"
+  })
+}
+const behaviors = sources.map((guide) => ({ ...guide, markdown: withoutRustPaths(guide) }))
 
 function behaviorIndex() {
   const lines = [
     "# All behaviors",
     "",
-    "Behaviors that need no renderer, with Rust examples and API references.",
+    "Behaviors, patterns and utilities that need no renderer, with Rust examples and API references.",
   ]
   for (const [group, items] of Map.groupBy(behaviors, (item) => item.group)) {
     lines.push("", "## " + group, "", "| Behavior | Function |", "| --- | --- |")
     for (const { slug, markdown } of items) {
       const [title, lead] = markdown.split("\n\n") as [string, string]
-      const summary = lead.split(/\.\s/)[0]!.replace(/\.$/, "").replaceAll("|", "\\|")
+      const plain = lead.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      const summary = plain.split(/\.\s/)[0]!.replace(/\.$/, "").replaceAll("|", "\\|")
       lines.push("| [" + title.slice(2) + "](#" + slug + ") | " + summary + ". |")
     }
   }
@@ -106,17 +134,12 @@ function withoutApi(markdown: string) {
 
 function reference(api: boolean) {
   const sections = groups.map(([title, names, namespace = "behavior"]) => {
-    const modules = [...read("src/" + namespace + ".rs").matchAll(/^pub mod (\w+);/gm)].map(
-      (match) => match[1]!,
-    )
-    const links = (names ? names.split(" ") : modules).map((name) => {
-      if (api) return "[`" + name + "`](./api/leno/" + namespace + "/" + name + "/index.html)"
-      const guide = namespace === "behavior" && behaviors.find(({ module }) => module === name)
+    const links = (names ? names.split(" ") : modulesOf(namespace)).map((name) => {
+      const path = namespace + "/" + name.replaceAll("::", "/")
+      if (api) return "[`" + name + "`](./api/leno/" + path + "/index.html)"
+      const guide = behaviors.find((item) => item.namespace === namespace && item.module === name)
       return guide ? "[`" + name + "`](#" + guide.slug + ")" : "`" + name + "`"
     })
-    const known = new Set(behaviors.map(({ module }) => module))
-    if (namespace === "behavior" && modules.length !== known.size)
-      throw Error("Unlisted behaviors: " + modules.filter((name) => !known.has(name)))
     return "## " + title + "\n\n" + links.join(" · ")
   })
   const text = readFile(site + "reference.md").replace(
@@ -150,7 +173,7 @@ export function guidePages(api: boolean): PageSource[] {
   const gpui = (path: string) => readFile("crates/leno-gpui-ui/" + path)
   const start = { group: "Getting started" }
   const core = { group: "Core SDK" }
-  const guides: { slug: string; group: string; markdown: string; module?: string }[] = [
+  const guides: { slug: string; group: string; markdown: string; module?: string; namespace?: string }[] = [
     { ...start, slug: "getting-started", markdown: readFile(site + "introduction.md") },
     { ...start, slug: "installation", markdown: installationGuide() },
     {

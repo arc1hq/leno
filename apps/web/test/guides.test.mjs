@@ -50,7 +50,7 @@ test("read the core guides, follow section links and open a generated API page",
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 320)
     if (!guide.module) continue
     await page.locator(".lab .items button").first().waitFor()
-    if (guide.slug.startsWith("behaviors/")) {
+    if (guide.slug.includes("/")) {
       const output = page.locator(".lab output")
       for (const button of await page.locator(".lab .items button").all()) {
         await button.click()

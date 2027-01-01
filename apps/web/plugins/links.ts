@@ -9,7 +9,7 @@ function resolve(target: string) {
   if (target.startsWith("./")) return target.slice(1)
   if (!target.startsWith("#")) return target
   const parts = target.slice(1).split("/")
-  const slug = parts.splice(0, parts[0] === "behaviors" ? 2 : 1).join("/")
+  const slug = parts.splice(0, /^(behaviors|patterns|utilities)$/.test(parts[0]!) ? 2 : 1).join("/")
   const gpui = slug === "styling" && parts[0] === "gpui"
   if (gpui) parts.shift()
   return guidePath(slug) + (gpui ? "?framework=gpui" : "") + (parts[0] ? "#" + parts[0] : "")

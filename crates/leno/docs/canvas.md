@@ -39,7 +39,7 @@ Handles are in front, then items from front to back. Leave out a press that a co
 
 ## Apply what people did
 
-A selection and a view are already in place when they arrive. Everything else is a proposal: change your data to accept it, or do nothing to refuse. Speak [`Reply::say`] once every proposal was accepted.
+A selection and a view are already in place when they arrive. Everything else is a proposal: change your data to accept it, or do nothing to refuse. Speak `Reply::say` once every proposal was accepted.
 
 ```rust
 use leno::pattern::canvas::{Arrow, Canvas, Change, Input, Item, Key, Modifiers, Scene};

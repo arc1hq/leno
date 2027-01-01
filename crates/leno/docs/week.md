@@ -1,3 +1,5 @@
+# Week
+
 Days side by side, with events that can run over midnight.
 
 The whole view is one long [track](crate::behavior::spans) of minutes that is folded into a column for each day, so an event from Monday night to Tuesday morning stays one event. Whole-day events lie on a track of their own. Both go on one [board](crate::behavior::spans::board).

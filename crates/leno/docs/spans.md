@@ -76,6 +76,6 @@ For owner approval, use `on_with`. Return `Decision::Apply` immediately, `Reject
 | `action` | Style a pending operation using its stable ID. |
 | `Effect::message` | Format a change announcement with a meaningful label. |
 
-[`board`] adds hit testing, arrow navigation and announcements on top, for a renderer binding.
+[`board`](crate::behavior::spans::board) adds hit testing, arrow navigation and announcements on top, for a renderer binding.
 
 Test an edit at each track boundary, a rejected overlap and the arrival of external values during a drag.

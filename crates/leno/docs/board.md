@@ -1,3 +1,5 @@
+# Board
+
 Columns of cards that people open, select and move by pointer or keyboard.
 
 A `Board` keeps the current card, the selection and the move in progress. The host keeps the lists. It passes them to `sync` before every draw, draws `lists`, and acts on the events that each call returns.

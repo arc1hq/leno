@@ -1,6 +1,9 @@
 mod canvas;
+mod dates;
 mod lists;
+mod patterns;
 mod pointer;
+mod text;
 mod timing;
 
 use wasm_bindgen::prelude::*;
@@ -31,6 +34,9 @@ impl Exercise {
             .or_else(|| canvas::example(module))
             .or_else(|| timing::example(module))
             .or_else(|| pointer::example(module))
+            .or_else(|| text::example(module))
+            .or_else(|| dates::example(module))
+            .or_else(|| patterns::example(module))
     }
 
     pub fn hint(&self) -> String {
