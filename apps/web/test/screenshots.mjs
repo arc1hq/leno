@@ -5,6 +5,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { components } from "../plugins/catalog.ts"
 import { setup, waitForPreview } from "./browser.mjs"
 
+// Usage: npm run screenshots, or SCREENSHOTS=button,drawer npm run screenshots for these alone.
+const only = process.env.SCREENSHOTS?.split(",")
+const wanted = components.filter(({ slug }) => !only || only.includes(slug))
+
 // These never hold still, even with reduced motion, so their images are kept for a person to check.
 const moving = ["skeleton", "spinner"]
 // These open under the pointer and close when it leaves.
@@ -27,6 +31,8 @@ async function openPreview(page, canvas, slug) {
   const { x, y, width, height } = await canvas.boundingBox()
   if (slug === "toast") return page.mouse.click(x + width / 2 - 30, y + height / 2)
   if (slug === "menubar") return page.mouse.click(x + width / 2 - 45, y + height / 2)
+  // The map of the drawer has its buttons at the top left.
+  if (slug === "drawer") return page.mouse.click(x + 120, y + 34)
   if (slug === "context-menu") return canvas.click({ button: "right" })
   if (!hovered.includes(slug)) return canvas.click()
   const closed = await canvas.screenshot()
@@ -99,7 +105,7 @@ for (const [variant, width, dark] of [
     await page.setViewportSize({ width, height: width > 768 ? 940 : 812 })
     await page.goto("http://leno.localhost/components/gpui/button")
     if (dark) await page.locator("#scheme").click()
-    for (const { slug, group } of components) {
+    for (const { slug, group } of wanted) {
       // A pointer that rests where the next trigger appears opens it too early.
       await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
@@ -136,7 +142,7 @@ for (const [variant, width, dark] of [
     await page.goto("http://leno.localhost/components/rune/button")
     if (dark) await page.locator("#scheme").click()
     await tree.getByRole("button").waitFor({ state: "attached" })
-    for (const { slug, group } of components) {
+    for (const { slug, group } of wanted) {
       // A pointer that rests where the next trigger appears opens it too early.
       await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
