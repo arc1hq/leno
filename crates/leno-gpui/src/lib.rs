@@ -3,6 +3,7 @@
 pub use leno::{
     Ms, Reason, Side, Status,
     pattern::{avatar, field, progress},
+    util::color,
 };
 
 pub mod area;
@@ -12,6 +13,7 @@ pub mod command;
 pub mod disclosure;
 pub mod gauge;
 pub mod hover_card;
+pub mod inline_edit;
 pub mod input;
 pub mod listbox;
 pub mod menu;
