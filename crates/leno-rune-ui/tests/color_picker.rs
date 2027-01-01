@@ -383,3 +383,56 @@ fn escape_settles_the_picker_before_it_closes_a_popover() {
     assert!(!open(&app));
     assert_eq!(app.0.presented_focus_key(), Some("panel-trigger"));
 }
+
+#[test]
+fn a_gray_typed_as_oklch_keeps_the_hue() {
+    let mut app = Test::new(|_| {});
+    let hue = app.color().hue();
+    app.click("fill-text");
+    for (typed, hex) in [
+        ("oklch(0.7 0 0)", "#9e9e9e"),
+        ("oklch(0 0.1 30)", "#000000"),
+        ("oklch(1 0.2 30)", "#ffffff"),
+    ] {
+        app.replace(typed);
+        app.key(Key::Enter);
+        assert_eq!(app.hex(), hex);
+        assert!((app.color().hue() - hue).abs() < 0.001, "{typed}");
+    }
+}
+
+#[test]
+fn saving_each_step_of_a_drag_in_8_bits_does_not_move_the_hue() {
+    let mut app = Test::new(|_| {});
+    let hue = app.color().hue();
+    let at = app.within("fill-area", 0.5, 0.5);
+    app.down(at);
+    for y in [0.9, 0.97, 0.99, 1.0, 0.99, 0.97, 0.5] {
+        app.drag(app.within("fill-area", 0.1, y));
+        app.0.update(|s: &mut App, _| {
+            let saved = s.model.color().to_packed();
+            s.model.set(Color::packed(saved));
+        });
+        app.0.frame(0.0);
+        assert!((app.color().hue() - hue).abs() < 0.001, "{y}");
+    }
+    app.up(at);
+}
+
+#[test]
+fn a_picker_disabled_during_a_drag_works_again_later() {
+    let mut app = Test::new(|_| {});
+    let at = app.within("fill-area", 0.3, 0.5);
+    app.down(at);
+    app.0.update(|s: &mut App, _| s.disabled = true);
+    app.0.frame(0.0);
+    app.up(at);
+    app.0.update(|s: &mut App, _| s.disabled = false);
+    app.0.frame(0.0);
+    let before = app.color();
+    app.0
+        .update(|_: &mut App, tx| tx.focus("fill-area-thumb", true));
+    app.0.frame(0.0);
+    app.key(Key::Left);
+    assert!(app.color().saturation() < before.saturation(), "keys work");
+}

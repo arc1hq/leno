@@ -15,7 +15,7 @@ assert_eq!(gray.format(Format::Hex), "#f6f6f6");
 assert_eq!(gray.with_saturation(blue.saturation()), blue);
 ```
 
-Text holds no such memory. Pass the last color to `keeping` after reading a new one.
+Text holds no such memory, and neither does a color saved as `#rrggbb`. Pass the last color to `keeping` after reading a new one.
 
 ```rust
 use leno::util::color::Color;

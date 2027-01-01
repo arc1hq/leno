@@ -14,6 +14,9 @@ use convert::{oklch_to_rgb, rgb_to_oklch, to_linear};
 
 const TURN: f32 = 360.0;
 
+/// Channels this close are equal. Converting a gray leaves them slightly apart.
+const EVEN: f32 = 1e-5;
+
 /// An sRGB color held as hue, saturation, brightness and opacity. Hue is in
 /// degrees, and the others go from 0 to 1.
 ///
@@ -80,7 +83,7 @@ impl Color {
         let [red, green, blue] = channels.map(unit);
         let most = red.max(green).max(blue);
         let range = most - red.min(green).min(blue);
-        if range <= 0.0 {
+        if range <= EVEN {
             return Self {
                 brightness: most,
                 ..Self::BLACK
@@ -182,15 +185,22 @@ impl Color {
         }
     }
 
-    /// Take the hue of `last` where this color shows none, and its saturation
-    /// where this one is black. Use it on a color that was read from text.
+    /// Take the hue of `last` where this color shows none, its saturation where
+    /// this one is black, and all but its opacity where both look the same. Use
+    /// it on a color that was read from text or saved with 8 bits a channel.
     #[must_use]
     pub fn keeping(self, last: Self) -> Self {
-        let black = self.brightness <= 0.0;
-        let gray = black || self.saturation <= 0.0;
+        let packed = self.to_packed();
+        if packed == last.to_packed() {
+            return last.with_alpha(self.alpha);
+        }
+        let [_, red, green, blue] = packed.to_be_bytes();
+        if red != green || green != blue {
+            return self;
+        }
         Self {
-            hue: if gray { last.hue } else { self.hue },
-            saturation: if black {
+            hue: last.hue,
+            saturation: if packed == 0 {
                 last.saturation
             } else {
                 self.saturation
