@@ -1,7 +1,7 @@
 use leno::Reason;
 use leno::behavior::hover::Part;
 use leno::behavior::popup_controller::{FocusLocation, Interaction, Preset};
-use rune::{El, Transition, col, el};
+use rune::{El, Transition, Tx, col, el};
 
 use super::Popup;
 use crate::overlay;
@@ -55,6 +55,27 @@ impl Popup {
             .modal_tx(!alert, move |s: &mut S, tx| {
                 bind(s).close(Reason::OutsidePress, tx);
             })
+    }
+
+    /// [`Self::modal`] for a panel that is modal only at times.
+    pub(crate) fn sheet<S: 'static>(
+        &self,
+        element: El,
+        modal: bool,
+        escape: impl Fn(&mut S, &mut Tx) + 'static,
+        outside: impl Fn(&mut S, &mut Tx) + 'static,
+    ) -> El {
+        let alert = self.preset == Preset::AlertDialog;
+        let element = element
+            .key(&self.id)
+            .on_escape(escape)
+            .role(if alert { "alertdialog" } else { "dialog" })
+            .focus_return(&self.anchor);
+        if modal {
+            element.modal_tx(!alert, outside)
+        } else {
+            element
+        }
     }
 
     /// A column that covers the window behind a dialog that moves by `transition`.

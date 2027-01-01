@@ -48,6 +48,10 @@ impl Spring {
         self.state.position
     }
 
+    pub fn is_at_rest(&self) -> bool {
+        self.at.is_none()
+    }
+
     /// Advance to `now`, then follow `target`. `seconds` is the spring's
     /// perceptual duration, and zero skips the motion. Returns whether another
     /// frame is needed.

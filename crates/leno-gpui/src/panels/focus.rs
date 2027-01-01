@@ -58,6 +58,9 @@ impl Popup {
         {
             return;
         }
+        if self.is_page_usable() {
+            return;
+        }
         if self.is_modal() {
             self.focus_initial(window, cx);
         } else if !self.trigger_focus().is_focused(window) {
@@ -128,6 +131,10 @@ impl Popup {
 
     pub(super) fn restore_focus(&self, window: &mut Window, cx: &mut App) {
         let previous = self.0.previous.take();
+        // The page behind was usable, and focus already moved on there.
+        if self.0.rest.is_clear() && window.focused(cx).is_some() && !self.has_focus(window, cx) {
+            return;
+        }
         if self.reason() != Reason::FocusOut {
             let target = previous
                 .as_ref()
@@ -146,7 +153,7 @@ impl Popup {
         let modifiers = event.keystroke.modifiers;
         match event.keystroke.key.as_str() {
             "escape" if !modifiers.modified() => {
-                if !is_held(event, cx) {
+                if !is_held(event, cx) && !self.cancel_hold(window) {
                     self.interact(Interaction::Escape, window, cx);
                 }
             }
@@ -167,6 +174,9 @@ impl Popup {
         };
         step(window, cx);
         if self.0.scope.contains_focused(window, cx) {
+            return;
+        }
+        if self.is_page_usable() {
             return;
         }
         if !self.is_modal() {

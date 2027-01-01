@@ -8,7 +8,12 @@ use leno::{
     pattern::dialog::{Part, Press, Rules},
 };
 
-use super::{Popup, slide::Slider, source};
+use super::{
+    Popup,
+    slide::Slider,
+    snaps::{Sheet, Snaps},
+    source,
+};
 use crate::{
     choices::{Status, button},
     cover::is_covered,
@@ -77,6 +82,7 @@ pub struct Surface {
     exit: f32,
     top: Option<f32>,
     edge: Option<Side>,
+    snaps: Option<Snaps>,
 }
 
 impl Surface {
@@ -88,6 +94,7 @@ impl Surface {
             exit: 0.,
             top: None,
             edge: None,
+            snaps: None,
         }
     }
 
@@ -103,6 +110,16 @@ impl Surface {
     /// [`Popup::drag_area`].
     pub fn edge(mut self, side: Side) -> Self {
         self.edge = Some(side);
+        self
+    }
+
+    /// Let a panel on an edge rest at several sizes. It is laid out at the size
+    /// it shows, so its body must fill the height of a panel at the top or
+    /// bottom and the width of one at the sides. Parts that do not fit at the
+    /// smallest size should scroll or be cut off. Add a
+    /// [`Popup::snap_handle`] for the keyboard.
+    pub fn snaps(mut self, snaps: Snaps) -> Self {
+        self.snaps = Some(snaps);
         self
     }
 
@@ -198,13 +215,22 @@ impl Popup {
         cx: &mut App,
     ) -> Option<Deferred> {
         let open = self.is_open();
-        if !open && !self.0.fade.visible() && !self.0.slide.visible() {
+        if !open && !self.0.fade.visible() && !self.0.slide.visible() && !self.0.rest.visible() {
             return None;
         }
-        let surface = surface(window);
+        let mut surface = surface(window);
         let duration = if open { surface.enter } else { surface.exit };
+        let edge = surface.edge.filter(|_| self.is_modal());
+        let snaps = surface.snaps.take().filter(|_| edge.is_some());
+        let sized = snaps.is_some();
+        self.0.rest.set(edge.unwrap_or_default(), snaps);
         // A panel on an edge moves by this share instead.
-        let opacity = match surface.edge.filter(|_| self.is_modal()) {
+        let opacity = match edge {
+            Some(_) if sized => {
+                self.0.slide.reset();
+                // Its size is known once it is measured.
+                f32::from(open || self.0.rest.visible())
+            }
             Some(side) => self.0.slide.step(open, side, duration, window, cx),
             None => self.0.fade.step(open, duration, window, cx),
         };
@@ -240,7 +266,8 @@ impl Popup {
                 (None, Some(share)) => Place::Top(share),
                 (None, None) => Place::Middle,
             };
-            self.modal(panel, surface.backdrop, place, opacity, window)
+            let motion = sized.then_some((open, duration));
+            self.modal(panel, surface.backdrop, place, opacity, motion, window)
         } else {
             let target = self.0.bounds.get();
             if target.is_empty() {
@@ -275,34 +302,25 @@ impl Popup {
         backdrop: Div,
         place: Place,
         opacity: f32,
+        snaps: Option<(bool, f32)>,
         window: &Window,
     ) -> Anchored {
-        let popup = self.clone();
         let size = window.viewport_size();
-        let backdrop = backdrop
-            .id(format!("{}-backdrop", self.id()))
-            .absolute()
-            .inset_0()
-            .occlude()
-            .on_click(move |_, window, cx| {
-                let rules = if popup.is_alert() {
-                    Rules::alert()
-                } else {
-                    Rules::dialog()
-                };
-                let press = Press {
-                    primary: true,
-                    began: Part::Backdrop,
-                    ended: Part::Backdrop,
-                };
-                if rules
-                    .backdrop_press(press, popup.is_top(window, cx))
-                    .is_some()
-                {
-                    popup.outside(Outside::Release, window, cx);
-                }
-            });
         let layer = div().flex().w(size.width).h(size.height);
+        if let Some((open, seconds)) = snaps {
+            let sheet = Sheet {
+                popup: self.clone(),
+                panel: panel.into_any_element(),
+                backdrop: Some(backdrop),
+                drawn: None,
+                open,
+                seconds,
+            };
+            return anchored()
+                .position(point(px(0.), px(0.)))
+                .child(layer.overflow_hidden().child(sheet));
+        }
+        let backdrop = self.backdrop(backdrop);
         let layer = match place {
             Place::Middle => layer.items_center().justify_center(),
             Place::Top(share) => layer.items_start().justify_center().pt(size.height * share),
@@ -327,6 +345,34 @@ impl Popup {
             }
         };
         anchored().position(point(px(0.), px(0.))).child(layer)
+    }
+
+    /// Keep the pointer off the page, and close on a press.
+    pub(super) fn backdrop(&self, backdrop: Div) -> Stateful<Div> {
+        let popup = self.clone();
+        backdrop
+            .id(format!("{}-backdrop", self.id()))
+            .absolute()
+            .inset_0()
+            .occlude()
+            .on_click(move |_, window, cx| {
+                let rules = if popup.is_alert() {
+                    Rules::alert()
+                } else {
+                    Rules::dialog()
+                };
+                let press = Press {
+                    primary: true,
+                    began: Part::Backdrop,
+                    ended: Part::Backdrop,
+                };
+                if rules
+                    .backdrop_press(press, popup.is_top(window, cx))
+                    .is_some()
+                {
+                    popup.outside(Outside::Release, window, cx);
+                }
+            })
     }
 
     fn outside(&self, phase: Outside, window: &mut Window, cx: &mut App) {

@@ -173,3 +173,5 @@ pub mod tree {}
 pub mod trigger_menu {}
 #[doc = include_str!("../docs/examples/week-view.md")]
 pub mod week_view {}
+#[doc = include_str!("../docs/examples/wheel-picker.md")]
+pub mod wheel_picker {}

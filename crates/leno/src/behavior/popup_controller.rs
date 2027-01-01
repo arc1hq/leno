@@ -286,6 +286,10 @@ impl<K: Clone + PartialEq, P: Clone + PartialEq, R: Clone> PopupController<K, P,
         self.options.dismissible = dismissible;
     }
 
+    pub fn is_dismissible(&self) -> bool {
+        self.options.dismissible
+    }
+
     pub fn policy(&self) -> LayerPolicy {
         let preset = self.options.preset;
         let modal = self

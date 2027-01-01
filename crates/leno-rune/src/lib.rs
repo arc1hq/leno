@@ -66,3 +66,4 @@ pub mod viewport;
 mod gesture;
 
 pub use gesture::Proposal;
+pub mod wheel_picker;

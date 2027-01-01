@@ -55,6 +55,11 @@ impl Slide {
         self.spring.get().value() > 0.
     }
 
+    pub fn reset(&self) {
+        self.let_go();
+        self.spring.set(Spring::new(0.));
+    }
+
     pub fn let_go(&self) {
         self.grab.take();
     }
@@ -97,8 +102,13 @@ impl Slide {
 }
 
 impl Popup {
+    fn is_dragging(&self) -> bool {
+        self.0.slide.grab.borrow().is_some() || self.0.rest.is_held()
+    }
+
     /// Let a drag on this part of an edge panel move the panel, and close it
-    /// past half way or on a flick. The keyboard has Escape and the panel's own
+    /// past half way or on a flick. With [`Snaps`](super::Snaps) it also rests
+    /// at their sizes. The keyboard has Escape and the panel's own
     /// actions.
     pub fn drag_area(&self, part: Stateful<Div>) -> Stateful<Div> {
         let popup = self.clone();
@@ -129,6 +139,10 @@ impl Popup {
         if !self.is_open() {
             return false;
         }
+        if self.0.rest.active() {
+            self.hold(at, touch, cx);
+            return true;
+        }
         let slide = &self.0.slide;
         let mut swipe = Swipe::new(&[slide.side.get().into()]).extent(slide.extent.get());
         swipe.on(swipe::Input::Down { now: Ms::ZERO });
@@ -143,6 +157,9 @@ impl Popup {
     }
 
     fn drag(&self, at: Option<Point<Pixels>>, window: &mut Window, cx: &mut App) {
+        if self.haul(at, window, cx) {
+            return;
+        }
         let slide = &self.0.slide;
         let now = cx.background_executor().now();
         let Some((release, touch)) = slide.grab.borrow_mut().as_mut().map(|grab| {
@@ -177,10 +194,10 @@ impl Popup {
     }
 
     /// Follow a drag anywhere, including outside the window.
-    fn follow(&self, window: &mut Window) {
+    pub(super) fn follow(&self, window: &mut Window) {
         let popup = self.clone();
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase == DispatchPhase::Capture && popup.0.slide.grab.borrow().is_some() {
+            if phase == DispatchPhase::Capture && popup.is_dragging() {
                 popup.drag(event.dragging().then_some(event.position), window, cx);
             }
         });
@@ -200,6 +217,7 @@ impl Popup {
                 TouchPhase::Moved => popup.drag(Some(event.position), window, cx),
                 TouchPhase::Ended => popup.drag(None, window, cx),
                 TouchPhase::Cancelled => {
+                    popup.cancel_hold(window);
                     popup.0.slide.let_go();
                     window.refresh();
                 }

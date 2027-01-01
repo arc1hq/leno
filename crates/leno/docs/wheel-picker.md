@@ -45,6 +45,8 @@ assert_eq!(effects, [Effect::Commit(1)]);
 
 Update the value on `Select`, and save or announce it on `Commit`. A wheel under a hand selects each option it passes. With reduced motion, call `set_animated(false)`.
 
+A renderer with its own springs needs no `Tick`. Draw the options `on_the_way` once, and move them with a critically damped spring that has the `to`, `speed` and `response` of `turn`.
+
 ## Route every input
 
 | Input | When |
@@ -54,6 +56,16 @@ Update the value on `Select`, and save or announce it on `Commit`. A wheel under
 | `Key` | `Next` and `Previous` for the arrows along the wheel, also `First`, `Last`, `PageUp` and `PageDown`. Disabled options are skipped. |
 | `Pick` | An accessibility action or typeahead names an option. |
 | `Cancel` | Escape during a drag. The option from before the press returns. |
+
+`Typed` finds the option for a typed character. A 9 finds “09”, and so does 0 followed by 9.
+
+```rust
+use leno::Ms;
+use leno::behavior::wheel_picker::Typed;
+
+let labels = ["00", "03", "06", "09"].map(Some);
+assert_eq!(Typed::default().key('9', Ms(0), &labels, Some(0)), Some(3));
+```
 
 Pass pointer moves from anywhere in the window while the wheel is pressed.
 

@@ -33,9 +33,13 @@ pub enum SnapPoint {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Room {
     pub available: f32,
-    /// The size the panel takes by itself. No stop is larger. Infinite while it
-    /// is not measured, which leaves [`SnapPoint::Content`] out.
+    /// The size the panel takes by itself. Infinite while it is not measured,
+    /// which leaves [`SnapPoint::Content`] out.
     pub content: f32,
+    /// The largest size a stop can have, such as the available space less a gap
+    /// that shows the page. Pass `content` too, with `min`, for a panel that
+    /// should not outgrow its content.
+    pub limit: f32,
 }
 
 impl SnapPoint {
@@ -45,11 +49,11 @@ impl SnapPoint {
             SnapPoint::Points(points) => points,
             SnapPoint::Content => room.content,
         };
-        // `min` would turn an unusable point into the content's size.
-        if extent.is_nan() {
-            extent
+        // `min` would turn an unusable point into the largest size.
+        if extent.is_finite() {
+            extent.min(room.limit)
         } else {
-            extent.min(room.content)
+            f32::NAN
         }
     }
 }
@@ -171,6 +175,30 @@ impl Stops {
             Step::First => 0,
             Step::Last => last,
         })
+    }
+
+    /// The stop closest to a size, for a panel whose snap point is gone.
+    pub fn nearest(&self, extent: f32) -> Option<usize> {
+        let near = |(_, a): &(usize, &Stop), (_, b): &(usize, &Stop)| {
+            let (a, b) = ((a.extent - extent).abs(), (b.extent - extent).abs());
+            a.total_cmp(&b)
+        };
+        self.0.iter().enumerate().min_by(near).map(|(at, _)| at)
+    }
+
+    /// How dark the backdrop is behind a panel that shows `extent`, from 0 to 1.
+    /// It reaches 1 at the smallest stop. With `clear`, the largest stop that
+    /// keeps the page usable, it starts there and reaches 1 at the next one.
+    pub fn shade(&self, extent: f32, clear: Option<usize>) -> f32 {
+        let size = |at: usize| self.get(at).map(|stop| stop.extent);
+        let (from, to) = match clear {
+            Some(at) => (size(at), at.checked_add(1).and_then(size)),
+            None => (Some(0.0), size(0)),
+        };
+        match (from, to) {
+            (Some(from), Some(to)) => ((extent - from) / (to - from)).clamp(0.0, 1.0),
+            _ => 0.0,
+        }
     }
 
     fn ends(&self) -> Option<(f32, f32)> {

@@ -7,15 +7,16 @@ use super::button::{ButtonKind, trigger_row};
 use super::controls::Controls;
 use super::popup::{RING, description, elevated};
 use super::style::{Part, Theme, label, restyle, spring, transition};
-use super::theme::{Density, SHADOW, SPACE, TYPE};
+use super::theme::{Density, FOCUS, SHADOW, SPACE, TYPE};
 use rune::{Cursor, Edge, El, ScrollSpec, Transition, col, el, row};
 
-pub use leno_rune::drawer::{Drawer as Model, Side};
+pub use leno_rune::drawer::{Drawer as Model, Side, SnapPoint, Snaps};
 
 /// How far the surface reaches past the window's edge, for a drag away from it.
 const BLEED: f32 = 48.0;
 
-/// Create the model of a [`Drawer`], initially focused on close.
+/// Create the model of a [`Drawer`], initially focused on close, or on the
+/// handle with [`Drawer::snaps`].
 pub fn model(id: impl Into<String>) -> Model {
     let model = Model::new(id);
     let close = format!("{}-close", model.id());
@@ -32,6 +33,7 @@ pub struct Drawer<'a> {
     description: &'a str,
     close: &'a str,
     side: Side,
+    snaps: Option<Snaps>,
     disabled: bool,
     leading: Option<El>,
     content: Option<El>,
@@ -57,6 +59,7 @@ impl<'a> Drawer<'a> {
             description,
             close,
             side: Side::Bottom,
+            snaps: None,
             disabled: false,
             leading: None,
             content: None,
@@ -70,6 +73,15 @@ impl<'a> Drawer<'a> {
     /// The edge it slides from. The left and right stay put in right-to-left layouts.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
+        self
+    }
+
+    /// Let the drawer rest at several sizes. Its handle then takes focus and
+    /// resizes it with the arrow keys, and dragging the content by touch moves
+    /// it once the content is at its start. [`SnapPoint::Content`] is the usual
+    /// width on the left and right.
+    pub fn snaps(mut self, snaps: Snaps) -> Self {
+        self.snaps = Some(snaps);
         self
     }
 
@@ -120,7 +132,7 @@ impl<'a> Drawer<'a> {
         self
     }
 
-    /// Restyle the grab handle of a top or bottom drawer.
+    /// Restyle the grab handle of a drawer at the top or bottom or with snap points.
     pub fn style_handle(mut self, style: Part<'a>) -> Self {
         self.handle = Some(style);
         self
@@ -136,6 +148,17 @@ impl<'a> Drawer<'a> {
         bind: impl Fn(&mut S) -> &mut Model + Clone + 'static,
     ) -> El {
         let t = self.theme;
+        let m = t.metrics.drawer;
+        let snapping = self.snaps.is_some();
+        let snaps = self.snaps.take().map(|snaps| {
+            let snaps = snaps.gap(m.room);
+            if self.upright() {
+                snaps
+            } else {
+                snaps.content(m.width)
+            }
+        });
+        model.set_snaps(self.side, snaps);
         let mut button = trigger_row(&t, self.disabled);
         if let Some(glyph) = self.leading.take() {
             button = button.child(glyph);
@@ -147,7 +170,6 @@ impl<'a> Drawer<'a> {
         if !model.is_open() {
             return root;
         }
-        let m = t.metrics.drawer;
         let scale = t.motion_scale();
         let back = spring(m.enter, scale);
         let scrim = el().fill(t.scrim).live_opacity(model.shade().smooth(back));
@@ -156,8 +178,13 @@ impl<'a> Drawer<'a> {
         let clear = if self.upright() { m.room } else { 0.0 };
         let side = self.side;
         let panel = self
-            .panel(model, bind.clone())
+            .panel(model, snapping, bind.clone())
             .live_offset(model.offset().smooth(back));
+        let panel = match (snapping, self.upright()) {
+            (false, _) => panel,
+            (true, true) => panel.live_height(model.size().smooth(back)),
+            (true, false) => panel.live_width(model.size().smooth(back)),
+        };
         root.child(model.backdrop(scrim, fade)).child(model.surface(
             panel,
             (side, clear),
@@ -218,24 +245,33 @@ impl<'a> Drawer<'a> {
     }
 
     fn grip(&self) -> El {
-        let [w, h] = self.theme.metrics.drawer.handle;
-        let pill = el().size(w, h).radius(h / 2.0).fill(self.theme.pressed);
-        let strip = row()
-            .w_full()
-            .h(h * 3.0)
-            .justify_center()
-            .cursor(Cursor::Grab)
-            .a11y_hidden();
+        let [long, thick] = self.theme.metrics.drawer.handle;
+        let pill = el().radius(thick / 2.0).fill(self.theme.pressed);
+        let strip = if self.upright() {
+            row().w_full().h(thick * 3.0).justify_center()
+        } else {
+            row().h_full().w(thick * 3.0).items_center()
+        };
+        let pill = if self.upright() {
+            pill.size(long, thick)
+        } else {
+            pill.size(thick, long)
+        };
         match self.side {
             Side::Bottom => strip.items_end(),
-            Side::Top | Side::Left | Side::Right => strip.items_start(),
+            Side::Top => strip.items_start(),
+            Side::Left => strip.justify_start(),
+            Side::Right => strip.justify_end(),
         }
+        .dir(rune::Direction::Ltr)
+        .cursor(Cursor::Grab)
         .child(restyle(pill, self.handle))
     }
 
     fn panel<S: 'static>(
         &mut self,
         model: &Model,
+        snapping: bool,
         bind: impl Fn(&mut S) -> &mut Model + Clone + 'static,
     ) -> El {
         let t = self.theme;
@@ -257,20 +293,24 @@ impl<'a> Drawer<'a> {
             .child(popup.title(title).w_full())
             .child(popup.description(description(self.description, &t, room)));
         let header = model.grab(header, self.side, bind.clone());
-        let mut body = col()
-            .key(format!("{id}-body"))
-            .w_full()
-            .min_h(0.0)
-            .shrink()
-            .px(m.padding)
-            .py(RING)
-            .scroll(ScrollSpec::default());
-        if !self.upright() {
+        let mut body = col().key(format!("{id}-body")).w_full().min_h(0.0).shrink();
+        if snapping || !self.upright() {
             body = body.grow(1.0);
         }
-        if let Some(content) = self.content.take() {
-            body = body.child(content);
-        }
+        body = if snapping {
+            // It measures the content, also while less of it shows.
+            let content = col().w_full().px(m.padding).py(RING);
+            let content = content.children(self.content.take());
+            // Rune warns about a scroll area that a small drawer leaves no room.
+            let body = body.min_h(1.0);
+            let content = model.snap_part(content, format!("{id}-content"), bind.clone());
+            model.snap_scroll(body.child(content))
+        } else {
+            body.px(m.padding)
+                .py(RING)
+                .scroll(ScrollSpec::default())
+                .children(self.content.take())
+        };
         let close = Controls::new(t)
             .button_face(&format!("{id}-close"), self.close, ButtonKind::Primary)
             .center()
@@ -284,24 +324,75 @@ impl<'a> Drawer<'a> {
             .pt(m.padding - RING)
             .child(model.close_button(close, bind.clone()))
             .children(std::mem::take(&mut self.actions));
-        let grip = self
-            .upright()
-            .then(|| model.grab(self.grip().key(format!("{id}-handle")), self.side, bind));
-        let mut panel = col().child(self.ground());
-        panel = match (self.side, grip) {
-            (Side::Bottom, Some(grip)) => {
-                panel.child(grip).child(header).child(body).child(actions)
+        let panel = if snapping {
+            let header = model.snap_part(header, format!("{id}-header"), bind.clone());
+            let actions = model.snap_part(actions, format!("{id}-actions"), bind.clone());
+            let grip = self.grip().label(self.title);
+            let grip = model
+                .snap_handle(grip, bind.clone())
+                .focus_ring(FOCUS.width, 0.0, t.focus);
+            self.snapping(model, (grip, header, body, actions), bind)
+        } else {
+            let grip = self.upright().then(|| {
+                let grip = self.grip().a11y_hidden().key(format!("{id}-handle"));
+                model.grab(grip, self.side, bind)
+            });
+            let panel = col().child(self.ground());
+            match (self.side, grip) {
+                (Side::Bottom, Some(grip)) => {
+                    panel.child(grip).child(header).child(body).child(actions)
+                }
+                (Side::Top | Side::Left | Side::Right | Side::Bottom, grip) => panel
+                    .child(header)
+                    .child(body)
+                    .child(actions)
+                    .children(grip),
             }
-            (Side::Top | Side::Left | Side::Right | Side::Bottom, grip) => panel
-                .child(header)
-                .child(body)
-                .child(actions)
-                .children(grip),
         };
-        if !self.upright() {
-            panel = panel.w(m.width).max_w_frac(m.share);
-        }
+        let panel = if self.upright() || snapping {
+            panel
+        } else {
+            panel.w(m.width).max_w_frac(m.share)
+        };
         restyle(popup.described(popup.labelled(panel)), self.panel)
+    }
+
+    /// Cuts off what does not fit, so that the handle stays in view.
+    fn snapping<S: 'static>(
+        &self,
+        model: &Model,
+        (grip, header, body, actions): (El, El, El, El),
+        bind: impl Fn(&mut S) -> &mut Model + 'static,
+    ) -> El {
+        let rest = col()
+            .key(format!("{}-parts", model.id()))
+            .grow(1.0)
+            .shrink()
+            .min_h(0.0)
+            .min_w(0.0)
+            .clip_rounded(0.0)
+            .child(header)
+            .child(body)
+            .child(actions);
+        if self.upright() {
+            let panel = col().child(self.ground());
+            let grip = col().w_full().child(grip);
+            let grip = model.snap_part(grip, format!("{}-grip", model.id()), bind);
+            let rest = rest.w_full();
+            return if self.side == Side::Top {
+                panel.child(rest).child(grip)
+            } else {
+                panel.child(grip).child(rest)
+            };
+        }
+        // The sides are physical, and the text keeps its direction.
+        let (rest, grip) = (rest.h_full().unmirrored(), grip.unmirrored());
+        let panel = row().child(self.ground());
+        if self.side == Side::Left {
+            panel.child(rest).child(grip)
+        } else {
+            panel.child(grip).child(rest)
+        }
     }
 }
 

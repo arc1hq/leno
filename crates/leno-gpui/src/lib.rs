@@ -48,6 +48,7 @@ pub mod transfer;
 pub mod tree;
 pub mod trigger_menu;
 pub mod viewport;
+pub mod wheel_picker;
 
 mod announcer;
 mod cover;
