@@ -45,3 +45,7 @@ impl Render for Editor {
 ```
 
 Items of one group follow each other. `keys` only draws a shortcut. To keep the palette in the page, build the `Command` itself. `Event::Back` reports Backspace in an empty field, for palettes with pages.
+
+### Items from a server
+
+Hand an `AsyncOptions` to the model's `set_source`, as Combobox shows, and build the items from what it holds. `loading`, `failed` and `results` set the words.

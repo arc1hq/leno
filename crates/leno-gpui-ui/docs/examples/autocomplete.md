@@ -34,3 +34,5 @@ impl Render for Profile {
 ```
 
 The list stays closed without matches. Set `empty` to show a message instead.
+
+To load suggestions from a server, see Combobox. Hand an `AsyncOptions` to the model's `set_source`, and set `loading` and `failed` the same way.

@@ -92,3 +92,7 @@ fn list(files: &Files) -> El {
 
 let _ = list(&Files::default());
 ```
+
+### Items from a server
+
+Pass an `AsyncOptions` to the model's `poll`, as Combobox shows, and build the items from what it holds. `loading`, `failed` and `results` set the words.
