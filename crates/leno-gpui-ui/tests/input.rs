@@ -155,3 +155,44 @@ fn focus_border_overrides_hover_until_blur(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(painted(cx, t.field_edge));
 }
+
+struct Search(Entity<Editor>);
+
+impl Render for Search {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(220.)).p(px(8.)).child(
+            Input::new("search", "Search")
+                .style_box(|style| style.rounded(px(12.)))
+                .build(theme(true), &self.0, window, cx),
+        )
+    }
+}
+
+#[gpui::test]
+fn the_halo_goes_around_the_corners_and_leaves_the_field_alone(cx: &mut TestAppContext) {
+    let (view, cx) =
+        cx.add_window_view(|window, cx| Search(cx.new(|cx| Editor::new("", window, cx))));
+    let field = cx.debug_bounds("search-field").unwrap();
+    let halos = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let quads = window.painted_quads();
+            let halos = quads.iter().filter(|quad| {
+                let width = px(quad.bounds.size.width.as_f32() / scale);
+                width > field.size.width && quad.border_widths.top.as_f32() > 0.
+            });
+            let look = |quad: &gpui::Quad| {
+                let radius = quad.corner_radii.top_left.as_f32() / scale;
+                (radius, quad.border_color, quad.background.is_transparent())
+            };
+            // GPUI draws the sides of a clear box one by one.
+            let mut looks: Vec<_> = halos.map(look).collect();
+            looks.dedup();
+            looks
+        })
+    };
+    assert_eq!(halos(cx), []);
+    cx.update(|window, cx| view.read(cx).0.focus_handle(cx).focus(window, cx));
+    cx.run_until_parked();
+    assert_eq!(halos(cx), [(15., theme(true).field_ring, true)]);
+}

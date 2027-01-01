@@ -97,7 +97,7 @@ impl Textarea {
             disabled: field.disabled,
         };
         let area = surface
-            .build(&t)
+            .build(&t, &self.box_style)
             .w_full()
             .h(px(t.textarea_height(self.rows)))
             .id(format!("{}-field", field.key))

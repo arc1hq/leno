@@ -1,46 +1,51 @@
 //! Tests of parts that the kit keeps to itself.
 
-use gpui::{Hsla, Rgba, Styled};
+use gpui::{Rgba, StyleRefinement, Styled};
 
 use crate::{field_box::Surface, theme, tooltip::SHORTCUT};
 
-fn look(focused: bool, invalid: bool, disabled: bool) -> (Option<Hsla>, Vec<Hsla>) {
-    let surface = Surface {
+fn surface(focused: bool, invalid: bool, disabled: bool) -> Surface {
+    Surface {
         focused,
         invalid,
         disabled,
-    };
-    let mut root = surface.build(&theme(false));
-    let style = root.style();
-    let shadows = style.box_shadow.clone().unwrap_or_default();
-    (
-        style.border_color,
-        shadows.iter().map(|shadow| shadow.color).collect(),
-    )
+    }
 }
 
 #[test]
 fn invalid_replaces_the_border_and_halo_and_disabled_drops_the_halo() {
     let t = theme(false);
-    let drop = t.field_shadow;
     let cases = [
-        ((false, false, false), t.field_edge, vec![drop]),
+        (surface(false, false, false), t.field_edge, None),
         (
-            (true, false, false),
+            surface(true, false, false),
             t.field_focus,
-            vec![drop, t.field_ring],
+            Some(t.field_ring),
         ),
-        ((true, false, true), t.field_edge, vec![drop]),
-        ((false, true, false), t.field_error, vec![drop]),
+        (surface(true, false, true), t.field_edge, None),
+        (surface(false, true, false), t.field_error, None),
         (
-            (true, true, false),
+            surface(true, true, false),
             t.field_error,
-            vec![drop, t.field_error_ring],
+            Some(t.field_error_ring),
         ),
-        ((true, true, true), t.field_error, vec![drop]),
+        (surface(true, true, true), t.field_error, None),
     ];
-    for ((focused, invalid, disabled), border, shadows) in cases {
-        assert_eq!(look(focused, invalid, disabled), (Some(border), shadows));
+    for (surface, border, halo) in cases {
+        let mut root = surface.build(&t, &StyleRefinement::default());
+        assert_eq!(root.style().border_color, Some(border));
+        assert_eq!(surface.halo(&t), halo);
+    }
+}
+
+/// GPUI paints a shadow behind the whole box.
+#[test]
+fn nothing_shows_through_a_clear_or_faded_field() {
+    for (dark, disabled, shadows) in [(false, false, 1), (false, true, 0), (true, false, 0)] {
+        let surface = surface(!disabled, false, disabled);
+        let mut root = surface.build(&theme(dark), &StyleRefinement::default());
+        let drawn = root.style().box_shadow.as_ref().map_or(0, Vec::len);
+        assert_eq!(drawn, shadows, "dark={dark} disabled={disabled}");
     }
 }
 

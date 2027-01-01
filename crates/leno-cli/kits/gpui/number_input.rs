@@ -104,7 +104,7 @@ impl NumberInput {
         let press = focus.clone();
         let tabular = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
         let line = surface
-            .build(&t)
+            .build(&t, &self.box_style)
             .id(format!("{}-field", field.key))
             .debug_selector(|| format!("{}-field", field.key))
             .w_full()

@@ -100,7 +100,7 @@ impl Input {
             disabled: field.disabled,
         };
         let mut line = surface
-            .build(&t)
+            .build(&t, &self.box_style)
             .h(px(control.height))
             .pl(px(control.padding))
             .w_full()

@@ -107,7 +107,7 @@ impl Combobox {
             disabled,
         };
         let line = surface
-            .build(&t)
+            .build(&t, &self.box_style)
             .id(format!("{key}-field"))
             .debug_selector(|| format!("{key}-field"))
             .w_full()

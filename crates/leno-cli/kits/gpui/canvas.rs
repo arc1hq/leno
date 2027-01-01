@@ -272,6 +272,27 @@ impl<'a> Canvas<'a> {
         let sizes = t.metrics.canvas;
         let core = model.view();
         let mut parts = Vec::new();
+        // First, so that the handles and lines stay whole.
+        if model.is_focus_visible(window) {
+            let key = core.current();
+            let item = self.items.iter().find(|item| Some(&item.key) == key);
+            let name = format!("{}-focus", self.key);
+            let ring = div().debug_selector(move || name);
+            parts.push(if let Some(item) = item {
+                let radius = t.radii.xl * core.transform().zoom;
+                // The ports again, as the ring runs across them.
+                let idle = core.wire(self.items).is_none();
+                let above = idle.then(|| self.ports(model, item, core.transform().zoom));
+                place(ring, core.frame(core.rect(item)))
+                    .child(halo(&t, radius))
+                    .children(above.into_iter().flatten())
+            } else {
+                ring.absolute()
+                    .inset_0()
+                    .border(px(FOCUS.width))
+                    .border_color(t.focus)
+            });
+        }
         let wire = core
             .wire(self.items)
             .map(|(curve, _)| curve.map(|at| core.place(at)));
@@ -326,21 +347,6 @@ impl<'a> Canvas<'a> {
             let name = format!("{}-lasso", self.key);
             let lasso = place(div(), rect).debug_selector(move || name);
             parts.push(lasso.bg(t.hover).border_1().border_color(t.accent));
-        }
-        if model.is_focus_visible(window) {
-            let key = core.current();
-            let item = self.items.iter().find(|item| Some(&item.key) == key);
-            let name = format!("{}-focus", self.key);
-            let ring = div().debug_selector(move || name);
-            parts.push(if let Some(item) = item {
-                let radius = t.radii.xl * core.transform().zoom;
-                place(ring, core.frame(core.rect(item))).child(halo(&t, radius))
-            } else {
-                ring.absolute()
-                    .inset_0()
-                    .border(px(FOCUS.width))
-                    .border_color(t.focus)
-            });
         }
         parts
     }

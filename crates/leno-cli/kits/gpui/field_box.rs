@@ -3,8 +3,8 @@
 //! The box around an editor or a select.
 
 use gpui::{
-    BoxShadow, Div, Entity, Hsla, MouseButton, PathBuilder, SharedString, Stateful, canvas, div,
-    point, prelude::*, px,
+    BorderStyle, BoxShadow, Corners, Div, Entity, Hsla, MouseButton, PathBuilder, SharedString,
+    Stateful, StyleRefinement, canvas, div, point, prelude::*, px, quad, transparent_black,
 };
 use leno_gpui::{
     choices::{self, Status},
@@ -25,7 +25,18 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
-    pub fn build(self, theme: &Theme) -> Div {
+    /// The color around the box while it has focus.
+    pub fn halo(self, theme: &Theme) -> Option<Hsla> {
+        let color = if self.invalid {
+            theme.field_error_ring
+        } else {
+            theme.field_ring
+        };
+        (self.focused && !self.disabled).then_some(color)
+    }
+
+    /// Pass the style that the box gets later, as the halo follows its corners.
+    pub fn build(self, theme: &Theme, style: &StyleRefinement) -> Div {
         let focused = self.focused && !self.disabled;
         let border = if self.invalid {
             theme.field_error
@@ -34,18 +45,11 @@ impl Surface {
         } else {
             theme.field_edge
         };
-        let halo = if self.invalid {
-            theme.field_error_ring
-        } else {
-            theme.field_ring
-        };
         let drop = BoxShadow::new(px(0.), px(SHADOW.field.y), theme.field_shadow)
             .blur_radius(px(SHADOW.field.blur))
             .spread_radius(px(SHADOW.field.spread));
-        let mut shadows = vec![drop];
-        if focused {
-            shadows.push(ring(halo, FOCUS.field_width));
-        }
+        // GPUI paints shadows behind the box too, where they tint a clear fill.
+        let drop = (theme.field.a >= 1. && !self.disabled).then_some(drop);
         let idle = !focused && !self.invalid && !self.disabled;
         div()
             .flex()
@@ -55,12 +59,52 @@ impl Surface {
             .bg(theme.field)
             .border_1()
             .border_color(border)
-            .shadow(shadows)
+            .shadow(drop.into_iter().collect())
+            .children(self.halo(theme).map(|color| outline(theme, style, color)))
             .when(idle, |el| {
                 el.hover(|style| style.border_color(theme.field_hover))
             })
             .when(self.disabled, |el| el.opacity(DISABLED))
     }
+}
+
+/// A ring around the box, which has a border.
+fn outline(theme: &Theme, style: &StyleRefinement, color: Hsla) -> impl IntoElement + use<> {
+    let (radius, width) = (px(theme.control().radius), px(FOCUS.field_width));
+    let corners = &style.corner_radii;
+    let corners = [
+        corners.top_left,
+        corners.top_right,
+        corners.bottom_right,
+        corners.bottom_left,
+    ];
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let rem = window.rem_size();
+            let [top_left, top_right, bottom_right, bottom_left] =
+                corners.map(|corner| corner.map_or(radius, |corner| corner.to_pixels(rem)) + width);
+            let corners = Corners {
+                top_left,
+                top_right,
+                bottom_right,
+                bottom_left,
+            };
+            let bounds = bounds.dilate(width);
+            let corners = corners.clamp_radii_for_quad_size(bounds.size);
+            let clear = transparent_black();
+            window.paint_quad(quad(
+                bounds,
+                corners,
+                clear,
+                width,
+                color,
+                BorderStyle::Solid,
+            ));
+        },
+    )
+    .absolute()
+    .inset(px(-1.))
 }
 
 pub(crate) fn clear_button(

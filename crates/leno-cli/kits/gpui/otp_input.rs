@@ -107,7 +107,8 @@ impl OtpInput {
                 disabled: field.disabled,
             };
             let key = format!("{}-slot-{at}", field.key);
-            let face = face(&t, surface, slot).debug_selector(move || key);
+            let face =
+                face(surface.build(&t, &self.slot_style), &t, slot).debug_selector(move || key);
             row = row.child(Model::slot(model, at, restyle(face, &self.slot_style), cx));
         }
         let focus = model.focus_handle(cx);
@@ -123,10 +124,10 @@ impl OtpInput {
     }
 }
 
-fn face(t: &Theme, surface: Surface, slot: Slot) -> Div {
+fn face(face: Div, t: &Theme, slot: Slot) -> Div {
     let m = t.sizes().slot;
     let caret = div().w(px(1.)).h(px(m.font.size)).bg(t.ink);
-    typography(surface.build(t), m.font)
+    typography(face, m.font)
         .flex_none()
         .justify_center()
         .size(px(m.size))

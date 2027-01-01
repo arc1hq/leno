@@ -11,6 +11,9 @@ use rune::{El, Icon, PillStyle, TextEdit, Tx};
 
 pub use leno_rune::token_input::{Token, TokenText, editor, replace, value};
 
+/// How strong the ink of a chip is. On a field it looks like the `chip` color.
+const CHIP: f32 = 0.075;
+
 type IconOf<'a> = &'a dyn Fn(&Token) -> Option<&'static Icon>;
 
 /// Create its editor with [`editor`], and read the text and tokens with [`value`].
@@ -88,7 +91,8 @@ impl<'a> TokenInput<'a> {
     ) -> El {
         let t = theme.with_density(self.field.density.unwrap_or(theme.density));
         let chip = PillStyle::new()
-            .bg(t.chip)
+            // Rune draws a chip over the selection, which has to show through.
+            .bg(t.ink.alpha(CHIP))
             .fg(t.ink)
             .radius(t.radii.sm)
             .pad_x(t.metrics.chip.padding);

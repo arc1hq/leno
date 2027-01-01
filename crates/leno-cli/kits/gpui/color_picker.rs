@@ -5,8 +5,8 @@
 
 use gpui::{
     App, Background, BoxShadow, Context, Div, Entity, EventEmitter, Focusable, Hsla, MouseButton,
-    Rgba, Role, SharedString, Stateful, Window, checkerboard, div, linear_color_stop,
-    linear_gradient, prelude::*, px, relative,
+    Rgba, Role, SharedString, Stateful, StyleRefinement, Window, checkerboard, div,
+    linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
 pub use leno_gpui::color::{Color, Format};
 use leno_gpui::{
@@ -550,7 +550,7 @@ impl ColorPicker {
             disabled: self.rules.disabled,
         };
         let field = surface
-            .build(t)
+            .build(t, &StyleRefinement::default())
             .flex_1()
             .h(px(control.height))
             .px(px(control.padding))
