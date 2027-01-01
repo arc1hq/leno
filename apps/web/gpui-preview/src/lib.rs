@@ -46,6 +46,16 @@ use leno_gpui_ui as ui;
 use moves::Moves;
 use plans::Plans;
 
+mod chats;
+use chats::{Chats, composer, token_input, trigger_menu};
+mod media;
+use media::{Media, carousel, file_input, image_cropper};
+
+#[path = "../../picture.rs"]
+mod picture;
+#[path = "../../uploads.rs"]
+mod uploads;
+
 mod map;
 use map::drawer;
 
@@ -102,6 +112,12 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("resizable", resizable),
     ("tree", tree),
     ("table", table),
+    ("composer", composer),
+    ("trigger-menu", trigger_menu),
+    ("token-input", token_input),
+    ("file-input", file_input),
+    ("image-cropper", image_cropper),
+    ("carousel", carousel),
     ("calendar", calendar),
     ("date-picker", date_picker),
     ("date-input", date_input),
@@ -167,11 +183,49 @@ pub struct Gallery {
     files: tree::Model,
     paths: Vec<tree::Item>,
     invoices: table::Model,
+    chats: Chats,
+    media: Media,
+    /// Moves the uploads on.
+    uploading: Option<Task<()>>,
     plans: Plans,
     moves: Moves,
     diagram: Diagram,
     confirmed: bool,
     draft: Draft,
+}
+
+/// The name and the comment, which say so when they are sent.
+fn editors(window: &mut Window, cx: &mut Context<Gallery>) -> [Entity<Editor>; 2] {
+    let name = cx.new(|cx| Editor::new("", window, cx));
+    cx.subscribe(&name, |this, editor, event: &InputEvent, cx| {
+        match event {
+            InputEvent::Submit => this.confirmed = !editor.read(cx).text().trim().is_empty(),
+            InputEvent::Change => this.confirmed = false,
+            InputEvent::Focus(_) => return,
+        }
+        cx.notify();
+    })
+    .detach();
+    let comment = cx.new(|cx| Editor::multiline("", window, cx));
+    cx.subscribe_in(
+        &comment,
+        window,
+        |this, editor, event: &InputEvent, window, cx| {
+            match event {
+                InputEvent::Submit if !editor.read(cx).text().trim().is_empty() => {
+                    editor.update(cx, |editor, cx| editor.set_text("", window, cx));
+                    this.confirmed = true;
+                }
+                InputEvent::Change if !editor.read(cx).text().is_empty() => {
+                    this.confirmed = false;
+                }
+                InputEvent::Submit | InputEvent::Change | InputEvent::Focus(_) => return,
+            }
+            cx.notify();
+        },
+    )
+    .detach();
+    [name, comment]
 }
 
 impl Gallery {
@@ -180,35 +234,7 @@ impl Gallery {
             .iter()
             .find(|(key, _)| *key == slug)
             .unwrap_or(&DEMOS[0]);
-        let name = cx.new(|cx| Editor::new("", window, cx));
-        cx.subscribe(&name, |this, editor, event: &InputEvent, cx| {
-            match event {
-                InputEvent::Submit => this.confirmed = !editor.read(cx).text().trim().is_empty(),
-                InputEvent::Change => this.confirmed = false,
-                InputEvent::Focus(_) => return,
-            }
-            cx.notify();
-        })
-        .detach();
-        let comment = cx.new(|cx| Editor::multiline("", window, cx));
-        cx.subscribe_in(
-            &comment,
-            window,
-            |this, editor, event: &InputEvent, window, cx| {
-                match event {
-                    InputEvent::Submit if !editor.read(cx).text().trim().is_empty() => {
-                        editor.update(cx, |editor, cx| editor.set_text("", window, cx));
-                        this.confirmed = true;
-                    }
-                    InputEvent::Change if !editor.read(cx).text().is_empty() => {
-                        this.confirmed = false;
-                    }
-                    InputEvent::Submit | InputEvent::Change | InputEvent::Focus(_) => return,
-                }
-                cx.notify();
-            },
-        )
-        .detach();
+        let [name, comment] = editors(window, cx);
         let popup = match slug {
             "dialog" => Popup::dialog("details", cx),
             "alert-dialog" => Popup::alert_dialog("discard", cx),
@@ -270,6 +296,9 @@ impl Gallery {
             files: tree::Model::new(cx).opened(["src"]).selected("src/main.rs"),
             paths: tree::tree_from_paths(&samples::PATHS),
             invoices: table::Model::new(cx),
+            chats: Chats::new(window, cx),
+            media: Media::new(cx),
+            uploading: None,
             plans: Plans::new(cx),
             moves: Moves::new(cx),
             diagram: Diagram::new(window, cx),
@@ -299,6 +328,7 @@ impl Gallery {
             self.menus.close();
             self.card.close(Reason::Disabled, window, cx);
             self.entry.dismiss(window, cx);
+            self.chats.dismiss(window, cx);
             self.hint.close(Reason::Disabled, window, cx);
         }
         if self.slug != slug || settings.reset {
@@ -308,8 +338,13 @@ impl Gallery {
         self.dates.set_disabled(settings.disabled, cx);
         self.volume.set_disabled(settings.disabled);
         self.price.set_disabled(settings.disabled);
-        self.options = Options::from_bits(settings.options);
+        let options = Options::from_bits(settings.options);
+        if options != self.options {
+            self.media.follow(options, cx);
+            self.options = options;
+        }
         self.theme = settings.theme;
+        self.run_uploads(cx);
         cx.notify();
     }
 
@@ -367,6 +402,8 @@ impl Render for Gallery {
                     .track_focus(&self.boundary),
             )
         };
+        #[cfg(target_family = "wasm")]
+        let root = web::with_file_dialog(root, cx);
         root.on_key_down(|event, window, cx| {
             if event.keystroke.key == "tab" {
                 if event.keystroke.modifiers.shift {

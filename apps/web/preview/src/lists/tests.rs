@@ -1,4 +1,4 @@
-use crate::{DEMOS, State, runtime, runtime_at_width};
+use crate::{DEMOS, State, runtime, runtime_at_width, samples};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 fn key(rt: &mut Runtime<State>, key: Key) {
@@ -33,14 +33,44 @@ fn arrows_choose_a_language_and_skip_latin() {
     assert_eq!(rt.state.lists.language.chosen(), ["es"]);
 }
 
+/// Lets the made-up server answer. It waits for real here.
+fn load(rt: &mut Runtime<State>) {
+    rt.frame(0.3);
+    std::thread::sleep(std::time::Duration::from_secs_f64(
+        samples::TAG_SECONDS + 0.3,
+    ));
+    rt.frame(0.1);
+    rt.frame(0.1);
+}
+
+fn says(rt: &Runtime<State>, words: &str) -> bool {
+    let elements = rt.elements();
+    elements.iter().any(|it| it.text.as_deref() == Some(words))
+}
+
 #[test]
-fn tags_are_searched_picked_and_cleared() {
+fn tags_load_as_people_type_and_a_failed_search_is_tried_again() {
     let mut rt = runtime("combobox");
     key(&mut rt, Key::Tab);
-    key(&mut rt, Key::Text("s".into()));
+    key(&mut rt, Key::Text("se".into()));
+    load(&mut rt);
+    key(&mut rt, Key::Down);
     key(&mut rt, Key::Enter);
     let chosen = rt.state.lists.tags.chosen();
-    assert_eq!(chosen, ["design", "docs", "security"]);
+    assert_eq!(chosen.len(), 3, "{chosen:?}");
+    assert_eq!(chosen[..2], ["design", "docs"]);
+    key(&mut rt, Key::Text("err".into()));
+    load(&mut rt);
+    assert!(says(&rt, "Could not load tags"));
+    key(&mut rt, Key::Down);
+    key(&mut rt, Key::Enter);
+    load(&mut rt);
+    assert!(says(&rt, "Errors"));
+    key(&mut rt, Key::Down);
+    key(&mut rt, Key::Enter);
+    key(&mut rt, Key::Text("zebra".into()));
+    load(&mut rt);
+    assert!(says(&rt, "No tags found"));
     disable(&mut rt);
     assert!(!rt.state.lists.tags.is_open());
 }

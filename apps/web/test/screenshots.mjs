@@ -13,6 +13,8 @@ const wanted = components.filter(({ slug }) => !only || only.includes(slug))
 const moving = ["skeleton", "spinner"]
 // These open under the pointer and close when it leaves.
 const hovered = ["tooltip", "hover-card"]
+// Uploads move on in these, unless the reader wants less motion.
+const uploads = ["composer", "file-input"]
 // These scroll sideways on a narrow screen.
 const wide = ["week-view", "board"]
 const opens = ({ slug, group }) =>
@@ -147,6 +149,7 @@ for (const [variant, width, dark] of [
     for (const { slug, group } of wanted) {
       // A pointer that rests where the next trigger appears opens it too early.
       await page.mouse.move(0, 0)
+      await page.emulateMedia({ reducedMotion: uploads.includes(slug) ? "reduce" : null })
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
       await page
         .locator('#guide .snippet[data-label="Rust"] code')

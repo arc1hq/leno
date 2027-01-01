@@ -9,7 +9,7 @@ import {
   SelectItem,
 } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import type { Choices } from "@/previews/settings"
+import { type Choices, picks } from "@/previews/settings"
 import { color, leading, line, space, text, width } from "@/theme/tokens.stylex"
 
 const narrow = "@media (width < 420px)"
@@ -112,7 +112,11 @@ export function Controls({ slug, choices, choose, dark }: ControlsProps) {
       </>
     )
   const button = slug === "button"
-  const switches = button ? (["loading", "disabled"] as const) : (["disabled"] as const)
+  const switches: ("loading" | "loop" | "autoplay" | "disabled")[] = [
+    ...(button ? (["loading"] as const) : []),
+    ...(slug === "carousel" ? (["loop", "autoplay"] as const) : []),
+    "disabled",
+  ]
   return (
     <>
       {button && (
@@ -141,6 +145,9 @@ export function Controls({ slug, choices, choose, dark }: ControlsProps) {
       {(slug === "tabs" || slug === "stepper") &&
         segments("orientation", ["horizontal", "vertical"], slug + "-orientation")}
       {slug === "tabs" && segments("tabs", ["pill", "line"], "tabs-variant", "variant")}
+      {slug === "composer" && segments("enter", picks.enter)}
+      {slug === "image-cropper" && segments("crop", picks.crop, "crop", "aspect")}
+      {slug === "carousel" && segments("slides", picks.slides, "slides", "slides per view")}
       {segments("size", button ? ["default", "xs", "sm", "lg"] : ["default", "compact"])}
       {button && segments("icon", ["none", "start", "end"], "button-icon", "iconPosition")}
       {switches.map((key) => (

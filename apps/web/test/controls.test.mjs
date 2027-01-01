@@ -371,7 +371,7 @@ test("search fields rank as you type and leave cleanly from the keyboard in Rune
   await waitForPreview(page, "combobox")
   await press(40)
   await page.keyboard.type("se")
-  await until(["Security", "Research"])
+  await until(["Search", "Security"])
   await page.keyboard.press("Tab")
   await until([])
   assert.deepEqual(await names(), [])

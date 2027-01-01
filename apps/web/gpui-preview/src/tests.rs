@@ -362,7 +362,7 @@ fn leaving_a_demo_closes_its_list(cx: &mut TestAppContext) {
     configure(&view, cx, "combobox", false);
     let field = cx.debug_bounds("tags-toggle").unwrap_or_default();
     cx.simulate_click(field.center(), gpui::Modifiers::default());
-    cx.run_until_parked();
+    chats::wait(cx, 2);
     assert!(cx.debug_bounds("tags:list").is_some());
     configure(&view, cx, "listbox", false);
     configure(&view, cx, "combobox", false);
@@ -506,7 +506,9 @@ fn files_open_and_the_pane_hides_from_the_keyboard(cx: &mut TestAppContext) {
     assert!(!view.read_with(cx, |s, _| s.panes.is_collapsed(0)));
 }
 
+mod chats;
 mod dates;
 mod journey;
 mod map;
+mod media;
 mod values;
