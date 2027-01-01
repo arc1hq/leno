@@ -13,15 +13,14 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, Deferred, DispatchPhase, Div, EntityId, FocusHandle, InteractiveElement,
-    KeyDownEvent, LongPressEvent, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role,
-    SharedString, Stateful, Task, TouchPhase, Window, accesskit::Live, canvas, deferred, div,
-    point, prelude::*, px, size,
+    App, Bounds, Deferred, Div, EntityId, FocusHandle, InteractiveElement, KeyDownEvent, Pixels,
+    Point, Role, SharedString, Stateful, Task, Window, canvas, deferred, div, point, prelude::*,
+    px, size,
 };
 use leno::{
-    Ms, Rect,
+    Ms,
     behavior::{
-        auto_scroll::{AutoScroll, Inset, Scroller},
+        auto_scroll::AutoScroll,
         drag::{Preview, THRESHOLD, threshold},
         reorder::{Handling, Key, KeyEvent},
     },
@@ -32,8 +31,10 @@ use web_time::Instant;
 pub use placed::Placed;
 
 use crate::{
+    announcer::Announcer,
+    drag::{self, Pointer, pair, rect},
     held::{is_held, released},
-    scroll_area::{Orientation, ScrollArea},
+    scroll_area::ScrollArea,
 };
 
 /// A finished move. `value` has the keys of every column as they would be.
@@ -136,9 +137,10 @@ struct State {
     lanes: RefCell<HashMap<SharedString, Lane>>,
     places: RefCell<HashMap<SharedString, placed::Place>>,
     press: RefCell<Option<Press>>,
+    /// Whether something inside a card took the last press.
+    taken: Cell<bool>,
     pull: RefCell<AutoScroll<Option<SharedString>>>,
-    /// The last announcement, with a number that makes it a new one.
-    said: RefCell<(usize, SharedString)>,
+    said: Announcer,
     due: Cell<Option<Ms>>,
     timer: RefCell<Option<Task<()>>>,
     origin: Instant,
@@ -168,8 +170,9 @@ impl Board {
             lanes: RefCell::default(),
             places: RefCell::default(),
             press: RefCell::default(),
+            taken: Cell::default(),
             pull: RefCell::default(),
-            said: RefCell::default(),
+            said: Announcer::default(),
             due: Cell::default(),
             timer: RefCell::default(),
             origin: cx.background_executor().now(),
@@ -324,11 +327,7 @@ impl Board {
                     let to = &message.place.to;
                     let title = columns.iter().find(|column| column.key == *to);
                     let title = title.map_or_else(|| to.clone(), |column| column.title.clone());
-                    let mut said = self.0.said.borrow_mut();
-                    *said = (
-                        said.0.wrapping_add(1),
-                        transfer_message(&message, &label, &title).into(),
-                    );
+                    self.0.said.put(transfer_message(&message, &label, &title));
                 }
                 Step::Open(card) => events.push(Event::Open(card)),
                 Step::Move(change) => events.push(Event::Move(change)),
@@ -421,25 +420,11 @@ impl Board {
             let [left, _, width, _] = rect(lane.bounds);
             (left..=left + width).contains(&at[0])
         });
-        let scroller = |key, parent, area: &ScrollArea| Scroller {
-            key,
-            parent,
-            bounds: rect(area.handle().bounds()),
-            inset: Inset::default(),
-            offset: [
-                area.offset(Orientation::Horizontal),
-                area.offset(Orientation::Vertical),
-            ],
-            limit: [
-                area.bar(Orientation::Horizontal).reach(),
-                area.bar(Orientation::Vertical).reach(),
-            ],
-        };
         let columns = lanes
             .iter()
-            .map(|(key, lane)| scroller(Some(key.clone()), Some(None), &lane.area));
+            .map(|(key, lane)| drag::scroller(Some(key.clone()), Some(None), &lane.area));
         let mut scrollers: Vec<_> = columns.collect();
-        scrollers.push(scroller(None, None, &state.area));
+        scrollers.push(drag::scroller(None, None, &state.area));
         let hit = hit.map(|(key, _)| key.clone());
         let mut pull = state.pull.borrow_mut();
         pull.update(at);
@@ -447,12 +432,7 @@ impl Board {
         for step in &steps {
             let lane = step.key.as_ref().and_then(|key| lanes.get(key));
             let area = lane.map_or(&state.area, |lane| &lane.area);
-            let [x, y] = step.by;
-            for (orientation, by) in [(Orientation::Horizontal, x), (Orientation::Vertical, y)] {
-                if by != 0. {
-                    area.set_offset(orientation, area.offset(orientation) + by);
-                }
-            }
+            drag::scroll(area, step.by);
         }
         if !steps.is_empty() {
             window.request_animation_frame();
@@ -531,14 +511,7 @@ impl Parts {
             .role(Role::Group)
             .aria_label(bound.name.clone())
             .a11y_synthetic_children(|tree| tree.parent_node().set_role_description("board"));
-        let (serial, words) = state.said.borrow().clone();
-        let element = element.when(!words.is_empty(), |el| {
-            let voice = div().id(("announcement", serial)).absolute();
-            let voice = voice.role(Role::Status).aria_label(words.clone());
-            el.child(voice.aria_value(words).a11y_synthetic_children(|tree| {
-                tree.parent_node().set_live(Live::Polite);
-            }))
-        });
+        let element = element.children(state.said.node());
         if bound.disabled {
             return element.aria_description("Disabled");
         }
@@ -585,7 +558,7 @@ impl Parts {
     /// Bind a card. Give it an ID. Put the result straight into the element
     /// that [`Board::column_area`] scrolls, in the order of [`Self::columns`].
     /// Cards slide to a new place in `slide` seconds. Reduced motion skips it.
-    /// An element inside that takes clicks should stop their propagation.
+    /// A control inside that takes focus keeps its own presses.
     pub fn card(&self, element: Stateful<Div>, card: &SharedString, slide: f32) -> Placed {
         let bound = &self.0;
         let state = &bound.board.0;
@@ -620,7 +593,8 @@ impl Parts {
                     let mods = event.modifiers();
                     let select = mods.shift || mods.control || mods.platform;
                     let press = click.0.board.0.press.take();
-                    if !press.is_some_and(|press| press.dragged) {
+                    let taken = click.0.board.0.taken.get();
+                    if !taken && !press.is_some_and(|press| press.dragged) {
                         click.0.press(&key, select, window, cx);
                     }
                     cx.stop_propagation();
@@ -670,33 +644,17 @@ impl Parts {
     /// Follow a drag anywhere, including outside the window.
     fn follow(&self, window: &mut Window) {
         let this = self.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase != DispatchPhase::Capture {
-                return;
-            }
-            if event.dragging() {
-                this.0.pointer(event.position, window, cx);
-            } else {
+        drag::follow(window, move |pointer, window, cx| match pointer {
+            Pointer::Move(at) => this.0.pointer(at, window, cx),
+            Pointer::Up(at) => {
+                // The last move may not have been reported.
+                if this.0.board.dragging() {
+                    this.0.pointer(at, window, cx);
+                }
                 this.0.release(false, window, cx);
             }
-        });
-        let this = self.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-            if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                this.0.release(false, window, cx);
-            }
-        });
-        let this = self.clone();
-        window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-            if phase != DispatchPhase::Capture {
-                return;
-            }
-            match event.phase {
-                TouchPhase::Started => {}
-                TouchPhase::Moved => this.0.pointer(event.position, window, cx),
-                TouchPhase::Ended => this.0.release(false, window, cx),
-                TouchPhase::Cancelled => this.0.release(true, window, cx),
-            }
+            Pointer::Lost => this.0.release(false, window, cx),
+            Pointer::Cancel => this.0.release(true, window, cx),
         });
     }
 }
@@ -722,13 +680,19 @@ impl Bound {
     }
 
     /// A pointer went down on a card.
-    fn down(&self, card: &SharedString, at: Point<Pixels>) {
+    fn down(&self, card: &SharedString, at: Point<Pixels>, window: &Window) {
         let state = &self.board.0;
+        // A control in the card heard this first.
+        let taken = window.default_prevented();
+        state.taken.set(taken);
+        if taken {
+            return;
+        }
         let places = state.places.borrow();
         let Some(place) = places.get(card) else {
             return;
         };
-        let at = flat(at);
+        let at = pair(at);
         state.press.replace(Some(Press {
             key: card.clone(),
             from: at,
@@ -759,7 +723,7 @@ impl Bound {
         let start = {
             let mut press = state.press.borrow_mut();
             let Some(press) = press.as_mut() else { return };
-            press.at = flat(to);
+            press.at = pair(to);
             !press.dragged && threshold(press.from, press.at, THRESHOLD)
         };
         if start {
@@ -788,19 +752,7 @@ impl Bound {
     fn key(&self, event: &KeyDownEvent, window: &mut Window, cx: &mut App) -> bool {
         let stroke = &event.keystroke;
         let mods = stroke.modifiers;
-        let key = match stroke.key.as_str() {
-            "space" => Key::Space,
-            "enter" => Key::Enter,
-            "up" => Key::Up,
-            "down" => Key::Down,
-            "left" => Key::Left,
-            "right" => Key::Right,
-            "home" => Key::Home,
-            "end" => Key::End,
-            "escape" => Key::Escape,
-            "tab" => Key::Tab,
-            _ => Key::Other,
-        };
+        let key = drag::key(&stroke.key);
         let once = match key {
             Key::Space | Key::Enter => event.is_held,
             Key::Escape => is_held(event, cx),
@@ -832,18 +784,4 @@ impl Bound {
         self.apply(steps, window, cx);
         handling != Handling::Pass
     }
-}
-
-fn flat(point: Point<Pixels>) -> leno::Point {
-    [point.x.as_f32(), point.y.as_f32()]
-}
-
-fn rect(bounds: Bounds<Pixels>) -> Rect {
-    let [x, y] = flat(bounds.origin);
-    [
-        x,
-        y,
-        bounds.size.width.as_f32(),
-        bounds.size.height.as_f32(),
-    ]
 }

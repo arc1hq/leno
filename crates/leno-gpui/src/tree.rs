@@ -30,6 +30,7 @@ use reorder::{Keyed, Live, Moves};
 use web_time::Instant;
 
 use crate::{
+    drag,
     listbox::{navigation, typed},
     rows::{Motion, Pointer, Send},
     scroll_area::{Axis, ScrollArea},
@@ -340,7 +341,14 @@ impl Tree {
         let page = window.current_view();
         let on_select: Select = Rc::new(on_select);
         let send = self.sender(on_select.clone(), page);
-        let view = self.view(options, focused, live.is_some(), face, &send, page);
+        let view = self.view(
+            options,
+            focused,
+            live.map(|live| &live.send),
+            face,
+            &send,
+            page,
+        );
         let view = state.area.view(view, Axis::Vertical);
         let element = element
             .role(Role::Tree)
@@ -404,7 +412,7 @@ impl Tree {
         &self,
         options: Options<'_>,
         focused: bool,
-        moves: bool,
+        moves: Option<&drag::Send>,
         face: impl Fn(Row<'_>, Div) -> Div,
         send: &Send,
         page: EntityId,
@@ -471,10 +479,9 @@ impl Tree {
             view = view.child(if live {
                 let send = send.clone();
                 let el = state.motion.watch(el, key.clone(), send.clone());
-                let el = if moves {
-                    state.moves.hold.mouse(el, key)
-                } else {
-                    el
+                let el = match moves {
+                    Some(moves) => state.moves.hold.whole(el, key, moves),
+                    None => el,
                 };
                 let key = key.clone();
                 el.on_click(move |event, window, cx| {

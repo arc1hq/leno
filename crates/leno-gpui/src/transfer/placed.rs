@@ -1,12 +1,12 @@
 use gpui::{
     AnyElement, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId, Hitbox,
-    HitboxBehavior, InspectorElementId, IntoElement, LayoutId, LongPressEvent, MouseButton,
-    MouseDownEvent, Pixels, SharedString, TouchPhase, Window, point, px,
+    HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, Pixels,
+    SharedString, Window, point, px,
 };
 use web_time::Instant;
 
 use super::{Board, Parts};
-use crate::{scroll_area::Orientation, spring::Spring};
+use crate::{drag, scroll_area::Orientation, spring::Spring};
 
 /// How close to its place a card comes to rest, in pixels.
 const NEAR: f32 = 0.5;
@@ -168,20 +168,13 @@ impl Element for Placed {
                     && event.button == MouseButton::Left
                     && hitbox.is_hovered(window)
                 {
-                    parts.0.down(&key, event.position);
+                    parts.0.down(&key, event.position, window);
                 }
             });
             // A swipe scrolls, so a finger has to rest on a card to pick it up.
-            window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble
-                    && event.phase == TouchPhase::Started
-                    && over.is_hovered(window)
-                {
-                    touch.0.down(&held, event.start_position);
-                    touch.0.grab(window, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
+            drag::rest(over, window, move |at, window, cx| {
+                touch.0.down(&held, at, window);
+                touch.0.grab(window, cx);
             });
         }
         self.child.paint(window, cx);

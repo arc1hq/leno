@@ -11,13 +11,12 @@ use std::{
 };
 
 use gpui::{
-    App, Bounds, ClickEvent, ClipboardItem, DispatchPhase, Div, EntityId, FocusHandle,
-    KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ScrollStrategy,
-    SharedString, Stateful, UniformList, UniformListScrollHandle, Window, accesskit, canvas,
-    prelude::*, uniform_list,
+    App, Bounds, ClickEvent, ClipboardItem, Div, EntityId, FocusHandle, KeyDownEvent, MouseButton,
+    Pixels, Point, Role, ScrollStrategy, SharedString, Stateful, UniformList,
+    UniformListScrollHandle, Window, accesskit, canvas, prelude::*, uniform_list,
 };
 use leno::behavior::{
-    auto_scroll::{AutoScroll, Inset, Scroller},
+    auto_scroll::AutoScroll,
     cell_range::{Effect, Input, Selection as Cells},
     grid::{Grid, Nav},
     roving::{Arrow, Key, KeyEvent, Modifiers, Orientation},
@@ -29,6 +28,7 @@ pub use leno::{
 use picked::Picked;
 
 use crate::{
+    drag::{self, Pointer as Held},
     held::{is_held, released},
     rows::{Motion, Pointer, Send},
     scroll_area::ScrollArea,
@@ -500,29 +500,20 @@ impl Parts {
     /// Follow a drag anywhere, including outside the window.
     fn follow(&self, window: &mut Window) {
         let this = self.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+        drag::follow(window, move |pointer, window, cx| {
             let bound = &this.0;
             let state = &bound.table.0;
-            if phase != DispatchPhase::Capture || !state.cells.borrow().dragging() {
+            if !state.cells.borrow().dragging() {
                 return;
             }
-            if event.dragging() {
-                state.pointer.set(Some(event.position));
-                bound.drag(event.position, window, cx);
-            } else {
-                bound.release();
+            match pointer {
+                Held::Move(at) => {
+                    state.pointer.set(Some(at));
+                    bound.drag(at, window, cx);
+                }
+                Held::Up(_) | Held::Lost | Held::Cancel => bound.release(),
             }
             cx.notify(bound.page);
-        });
-        let this = self.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-            if phase == DispatchPhase::Capture
-                && event.button == MouseButton::Left
-                && this.0.table.0.cells.borrow().dragging()
-            {
-                this.0.release();
-                cx.notify(this.0.page);
-            }
         });
     }
 }
@@ -666,35 +657,11 @@ impl Bound {
             self.release();
             return;
         }
-        let bounds = state.area.handle().bounds();
-        let offset = state.area.offset(Orientation::Vertical);
-        let reach = state.area.bar(Orientation::Vertical).reach();
         // A pointer beside the table still pulls it up and down.
-        let x = at.x.clamp(bounds.left(), bounds.right().max(bounds.left()));
         let mut pull = state.pull.borrow_mut();
-        pull.update([x.as_f32(), at.y.as_f32()]);
-        let steps = pull.tick(
-            Some(&()),
-            &[Scroller {
-                key: (),
-                parent: None,
-                bounds: [
-                    bounds.left().as_f32(),
-                    bounds.top().as_f32(),
-                    bounds.size.width.as_f32(),
-                    bounds.size.height.as_f32(),
-                ],
-                inset: Inset::default(),
-                offset: [0., offset],
-                limit: [0., reach],
-            }],
-        );
-        let Some(step) = steps.first() else {
+        if !drag::pull(&mut pull, &state.area, Orientation::Vertical, at) {
             return;
-        };
-        state
-            .area
-            .set_offset(Orientation::Vertical, offset + step.by[1]);
+        }
         if let Some(cell) = self.under(at) {
             let effects = state.cells.borrow_mut().on(Input::Drag(cell));
             if !effects.is_empty() {

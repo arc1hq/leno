@@ -12,9 +12,8 @@ use std::{
 
 use gpui::{
     AccessibleAction, App, Bounds, CursorStyle, DispatchPhase, Div, EntityId, FocusHandle, Hitbox,
-    HitboxBehavior, KeyDownEvent, LongPressEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Role, SharedString, Stateful, TouchPhase, Window, accesskit::Live,
-    canvas, div, prelude::*, px, relative,
+    HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, SharedString,
+    Stateful, Window, canvas, div, prelude::*, px, relative,
 };
 pub use leno::behavior::spans::{
     Action, Axis, Change, Options as Scale, Piece, Span,
@@ -24,13 +23,15 @@ pub use leno::behavior::spans::{
 use leno::{
     Rect,
     behavior::{
-        auto_scroll::{AutoScroll, Inset, Scroller, reveal},
+        auto_scroll::{AutoScroll, reveal},
         roving::Arrow,
         spans::board::{Board, Effect, Key},
     },
 };
 
 use crate::{
+    announcer::Announcer,
+    drag::{self, Pointer},
     held::{is_held, released},
     scroll_area::{Orientation, ScrollArea},
 };
@@ -86,7 +87,7 @@ struct State {
     opened: Cell<bool>,
     /// Effects from outside a render, which has the words for them.
     queued: RefCell<Vec<Effect>>,
-    said: RefCell<Option<(usize, SharedString)>>,
+    said: Announcer,
     pull: RefCell<AutoScroll<()>>,
     pointer: Cell<Option<Point<Pixels>>>,
 }
@@ -106,7 +107,7 @@ impl Spans {
             wanted: Cell::default(),
             opened: Cell::default(),
             queued: RefCell::default(),
-            said: RefCell::default(),
+            said: Announcer::default(),
             pull: RefCell::default(),
             pointer: Cell::default(),
         }))
@@ -240,7 +241,7 @@ impl Parts {
                 .absolute()
                 .size_0(),
             )
-            .children(self.0.voice())
+            .children(state.said.node())
     }
 
     /// Bind the element that the spans of a sheet lie on. It must be as large as
@@ -337,50 +338,28 @@ impl Parts {
         });
         // A finger scrolls, unless it rests first.
         let this = self.clone();
-        window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-            if phase == DispatchPhase::Bubble
-                && event.phase == TouchPhase::Started
-                && !window.default_prevented()
-                && hitbox.should_handle_scroll(window)
-                && hitbox.bounds.contains(&event.start_position)
-            {
-                this.0.press(sheet, event.start_position, window, cx);
-            }
+        drag::rest(hitbox, window, move |at, window, cx| {
+            this.0.press(sheet, at, window, cx);
         });
     }
 
     /// Follow a drag anywhere, including outside the window.
     fn follow(&self, window: &mut Window) {
         let this = self.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase != DispatchPhase::Capture || !this.0.is_pressed() {
+        drag::follow(window, move |pointer, window, cx| {
+            let bound = &this.0;
+            if !bound.is_pressed() {
                 return;
             }
-            if event.dragging() {
-                this.0.drag(event.position, cx);
-            } else {
-                this.0.release(window, cx);
-            }
-        });
-        let this = self.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-            if phase == DispatchPhase::Capture
-                && event.button == MouseButton::Left
-                && this.0.is_pressed()
-            {
-                this.0.release(window, cx);
-            }
-        });
-        let this = self.clone();
-        window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-            if phase != DispatchPhase::Capture || !this.0.is_pressed() {
-                return;
-            }
-            match event.phase {
-                TouchPhase::Moved => this.0.drag(event.position, cx),
-                TouchPhase::Ended => this.0.release(window, cx),
-                TouchPhase::Cancelled => this.0.cancel(cx),
-                TouchPhase::Started => {}
+            match pointer {
+                Pointer::Move(at) => bound.drag(at, cx),
+                Pointer::Up(at) => {
+                    // The last move may not have been reported.
+                    bound.move_to(at);
+                    bound.release(window, cx);
+                }
+                Pointer::Lost => bound.release(window, cx),
+                Pointer::Cancel => bound.cancel(cx),
             }
         });
     }
@@ -477,22 +456,7 @@ impl Bound {
             Some(words) => words(notice, &label),
             None => notice.message(&label).into(),
         };
-        let mut said = self.state().said.borrow_mut();
-        let serial = said.as_ref().map_or(0, |(serial, _)| serial + 1);
-        *said = Some((serial, words));
-    }
-
-    /// A node that a screen reader speaks when it appears.
-    fn voice(&self) -> Option<impl IntoElement + use<>> {
-        let (serial, words) = self.state().said.borrow().clone()?;
-        let node = div()
-            .id(("announcement", serial))
-            .absolute()
-            .role(Role::Status)
-            .aria_label(words.clone())
-            .aria_value(words)
-            .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite));
-        Some(node)
+        self.state().said.put(words);
     }
 
     fn apply(&self, effects: Vec<Effect>, window: &mut Window, cx: &mut App) {
@@ -519,7 +483,7 @@ impl Bound {
 
     fn local(&self, sheet: usize, at: Point<Pixels>) -> Option<leno::Point> {
         let at = at - self.place(sheet)?.bounds.origin;
-        Some([at.x.as_f32(), at.y.as_f32()])
+        Some(drag::pair(at))
     }
 
     fn press(&self, sheet: usize, at: Point<Pixels>, window: &mut Window, cx: &mut App) {
@@ -544,9 +508,25 @@ impl Bound {
     fn move_to(&self, at: Point<Pixels>) {
         let mut board = self.state().board.borrow_mut();
         let local = board.pressed().and_then(|sheet| self.local(sheet, at));
-        if let Some(local) = local {
-            board.drag(local);
+        let Some(local) = local else {
+            return;
+        };
+        board.drag(local);
+        if board.is_dragging()
+            && let Some((sheet, local)) = self.under(at)
+        {
+            board.drag_over(sheet, local);
         }
+    }
+
+    /// The sheet that shows at a point, and where on it that is.
+    fn under(&self, at: Point<Pixels>) -> Option<(usize, leno::Point)> {
+        (0..self.options.sheets.len()).find_map(|sheet| {
+            let place = self.place(sheet)?;
+            let shown = place.bounds.intersect(&place.clip);
+            let local = self.local(sheet, at)?;
+            shown.contains(&at).then_some((sheet, local))
+        })
     }
 
     fn still(&self) {
@@ -574,55 +554,42 @@ impl Bound {
         let Some(at) = state.pointer.get() else {
             return;
         };
-        let sheet = state.board.borrow().pressed();
-        let Some(place) = sheet.and_then(|sheet| self.place(sheet)) else {
+        if !self.is_pressed() {
             self.still();
             return;
-        };
+        }
         // The wheel may have moved the sheet under the pointer.
         self.move_to(at);
+        let sheet = state.board.borrow().over();
+        let Some(place) = sheet.and_then(|sheet| self.place(sheet)) else {
+            return;
+        };
         if !state.board.borrow().is_dragging() {
             return;
         }
-        let (area, view) = (&state.area, state.area.handle().bounds());
-        let limit = |orientation| {
-            let moves = self.scrolls(place, orientation);
-            if moves {
-                area.bar(orientation).reach()
-            } else {
-                0.
+        let mut view = drag::scroller((), None, &state.area);
+        for (limit, orientation) in view
+            .limit
+            .iter_mut()
+            .zip([Orientation::Horizontal, Orientation::Vertical])
+        {
+            if !self.scrolls(place, orientation) {
+                *limit = 0.;
             }
-        };
+        }
         // A pointer beside the view still pulls it.
-        let x = at.x.clamp(view.left(), view.right().max(view.left()));
-        let y = at.y.clamp(view.top(), view.bottom().max(view.top()));
+        let [left, top, width, height] = view.bounds;
+        let [x, y] = drag::pair(at);
         let mut pull = state.pull.borrow_mut();
-        pull.update([x.as_f32(), y.as_f32()]);
-        let offset = [
-            area.offset(Orientation::Horizontal),
-            area.offset(Orientation::Vertical),
-        ];
-        let steps = pull.tick(
-            Some(&()),
-            &[Scroller {
-                key: (),
-                parent: None,
-                bounds: [
-                    view.left().as_f32(),
-                    view.top().as_f32(),
-                    view.size.width.as_f32(),
-                    view.size.height.as_f32(),
-                ],
-                inset: Inset::default(),
-                offset,
-                limit: [limit(Orientation::Horizontal), limit(Orientation::Vertical)],
-            }],
-        );
+        pull.update([
+            x.clamp(left, left + width.max(0.)),
+            y.clamp(top, top + height.max(0.)),
+        ]);
+        let steps = pull.tick(Some(&()), &[view]);
         let Some(step) = steps.first() else {
             return;
         };
-        area.set_offset(Orientation::Horizontal, offset[0] + step.by[0]);
-        area.set_offset(Orientation::Vertical, offset[1] + step.by[1]);
+        drag::scroll(&state.area, step.by);
         self.move_to(at);
         window.request_animation_frame();
     }
@@ -728,7 +695,7 @@ impl Bound {
         if !board.is_dragging() {
             return;
         }
-        let Some(at) = board.pressed() else {
+        let Some(at) = board.over() else {
             return;
         };
         let mut pieces = board.pieces(at).into_iter();
