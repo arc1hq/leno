@@ -23,6 +23,7 @@ mod drag;
 pub mod drawer;
 pub mod dropdown;
 pub mod hover_card;
+pub mod image_cropper;
 pub mod inline_edit;
 pub mod input;
 pub mod label;
