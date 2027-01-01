@@ -7,6 +7,7 @@
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
+//! | Arrange and link items on an infinite surface | [canvas] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -35,6 +36,7 @@
 //! and each child’s state to [checkbox::Group::is_checked].
 
 pub mod avatar;
+pub mod canvas;
 pub mod card;
 pub mod checkbox;
 pub mod combobox;
