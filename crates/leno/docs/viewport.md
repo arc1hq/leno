@@ -36,6 +36,8 @@ assert_eq!(view.to_screen([100., 50.]), [250., 150.]);
 
 ## Route gestures
 
+Send `Input::Magnify` for a pinch that the system recognized, such as on a trackpad, and pointers for one that it did not. `Input::Arrow` pans by a step or by most of the surface.
+
 Keep pointer IDs stable through release or cancellation. Report presses on objects so item drags can take priority. After a pinch, forward the remaining finger. Preserve wheel units and indicate zoom intent.
 
 For keyboard zoom, use `Change::announce_percent` to announce the resulting percentage. Leave `Effect::Pass` to the surrounding view. Recompute surface bounds after a layout change, including a move without a resize.
@@ -47,5 +49,6 @@ For keyboard zoom, use `Change::announce_percent` to announce the resulting perc
 | `set_limits` | Supply finite positive limits in ascending order. Invalid input returns false. |
 | `set_surface` | Rebase gesture tracking against current screen bounds. |
 | `Input::Reveal` | Bring a world rectangle into view with padding. |
+| `held` | Tell whether a pointer holds the view, even before it moved. |
 | `on_if` | Check a proposed transform before accepting it. |
 | `transform` | Read the zoom and translated offset for drawing. |

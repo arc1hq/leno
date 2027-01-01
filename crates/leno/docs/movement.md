@@ -46,7 +46,29 @@ let change = movement.key(&items, key).unwrap();
 assert_eq!(change.positions, [(1, [20.0, 0.0]), (2, [15.0, 0.0])]);
 ```
 
-Bounds constrain the position of each item independently. For a top-left origin, subtract the item's size from the allowed travel. To keep the group rigid, constrain the shared offset to the intersection of all permitted moves.
+Bounds constrain the position of each item independently. For a top-left origin, subtract the item's size from the allowed travel.
+
+## Keep a group rigid and line it up
+
+`together` turns an offset into one that every item can move by, so the group keeps its shape at a boundary. `align` finds the edges and centers near a rectangle and the guides to draw. `land` does both. Return it from `snap`, then end with `release`, which keeps the offset people saw.
+
+```rust
+use leno::behavior::movement::{land, Item, Movement};
+
+let items = [Item::new("photo", [10.0, 10.0]), Item::new("caption", [10.0, 80.0])];
+let held = [[10.0, 10.0, 60.0, 60.0], [10.0, 80.0, 60.0, 20.0]];
+let others = [[100.0, 200.0, 50.0, 50.0]];
+let mut drag = Movement::default();
+drag.begin([0.0, 0.0], &items);
+drag.snap([88.0, 0.0], |_, offset| {
+    land(&items, held, others, offset, Default::default(), 4.0)
+});
+assert_eq!(drag.draft().unwrap().guides.len(), 1);
+let change = drag.release(&items).unwrap();
+assert_eq!(change.positions, [("photo", [100.0, 10.0]), ("caption", [100.0, 80.0])]);
+```
+
+For arrow keys that move a draft until Enter or Escape, call `begin`, then `push` for each arrow, then `release` or `cancel`.
 
 ## Coordinate the host
 
@@ -56,6 +78,8 @@ Bounds constrain the position of each item independently. For a top-left origin,
 | `snap` | Replace `update` to adjust the live offset and return alignment guides. |
 | `draft`, `offset` | Paint the temporary translation and guides without changing stored positions. |
 | `finish` | Supply fresh items. Missing or disabled keys are skipped. A no-op has no proposal. |
+| `release` | Like `finish`, but every item moves by exactly the offset on screen. |
+| `push` | Move the draft with arrow keys. |
 | `cancel` | Clear the draft on Escape, lost capture or teardown. |
 | `move_by`, `move_to` | Request a programmatic move using the default unit grid. |
 

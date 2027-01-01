@@ -21,6 +21,9 @@ pub mod button {}
 #[doc = include_str!("../docs/examples/button-group.md")]
 pub mod button_group {}
 
+#[doc = include_str!("../docs/examples/canvas.md")]
+pub mod canvas {}
+
 #[doc = include_str!("../docs/examples/checkbox.md")]
 pub mod checkbox {}
 

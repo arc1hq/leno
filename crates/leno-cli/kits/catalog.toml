@@ -659,6 +659,29 @@ keys = [
 ]
 
 [[component]]
+name = "canvas"
+title = "Canvas"
+category = "Layout"
+icon = "bounding-box"
+description = "Pan and zoom a surface, and arrange and link its items."
+keys = [
+  ["← / → / ↑ / ↓", "Select the nearest item that way"],
+  ["Shift+arrow", "Add that item to the selection"],
+  ["Alt+arrow", "Nudge the selection, further with Shift"],
+  ["Enter", "Move the selection with the arrow keys"],
+  ["Shift+Enter", "Resize the item with the arrow keys"],
+  ["C", "Link from the item, or from its next port"],
+  ["F2", "Enter the item's first control"],
+  ["Delete", "Delete the selection"],
+  ["Ctrl+A / ⌘A", "Select everything"],
+  ["Escape", "Put a change back, leave a control or clear the selection"],
+  ["Space+drag / Space+arrow", "Pan"],
+  ["Page Up / Page Down", "Pan by a page, sideways with Shift"],
+  ["+ / −", "Zoom in or out"],
+  ["0 / 1", "Zoom to 100%, or fit everything"],
+]
+
+[[component]]
 name = "separator"
 title = "Separator"
 category = "Layout"

@@ -176,3 +176,28 @@ fn a_rejected_connection_finishes_without_reporting_success() {
     );
     assert!(!connect.active());
 }
+
+#[test]
+fn a_curve_leaves_and_enters_straight_out_of_its_ports() {
+    let curve = Curve::between([0.0, 0.0], Side::Right, [200.0, 100.0], Side::Left);
+    assert_eq!(curve.leave[1], 0.0);
+    assert_eq!(curve.enter[1], 100.0);
+    assert!(curve.leave[0] > 30.0 && curve.enter[0] < 170.0);
+    assert_eq!(curve.at(0.0), curve.from);
+    assert_eq!(curve.at(1.0), curve.to);
+    let middle = curve.at(0.5);
+    assert!((middle[0] - 100.0).abs() < 0.01 && (middle[1] - 50.0).abs() < 0.01);
+
+    // Close ports still get room to bend.
+    let close = Curve::between([0.0, 0.0], Side::Bottom, [4.0, 0.0], Side::Bottom);
+    assert_eq!(close.leave, [0.0, 30.0]);
+    assert_eq!(close.bounds(), [0.0, 0.0, 4.0, 30.0]);
+}
+
+#[test]
+fn a_loose_end_faces_its_source_and_a_curve_maps_to_the_screen() {
+    let curve = Curve::loose([0.0, 0.0], Side::Top, [0.0, -100.0]);
+    assert_eq!(curve.enter, [0.0, -50.0]);
+    let doubled = curve.map(|[x, y]| [x * 2.0 + 1.0, y * 2.0]);
+    assert_eq!(doubled.to, [1.0, -200.0]);
+}

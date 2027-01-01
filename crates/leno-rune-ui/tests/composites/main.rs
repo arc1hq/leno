@@ -1,6 +1,7 @@
 //! Bars, overlays and data controls, each driven through a laid-out view.
 
 mod board;
+mod canvas;
 mod context_menu;
 mod drawer;
 mod hover_card;

@@ -53,6 +53,9 @@ For an existing box, Shift uses its starting ratio. Set `limits.aspect` to enfor
 | `update`, `snap` | Supply the latest screen position and Shift state. A custom snap callback receives the fitted box and can return alignment guides. |
 | `shown`, `draft` | Render the temporary box and any guides. |
 | `finish` | Round the moving dimensions to the grid and fit the result within the limits. A move snaps the position while preserving size. |
+| `Handle::area`, `Handle::point`, `Handle::label` | Place a handle on the box and name it. |
+| `settle` | Show the draft on a coarse grid, where `finish` would leave it. |
+| `push` | Resize the draft with arrow keys until `finish` or `cancel`. |
 | `cancel` | Discard the draft on Escape or lost capture. |
 | `resize_by`, `resize_to` | The first uses handle geometry and limits. The second accepts an explicit finite rectangle and bypasses the disabled flag and limits. |
 

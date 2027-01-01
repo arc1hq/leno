@@ -13,6 +13,7 @@
 //! | Resize or order content | [panes], [table] |
 //! | Lay out a calendar | [week] |
 //! | Resize or order content | [board], [panes], [table] |
+//! | Arrange and link items on an infinite surface | [canvas] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -43,6 +44,7 @@
 pub mod avatar;
 pub mod board;
 pub mod calendar;
+pub mod canvas;
 pub mod card;
 pub mod checkbox;
 pub mod combobox;
