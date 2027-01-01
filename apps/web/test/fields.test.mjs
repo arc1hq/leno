@@ -122,6 +122,7 @@ test("a chat takes a mention, answers and stops in Rune", async (t) => {
   await shows(tree.getByText("Ask Katherine Johnson please"))
   await shows(tree.getByText(/^The coast/))
   await press("button", "Stop")
+  await gone(tree.getByRole("button", { name: "Stop", exact: true }))
   const answer = await tree.getByText(/^The coast/).first().innerText()
   await page.waitForTimeout(500)
   assert.equal(await tree.getByText(/^The coast/).first().innerText(), answer)
@@ -156,9 +157,11 @@ test("people, commands and tags come from a trigger in Rune", async (t) => {
 })
 
 test("the crop follows its shape and starts again in Rune", async (t) => {
-  const { page, errors, tree, shows } = await open(t, "rune", "image-cropper")
+  const { page, errors, tree, press, shows, gone } = await open(t, "rune", "image-cropper")
   await shows(tree.getByText("320 × 320 px"))
-  const zooms = () => tree.getByRole("slider", { name: "Zoom" }).and(tree.locator(":not([aria-disabled=true])"))
+  // A cropper without its picture leaves the zoom disabled.
+  const zooms = () =>
+    tree.getByRole("slider", { name: "Zoom" }).and(tree.locator(":not([aria-disabled=true])"))
   for (const [shape, size] of [
     ["free", "480 × 320 px"],
     ["16:9", "480 × 270 px"],
@@ -167,6 +170,9 @@ test("the crop follows its shape and starts again in Rune", async (t) => {
     await shows(tree.getByText(size))
     await shows(zooms())
   }
+  await press("slider", "Zoom")
+  await page.keyboard.press("End")
+  await gone(tree.getByText("480 × 270 px"))
   await page.locator("#reset").click()
   await shows(tree.getByText("320 × 320 px"))
   await shows(zooms())
