@@ -32,8 +32,9 @@ assert!(app.state.filters.is_open());
 With `Snaps` a drawer rests at several sizes. People drag it, flick it, or focus the handle and use the arrow keys, Home and End. Up to `modal_above`, the page behind stays usable.
 
 ```rust
-use leno_rune_ui::{Drawer, drawer::{self, SnapPoint, Snaps}, overlay, theme};
-use rune::{Cx, El, el};
+use leno_rune::overlay;
+use leno_rune_ui::{Drawer, drawer::{self, SnapPoint, Snaps}, theme};
+use rune::{Cx, El, text};
 
 struct Map {
     places: drawer::Model,
@@ -51,7 +52,7 @@ fn view(map: &Map, _: &mut Cx<Map>) -> El {
         Drawer::new(theme(false), "Places", "Places nearby",
             "Sorted by distance.", "Done")
             .snaps(snaps)
-            .content(el().text("Harbor"))
+            .content(text("Harbor"))
             .build(&map.places, |map: &mut Map| &mut map.places),
     )
 }
