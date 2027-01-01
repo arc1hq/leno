@@ -45,3 +45,4 @@ pub mod tree_reorder;
 pub mod trigger;
 pub mod typeahead;
 pub mod viewport;
+pub mod wheel_picker;
