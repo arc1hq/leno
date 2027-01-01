@@ -3,7 +3,7 @@
 //!
 //! | Task | Modules |
 //! | --- | --- |
-//! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
+//! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [trigger_menu], [tree] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
 //! | Resize or order content | [panes], [table] |
@@ -54,3 +54,4 @@ pub mod table;
 pub mod toast;
 pub mod tooltip;
 pub mod tree;
+pub mod trigger_menu;

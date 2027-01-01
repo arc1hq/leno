@@ -321,3 +321,44 @@ fn random_edits_keep_every_dismissed_trigger_on_its_text() {
         }
     }
 }
+
+#[test]
+fn the_caret_places_an_edit_among_repeated_characters() {
+    let edit = |range, text: &str| Edit {
+        range,
+        text: text.to_owned(),
+    };
+    assert_eq!(Edit::ending_at("@bbb", "@bbbb", 2), edit(1..1, "b"));
+    assert_eq!(Edit::between("@bbb", "@bbbb"), edit(4..4, "b"));
+    assert_eq!(Edit::ending_at("aaa", "aa", 1), edit(1..2, ""));
+    assert_eq!(Edit::ending_at("one two", "one 2", 5), edit(4..7, "2"));
+    // A caret that the edit did not leave behind.
+    assert_eq!(Edit::ending_at("ab", "xab", 3), edit(0..0, "x"));
+    assert_eq!(Edit::ending_at("ab", "ab", 9), edit(2..2, ""));
+}
+
+#[test]
+fn typing_before_the_same_character_opens_a_match() {
+    let (before, text) = ("say @ bbb", "say @b bbb");
+    let mut trigger = Trigger::new([mention()]);
+    trigger.edited(&Edit::ending_at(before, text, 6), text, Some(6), true);
+    assert_eq!(
+        trigger.active().map(|found| found.range.clone()),
+        Some(4..6)
+    );
+}
+
+#[test]
+fn a_picked_name_that_the_app_writes_does_not_open_again() {
+    let mut trigger = Trigger::new([mention().words(3)]);
+    let mut text = "@ad".to_owned();
+    trigger.edited(&Edit::between("", &text), &text, Some(3), true);
+    let found = trigger.pick().unwrap();
+    let edit = found.insert(&text, "@Ada");
+    edit.apply(&mut text);
+    trigger.edited(&edit, &text, Some(edit.end()), false);
+    let before = text.clone();
+    text.push('x');
+    let typed = Edit::between(&before, &text);
+    assert!(!trigger.edited(&typed, &text, Some(text.len()), true));
+}
