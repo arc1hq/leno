@@ -176,7 +176,7 @@
         ],
         [
           "Ctrl+C / ⌘C, Ctrl+V / ⌘V",
-          "Copy or paste the whole date"
+          "Copy or paste the whole date. A pasted range fills both ends"
         ]
       ]
     },
@@ -567,7 +567,7 @@
       "name": "wheel-picker",
       "title": "Wheel Picker",
       "category": "Forms",
-      "icon": "clock",
+      "icon": "arrows-down-up",
       "description": "Turn wheels of options, such as hours and minutes.",
       "keys": [
         [
@@ -759,11 +759,15 @@
       "title": "Date Picker",
       "category": "Forms",
       "icon": "calendar-blank",
-      "description": "A field that opens a calendar for a date or a range.",
+      "description": "Pick a date or a range from a calendar, or type it into the field.",
       "keys": [
         [
           "Enter / Space",
           "Open the calendar or pick the focused day"
+        ],
+        [
+          "Alt+↓",
+          "Open the calendar from a field that can be typed into"
         ],
         [
           "← / → / ↑ / ↓",

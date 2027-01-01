@@ -651,9 +651,11 @@
       "needs": [
         "calendar",
         "date-popup",
+        "date-typed",
         "field",
         "field-box",
         "icons",
+        "segments",
         "style",
         "theme"
       ],
@@ -681,9 +683,35 @@
         "button",
         "calendar",
         "controls",
+        "date-typed",
         "popup",
         "style",
         "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "date-typed",
+      "kind": "helper",
+      "license": "MIT-0",
+      "file": "date_typed.rs",
+      "module": {
+        "public": false
+      },
+      "needs": [
+        "calendar",
+        "date-popup",
+        "segments"
       ],
       "crates": [
         {
