@@ -467,6 +467,17 @@ fn autoplay_turns_pages_and_starts_over(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn autoplay_goes_on_after_an_app_refuses_without_drawing(cx: &mut TestAppContext) {
+    let mut app = App::with(cx, Pages::new(3), 0, autoplay);
+    app.view.update(app.cx, |this, _| this.refuses = true);
+    app.wait(5100);
+    assert_eq!(app.turns(), [1]);
+    assert_eq!(app.left(0), Some(0.), "the slides move back");
+    app.wait(5000);
+    assert_eq!(app.turns(), [1, 1], "it asks for the same page again");
+}
+
+#[gpui::test]
 fn the_pointer_makes_autoplay_wait(cx: &mut TestAppContext) {
     let mut app = App::with(cx, Pages::new(3), 0, autoplay);
     app.wait(3000);
