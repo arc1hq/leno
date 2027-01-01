@@ -239,6 +239,7 @@ pub fn world(element: El, model: &Model) -> El {
 
 pub(crate) fn layer(element: El, offset: &Live<Point>, zoom: &Live<f32>) -> El {
     element
+        .unmirrored()
         .absolute(0.0, 0.0)
         .size(1.0, 1.0)
         .origin(0.0, 0.0)
@@ -255,6 +256,8 @@ pub fn item<S: 'static>(
 ) -> El {
     let [x, y, w, h] = rect;
     element
+        // Canvas coordinates go from left to right on every page.
+        .unmirrored()
         .pin(Some(x), Some(y), None, None)
         .size(w, h)
         .on_focus_within_change(move |s: &mut S, within, tx| {

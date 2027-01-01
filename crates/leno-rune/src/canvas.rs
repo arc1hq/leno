@@ -23,6 +23,7 @@ pub use leno::pattern::canvas::{
     Canvas as Core, Cursor, Curve, Fit, Grid, Guide, Handle, Limits, Mode, Options, Padding, Reach,
     Target, Transform, Unit, Zoom,
 };
+pub use leno::{Side, behavior::connect::Role as PortRole};
 
 use crate::{
     gesture::{self, Gesture, Phase, Proposal, arrow, is_space, modifiers, say},
@@ -427,6 +428,7 @@ impl Area {
             .label(item.name.as_str())
             .a11y_selected(model.core.is_selected(&item.key))
             .position_in_set(place.0, place.1)
+            .unmirrored()
             .pin(Some(x), Some(y), None, None)
             .size(w, h)
             .on_focus_within_change(move |s: &mut S, within, tx| {

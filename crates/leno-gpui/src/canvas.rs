@@ -28,6 +28,7 @@ pub use leno::pattern::canvas::{
     Target, Transform, Zoom,
 };
 use leno::pattern::canvas::{Input, Key, Modifiers, Press, Scene};
+pub use leno::{Side, behavior::connect::Role as PortRole};
 
 use crate::{
     announcer::Announcer,
