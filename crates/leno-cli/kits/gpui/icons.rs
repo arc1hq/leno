@@ -101,6 +101,17 @@ pub(crate) const MINUS: Icon = Icon {
     curves: &[],
 };
 
+pub(crate) const CORNERS_OUT: Icon = Icon {
+    circle: None,
+    lines: &[
+        &[(168., 48.), (208., 48.), (208., 88.)],
+        &[(88., 208.), (48., 208.), (48., 168.)],
+        &[(208., 168.), (208., 208.), (168., 208.)],
+        &[(48., 88.), (48., 48.), (88., 48.)],
+    ],
+    curves: &[],
+};
+
 pub(crate) const MAGNIFIER: Icon = Icon {
     circle: Some(Circle {
         middle: (112., 112.),

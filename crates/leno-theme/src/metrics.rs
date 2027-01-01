@@ -238,6 +238,19 @@ pub struct Table {
     pub cell: Text,
 }
 
+/// A surface with items. Background dots are at most `step` apart. `dot`, `port`
+/// and `handle` are widths, and `link` is the thickness of a link. The zoom
+/// controls stay `inset` from the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Canvas {
+    pub step: f32,
+    pub dot: f32,
+    pub port: f32,
+    pub handle: f32,
+    pub link: f32,
+    pub inset: f32,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -269,6 +282,7 @@ pub struct Metrics {
     pub divider: Divider,
     pub tree: Tree,
     pub table: Table,
+    pub canvas: Canvas,
 }
 
 const REGULAR: Size = Size {
@@ -516,6 +530,14 @@ pub const METRICS: Metrics = Metrics {
         padding: 12.0,
         heading: CAPTION,
         cell: TYPE.input,
+    },
+    canvas: Canvas {
+        step: 32.0,
+        dot: 2.0,
+        port: 10.0,
+        handle: 8.0,
+        link: 1.5,
+        inset: 12.0,
     },
 };
 
