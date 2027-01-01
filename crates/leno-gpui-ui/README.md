@@ -53,6 +53,14 @@ Give each control a stable ID. Create these values once in the view and reuse th
 | `PasswordInput` | An `Entity<Editor>` and whether the password shows |
 | `NumberInput` | An `Entity<number_input::Model>`, which holds the value |
 | `OtpInput` | An `Entity<otp_input::Model>`, which holds the code |
+| `DateInput`, `TimeInput` | An `Entity<date_input::Model>` or `Entity<time_input::Model>`, which holds the value |
+| `DatePicker` | A `date_picker::Model`, and the value |
+| `Calendar` | A `calendar::Model`, and the value |
+| `FileInput` | A `file_input::Model`, and the files |
+| `Composer` | A `composer::Model`, which holds the text, and the files |
+| `Editable` | One `Entity<editable::Model>` for any number of texts |
+| `TokenInput` | An `Entity<Editor>` with the text and its tokens |
+| `TriggerMenu` | An `Entity<trigger_menu::Model>` beside the editor it follows |
 | `Field` | None. Pass the message and the control on each render |
 | `Tabs` | The selected tab key |
 | `Select` | A `select::Model` and the selected option key |
@@ -70,9 +78,20 @@ Give each control a stable ID. Create these values once in the view and reuse th
 | `Accordion` | An `accordion::Model` with the open keys |
 | `ScrollArea` | A `scroll_area::Model` for each area |
 | `Slider` | A `slider::Model`, which holds the values |
+| `Rating`, `Pagination`, `Stepper` | The score, the page or the key of the current step |
+| `ColorPicker` | An `Entity<color_picker::Model>`, which holds the color |
+| `ImageCropper` | An `image_cropper::Model`, and the crop |
+| `WheelPicker`, `WheelGroup` | A `wheel_picker::Model` for each wheel, which holds the selected option |
+| `Carousel` | A `carousel::Model`, and the page |
 | `Resizable` | A `resizable::Model`, which holds the share of each pane |
 | `Tree` | A `tree::Model` with the open branches and the selected key |
 | `Table` | A `table::Model` with the sort, the picked rows and the range of cells |
+| `Sortable` | A `sortable::Model`, and the items in order |
+| `Board` | A `board::Model`, and the cards of each column |
+| `SwipeActions` | A `swipe_actions::Model`, and the rows |
+| `WeekView` | A `week_view::Model`, and the events |
+| `Canvas` | A `canvas::Model` with the view and the selection, and the items and links |
+| `Timeline` | None. Pass the events on each render |
 | `Toolbar` | None. Keep pressed values in the view |
 | `Progress`, `Meter` | None. Pass the value on each render |
 | `Spinner`, `Skeleton` | None |
@@ -86,7 +105,7 @@ Mount the `Toaster` once, as a child of the window’s root element. Its timers,
 
 ## Form fields
 
-`Input`, `Textarea`, `PasswordInput`, `NumberInput`, `OtpInput`, `Combobox` and `Autocomplete` draw their own label, description and error. Wrap other controls in a `Field` for the same layout. A `Select` inside a `Field` needs the message too, so that it draws the invalid border.
+`Input`, `Textarea`, `PasswordInput`, `NumberInput`, `OtpInput`, `DateInput`, `TimeInput`, `DatePicker`, `FileInput`, `TokenInput`, `Combobox` and `Autocomplete` draw their own label, description and error. Wrap other controls in a `Field` for the same layout. A `Select` inside a `Field` needs the message too, so that it draws the invalid border.
 
 An error replaces the description. An empty string clears it. `primitives::field` decides when to show one, as in the [field example](https://leno.rs/components/gpui/field).
 
@@ -138,10 +157,11 @@ fn volume(style: Theme, model: &Model, window: &mut Window, cx: &mut App) -> imp
 
 | Control | Methods |
 | --- | --- |
-| `Input`, `Textarea`, `PasswordInput`, `NumberInput` | `style_label`, `style_box`, `style_message` |
+| `Input`, `Textarea`, `PasswordInput`, `NumberInput`, `DateInput`, `TimeInput`, `DatePicker`, `TokenInput` | `style_label`, `style_box`, `style_message` |
 | `OtpInput` | The same, and `style_slot`. The box is the row of slots |
 | `Combobox` | `style_label`, `style_box`, `style_message`, `style_list`, `style_option`, `style_chip` |
 | `Autocomplete` | `style_label`, `style_box`, `style_message`, `style_list`, `style_option` |
+| `TriggerMenu` | `style_list`, `style_option` |
 | `Field` | `style_label`, `style_message` |
 | `Select` | `style_trigger`, `style_list`, `style_option` |
 | `Listbox` | `style_list`, `style_option` |
@@ -154,6 +174,18 @@ fn volume(style: Theme, model: &Model, window: &mut Window, cx: &mut App) -> imp
 | `Table` | `style_header`, `style_row`, `style_cell` |
 | `Resizable` | `style_divider`, `style_grip` |
 | `Slider` | `style_track`, `style_range`, `style_thumb` |
+| `FileInput` | `style_label`, `style_box`, `style_message`, `style_file` |
+| `Composer` | `style_box`, `style_message`, `style_file` |
+| `Editable` | `style_box` |
+| `Calendar` | `style_day` |
+| `Rating` | `style_star` |
+| `WheelPicker`, `WheelGroup` | `style_band` |
+| `Carousel` | `style_view` |
+| `Sortable` | `style_row` |
+| `SwipeActions` | `style_row`, `style_action` |
+| `Board` | `style_column`, `style_card` |
+| `WeekView` | `style_heading`, `style_event` |
+| `Canvas` | `style_item` |
 | `Meter` | `style_track`, `style_bar` |
 | `Toaster` | `style_card`, `style_title`, `style_description` |
 | `Collapsible`, `Accordion` | `style_trigger`, `style_panel` |

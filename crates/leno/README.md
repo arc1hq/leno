@@ -12,7 +12,7 @@ Leno also has bindings for Rune and GPUI, and styled components that you copy in
 
 - `behavior` implements individual interactions. Each module includes executable examples.
 - `pattern` composes behaviors into models such as `menu` and `checkbox`.
-- `util` provides time, text matching, highlights and gesture math.
+- `util` provides time, dates, colors, undo, text matching, highlights and gesture math.
 
 See [behaviors.md](https://github.com/arc1hq/leno/blob/main/crates/leno/behaviors.md) for the UI SDK mappings and source credits.
 

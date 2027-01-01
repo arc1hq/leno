@@ -92,7 +92,7 @@ assert_eq!(view.control().height, 36.0);
 assert_eq!(view.metrics.slider.inset(), 8.0);
 ```
 
-- `regular` and `compact` size controls, choices, menus and selects at each density. `button` holds the sizes that ignore density.
+- `regular` and `compact` size controls, choices, menus, selects, code slots, stars and file inputs at each density. `button` holds the sizes that ignore density.
 - Every other field sizes the component it names. `disclosure` sizes both collapsibles and accordions.
 - Corners come from `radii`, not from `metrics`.
 

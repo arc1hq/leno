@@ -185,6 +185,7 @@ let _ = content(&state);
 - Validate with `field::Form`. Mark the editor with `El::invalid`, point `El::described_by` at the message and focus the key returned by `submit`.
 - Radio groups and tabs propose values. Store accepted values and render them next frame.
 - Drive `popover::with_delays` through Rune’s poll hook, e.g. `rt.poll = Some(|state, _, tx| state.details.poll(tx))`. `tooltip::Tooltip` needs the same hook to open on hover, and `toast::Toasts` to close on time. Poll every active timer before combining change flags.
+- Poll `carousel::Carousel`, `transfer::Model` and `swipe_actions::Model` from the same hook. To load options, pass an `async_options::AsyncOptions` to the field’s `poll`, and give it the waker from `AppSpec::setup` with `set_waker`.
 - Call `Toasts::jump` from `App::on_key_capture`. Rune moves focus between landmarks on F6, and a later handler never sees the key. Call `Toasts::window` from `App::on_focus` to hold timers in the background.
 - Set `Slider::inset` to half a thumb when thumbs stop at the ends of the track. Place each thumb along the same shortened travel.
 
