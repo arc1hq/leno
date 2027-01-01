@@ -285,7 +285,7 @@ impl SwipeActions {
         restyle(line, &self.row_style)
             .child(content)
             .children(more.map(|more| self.more(more)))
-            .when(row.focused, |el| el.child(self.ring()))
+            .when(row.focused, |el| el.child(ring(t.focus)))
     }
 
     fn more(&self, more: Stateful<Div>) -> Stateful<Div> {
@@ -315,7 +315,8 @@ impl SwipeActions {
             };
             actions.get(button.at)
         });
-        let (ink, fill) = action.map_or_default(|action| action.tone).colors(t);
+        let tone = action.map_or_default(|action| action.tone);
+        let (ink, fill) = tone.colors(t);
         let icon = action.and_then(|action| action.icon.as_ref());
         let icon = icon.map(|icon| div().flex_none().size(px(size.icon)).child(icon()));
         let label = div()
@@ -336,17 +337,23 @@ impl SwipeActions {
         restyle(face, &self.action_style)
             .children(icon)
             .child(label)
-            .when(button.focused, |el| el.child(self.ring()))
+            .when(button.focused, |el| {
+                el.child(ring(match tone {
+                    // The focus color does not show on the accent.
+                    Tone::Accent => ink,
+                    Tone::Neutral | Tone::Success | Tone::Warning | Tone::Danger => t.focus,
+                }))
+            })
     }
+}
 
-    /// The rows and buttons touch, so the ring stays inside.
-    fn ring(&self) -> Div {
-        div()
-            .absolute()
-            .inset_0()
-            .border(px(FOCUS.width))
-            .border_color(self.theme.focus)
-    }
+/// The rows and buttons touch, so the ring stays inside.
+fn ring(color: Hsla) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .border(px(FOCUS.width))
+        .border_color(color)
 }
 
 /// The diameter of the dots that stand for more actions, and the space between.
