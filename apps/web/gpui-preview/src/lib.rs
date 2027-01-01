@@ -33,6 +33,8 @@ mod entry;
 use entry::{
     Entry, autocomplete, combobox, command, listbox, number_input, otp_input, password_input,
 };
+mod journey;
+mod values;
 
 #[path = "../../samples.rs"]
 mod samples;
@@ -85,6 +87,12 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("resizable", resizable),
     ("tree", tree),
     ("table", table),
+    ("rating", values::rating),
+    ("color-picker", values::color_picker),
+    ("editable", values::editable),
+    ("pagination", journey::pagination),
+    ("stepper", journey::stepper),
+    ("timeline", journey::timeline),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -120,6 +128,8 @@ pub struct Gallery {
     name: Entity<Editor>,
     comment: Entity<Editor>,
     entry: Entry,
+    journey: journey::Journey,
+    values: values::Values,
     card: hover_card::Model,
     clip: Dropdown,
     menus: menubar::Model,
@@ -216,6 +226,8 @@ impl Gallery {
             name,
             comment,
             entry: Entry::new(window, cx),
+            journey: journey::Journey::default(),
+            values: values::Values::new(window, cx),
             card: hover_card::Model::new("card", cx),
             clip: Dropdown::new("clip", samples::CLIP_ACTIONS.map(Row::item).into(), cx),
             menus: menubar::Model::new("menus"),
