@@ -474,7 +474,11 @@ impl SwipeActions {
         if begins {
             let mut core = state.core.borrow_mut();
             core.cancel();
-            let shape = self.shape(key);
+            let shape = self.shape(key).map(|shape| Shape {
+                // A pause is no sign that somebody let go, so it runs nothing.
+                full_swipe: shape.full_swipe.filter(|_| scroll.phased),
+                ..shape
+            });
             scroll.over = !shape.is_some_and(|shape| core.begin(key.clone(), shape, [0.; 2], now));
         }
         let by = event.delta.pixel_delta(px(0.));

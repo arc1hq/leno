@@ -150,6 +150,11 @@ impl<K: PartialEq> SwipeActions<K> {
         self.open().filter(|o| &o.key == key).map(|o| o.side)
     }
 
+    /// The row under the hand, even before it moves.
+    pub fn pressed(&self) -> Option<&K> {
+        self.press.as_ref().map(|press| &press.key)
+    }
+
     pub fn draft(&self, key: &K) -> Option<Draft> {
         self.press.as_ref().filter(|p| &p.key == key)?.draft
     }

@@ -33,6 +33,7 @@ pub mod scroll_area;
 pub mod select;
 pub mod separator;
 pub mod slider;
+pub mod swipe_actions;
 pub mod switch;
 pub mod table;
 pub mod tabs;

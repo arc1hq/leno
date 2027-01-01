@@ -284,6 +284,15 @@ fn a_scroll_without_phases_ends_after_a_pause(cx: &mut TestAppContext) {
     assert_eq!(shown(&view, cx), None);
     pass(cx, 200);
     assert_eq!(shown(&view, cx), Some(("a".into(), Side::Start)));
+    for _ in 0..5 {
+        scroll(cx, "inbox:b", [-70., 0.], TouchPhase::Moved);
+        pass(cx, 30);
+    }
+    pass(cx, 200);
+    assert_eq!(shown(&view, cx), Some(("b".into(), Side::End)));
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.ran.len(), 0, "a pause is no release");
+    });
 }
 
 #[gpui::test]
@@ -312,6 +321,17 @@ fn the_keyboard_reaches_every_action(cx: &mut TestAppContext) {
     assert_eq!(shown(&view, cx), None);
     press(cx, "enter");
     view.read_with(cx, |v, _| assert_eq!(v.pressed, ["b", "c", "a"]));
+}
+
+#[gpui::test]
+fn a_swipe_does_not_swallow_a_later_key(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    cx.update(Window::focus_next);
+    drag(cx, "inbox:a", -100.);
+    drag(cx, "inbox:b", -20.);
+    press(cx, "home");
+    press(cx, "enter");
+    view.read_with(cx, |v, _| assert_eq!(v.pressed, ["a"]));
 }
 
 #[gpui::test]
