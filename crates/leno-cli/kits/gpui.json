@@ -919,6 +919,36 @@
       ]
     },
     {
+      "name": "pagination",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "pagination.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Pagination"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "panel",
       "kind": "helper",
       "license": "MIT-0",
@@ -1054,6 +1084,34 @@
       "needs": [
         "choice",
         "controls",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "rating",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "rating.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Rating"
+        ]
+      },
+      "needs": [
+        "icons",
         "style",
         "theme"
       ],
@@ -1278,6 +1336,35 @@
       ]
     },
     {
+      "name": "stepper",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "stepper.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Stepper"
+        ]
+      },
+      "needs": [
+        "button",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "style",
       "kind": "base",
       "license": "MIT-0",
@@ -1446,6 +1533,32 @@
         {
           "name": "leno-theme",
           "version": "={version}"
+        }
+      ]
+    },
+    {
+      "name": "timeline",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "timeline.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Timeline"
+        ]
+      },
+      "needs": [
+        "style"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
         }
       ]
     },

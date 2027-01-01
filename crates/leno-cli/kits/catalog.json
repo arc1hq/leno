@@ -292,6 +292,39 @@
       ]
     },
     {
+      "name": "rating",
+      "title": "Rating",
+      "category": "Forms",
+      "icon": "star",
+      "description": "Show a score in stars, or let people pick one.",
+      "keys": [
+        [
+          "← / →",
+          "Change the score by one step"
+        ],
+        [
+          "↑ / ↓",
+          "Raise or lower the score by one step"
+        ],
+        [
+          "Page Up / Page Down",
+          "Change the score by a whole star"
+        ],
+        [
+          "Home / End",
+          "Go to the lowest or highest score"
+        ],
+        [
+          "Delete",
+          "Remove the score, if that is allowed"
+        ],
+        [
+          "Esc",
+          "Cancel a drag"
+        ]
+      ]
+    },
+    {
       "name": "select",
       "title": "Select",
       "category": "Forms",
@@ -442,6 +475,52 @@
         [
           "Esc",
           "Close the menu"
+        ]
+      ]
+    },
+    {
+      "name": "pagination",
+      "title": "Pagination",
+      "category": "Navigation",
+      "icon": "book-open",
+      "description": "Move through pages of results.",
+      "keys": [
+        [
+          "Tab",
+          "Move between the buttons"
+        ],
+        [
+          "Enter / Space",
+          "Go to the page"
+        ]
+      ]
+    },
+    {
+      "name": "stepper",
+      "title": "Stepper",
+      "category": "Navigation",
+      "icon": "steps",
+      "description": "Show the steps of a task, such as a checkout.",
+      "keys": [
+        [
+          "Tab",
+          "Enter at the current step, or leave"
+        ],
+        [
+          "← / →",
+          "Move between steps"
+        ],
+        [
+          "↑ / ↓",
+          "Move between stacked steps"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last step"
+        ],
+        [
+          "Enter / Space",
+          "Open the step"
         ]
       ]
     },
@@ -641,6 +720,27 @@
         [
           "⌘C / Ctrl+C",
           "Copy the selected cells"
+        ]
+      ]
+    },
+    {
+      "name": "timeline",
+      "title": "Timeline",
+      "category": "Display",
+      "icon": "clock-counter-clockwise",
+      "description": "Show dated events in order.",
+      "keys": [
+        [
+          "Tab",
+          "Enter or leave the events"
+        ],
+        [
+          "↑ / ↓",
+          "Move between events"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last event"
         ]
       ]
     },

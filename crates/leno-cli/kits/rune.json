@@ -962,6 +962,38 @@
       ]
     },
     {
+      "name": "pagination",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "pagination.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Pagination"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "panel",
       "kind": "helper",
       "license": "MIT-0",
@@ -1118,6 +1150,36 @@
       "needs": [
         "choice",
         "controls",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
+      "name": "rating",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "rating.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Rating"
+        ]
+      },
+      "needs": [
+        "icons",
+        "style",
         "theme"
       ],
       "crates": [
@@ -1361,6 +1423,36 @@
       ]
     },
     {
+      "name": "stepper",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "stepper.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Stepper"
+        ]
+      },
+      "needs": [
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "style",
       "kind": "base",
       "license": "MIT-0",
@@ -1551,6 +1643,35 @@
         {
           "name": "leno-theme",
           "version": "={version}"
+        }
+      ]
+    },
+    {
+      "name": "timeline",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "timeline.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Timeline"
+        ]
+      },
+      "needs": [
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
         }
       ]
     },
