@@ -86,12 +86,16 @@ pub(crate) fn before<K: PartialEq>(order: &[K], key: &K, keys: &[K]) -> usize {
         .count()
 }
 
-pub(crate) fn anchor<K: PartialEq>(previous: &[K], keys: &[K], now: &[K]) -> usize {
+/// Where `keys`, what is left of a held block, go among the items that stay:
+/// after the last one that was before the block.
+pub(crate) fn anchor<K: PartialEq>(previous: &[K], held: &[K], now: &[K], keys: &[K]) -> usize {
+    let rest = || now.iter().filter(|k| !keys.contains(k));
     previous
         .iter()
-        .take_while(|k| Some(*k) != keys.first())
-        .filter(|k| now.contains(k))
-        .count()
+        .take_while(|k| Some(*k) != held.first())
+        .filter_map(|k| rest().position(|other| other == k))
+        .last()
+        .map_or(0, |at| at + 1)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -147,13 +151,15 @@ impl<K: Clone + PartialEq> Layout<K, Vec<K>> for List<K> {
         if !order.contains(&draft.key) {
             return None;
         }
+        // An item that was disabled since stays behind. The held one is the host's to end.
+        let goes = |key: &K| *key == draft.key || !self.disabled.contains(key);
         let keys: Vec<_> = order
             .iter()
-            .filter(|k| draft.keys.contains(k))
+            .filter(|k| draft.keys.contains(k) && goes(k))
             .cloned()
             .collect();
         let index = if draft.moved {
-            anchor(&draft.value, &draft.keys, order)
+            anchor(&draft.value, &draft.keys, order, &keys)
         } else {
             before(order, &draft.key, &keys)
         };

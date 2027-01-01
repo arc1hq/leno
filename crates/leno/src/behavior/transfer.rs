@@ -194,10 +194,12 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Layout<K
         lists: &Lists<K, L>,
     ) -> Option<(Vec<K>, Lists<K, L>)> {
         let from = list_with(lists, &draft.key)?;
+        // An item that was disabled since stays behind. The held one is the host's to end.
+        let goes = |key: &K| *key == draft.key || !self.disabled.contains(key);
         let keys: Vec<_> = lists
             .iter()
             .flat_map(|(_, items)| items)
-            .filter(|key| draft.keys.contains(key))
+            .filter(|key| draft.keys.contains(key) && goes(key))
             .cloned()
             .collect();
         let next = if draft.moved {
@@ -206,7 +208,7 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Layout<K
             if !self.welcomes(&lists[to], &keys) {
                 return None;
             }
-            let index = anchor(items, &draft.keys, &lists[to].1);
+            let index = anchor(items, &draft.keys, &lists[to].1, &keys);
             transferred(lists, &keys, to, index)
         } else {
             gathered(lists, &keys, from, &draft.key)

@@ -381,3 +381,15 @@ fn a_settled_drop_shows_what_the_app_kept() {
     sort_to(&mut names, &change.value, |(key, _)| key);
     assert_eq!(names, [(2, "b"), (1, "a"), (9, "x")]);
 }
+
+#[test]
+fn a_group_member_that_is_disabled_during_a_move_stays_behind() {
+    let mut moves = Reorder::new(vec![1, 2, 3, 4]);
+    moves.options.group = vec![1, 2];
+    moves.grab(&1);
+    moves.move_to(2);
+    assert_eq!(moves.order(), [3, 4, 1, 2]);
+    moves.options.disabled = vec![2];
+    moves.rebase();
+    assert_eq!(moves.order(), [2, 3, 4, 1]);
+}
