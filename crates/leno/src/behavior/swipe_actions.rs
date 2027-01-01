@@ -250,6 +250,12 @@ impl<K: PartialEq> SwipeActions<K> {
         Motion::Swiping
     }
 
+    /// Drop a swipe and put its row back to where it was, such as on Escape.
+    /// Returns whether a row had moved.
+    pub fn cancel(&mut self) -> bool {
+        self.press.take().is_some_and(|press| press.draft.is_some())
+    }
+
     pub fn disable(&mut self, key: &K) {
         if self.side(key).is_some() {
             self.open = None;

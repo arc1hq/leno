@@ -61,6 +61,7 @@ Set `row.full_swipe = Some(FULL_SWIPE)` to arm an action at 60% of the **row** w
 | `velocity` | Read the speed before `finish`, and settle the row with it. |
 | `side`, `draft` | Read the settled side and any in-progress swipe separately. |
 | `finish` | Return true only when the full-swipe action ran. Inspect `side` for the resulting tray state. |
+| `cancel` | Put the row back where it was, such as on Escape. |
 | `outside` | Supply the hit row key or `None` for an outside press. |
 | `disable` | Forget an open tray or active press for a removed or disabled row. |
 

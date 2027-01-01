@@ -23,6 +23,7 @@ pub mod resizable;
 pub mod scroll_area;
 pub mod select;
 pub mod slider;
+pub mod swipe_actions;
 pub mod table;
 pub mod tabs;
 pub mod toast;

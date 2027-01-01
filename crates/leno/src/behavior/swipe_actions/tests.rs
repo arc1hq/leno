@@ -167,3 +167,21 @@ fn a_button_shows_each_tray_in_turn() {
     };
     assert_eq!(s.cycle(1, disabled), None);
 }
+
+#[test]
+fn canceling_puts_the_row_back_where_it_was() {
+    let mut s = SwipeActions::default();
+    assert!(!s.cancel());
+    for open in [None, Some(Side::Start)] {
+        s.close();
+        if let Some(side) = open {
+            s.show(1, row(), side);
+        }
+        s.begin(1, row(), [0.0; 2], Ms(0));
+        assert!(!s.cancel(), "nothing moved yet");
+        s.begin(1, row(), [0.0; 2], Ms(0));
+        s.update([-60.0, 0.0], Ms(20));
+        assert!(s.cancel());
+        assert_eq!((s.side(&1), s.draft(&1)), (open, None));
+    }
+}
