@@ -150,25 +150,43 @@ impl Popup {
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
+        let trigger = self.trigger(trigger, disabled);
+        self.attach(trigger, |window, _| surface(window), window, cx)
+    }
+
+    /// Bind only the trigger, for one that sits inside a larger element. Pass that
+    /// element to [`attach`](Self::attach).
+    pub fn trigger(&self, trigger: Stateful<Div>, disabled: bool) -> Stateful<Div> {
         let popup = self.clone();
         let status = if disabled {
             Status::Disabled
         } else {
             Status::Enabled
         };
-        let trigger = button(
+        button(
             trigger.aria_expanded(self.is_open()),
             status,
             move |event, window, cx| {
                 popup.interact(Interaction::Press((), source(event)), window, cx);
             },
         )
-        .when(!disabled, |el| el.track_focus(self.trigger_focus()));
+        .when(!disabled, |el| el.track_focus(self.trigger_focus()))
+    }
+
+    /// Place the surface beside `anchor`, such as a field with its trigger in it.
+    /// Presses on the anchor do not dismiss the surface.
+    pub fn attach(
+        &self,
+        anchor: impl IntoElement,
+        surface: impl FnOnce(&mut Window, &mut App) -> Surface,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         let popup = self.clone();
         let root = div()
             .flex()
             .flex_col()
-            .child(trigger)
+            .child(anchor)
             .on_children_prepainted(move |bounds, window, _| {
                 if let Some(&bounds) = bounds.first()
                     && popup.0.bounds.replace(bounds) != bounds
@@ -188,12 +206,12 @@ impl Popup {
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
-        div().children(self.surface(surface, window, cx))
+        div().children(self.surface(|window, _| surface(window), window, cx))
     }
 
     fn surface(
         &self,
-        surface: impl FnOnce(&Window) -> Surface,
+        surface: impl FnOnce(&mut Window, &mut App) -> Surface,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Deferred> {
@@ -201,7 +219,7 @@ impl Popup {
         if !open && !self.0.fade.visible() && !self.0.slide.visible() {
             return None;
         }
-        let surface = surface(window);
+        let surface = surface(window, cx);
         let duration = if open { surface.enter } else { surface.exit };
         // A panel on an edge moves by this share instead.
         let opacity = match surface.edge.filter(|_| self.is_modal()) {
