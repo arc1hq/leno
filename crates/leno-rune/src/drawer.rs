@@ -1,10 +1,14 @@
 //! A dialog at an edge of the window that a pointer can drag away.
 
+mod snaps;
+mod take;
+
 pub use leno::Side;
 use leno::behavior::popup_controller::Preset;
 use leno::behavior::swipe::{self, Release, Swipe};
 use leno::{Ms, Reason};
 use rune::{Drag, El, Live, Phase, Transition, Tx, memo};
+pub use snaps::{SnapPoint, Snaps};
 
 use crate::overlay;
 use crate::popup::Popup;
@@ -16,6 +20,7 @@ pub struct Drawer {
     swipe: Option<Swipe>,
     offset: Live<[f32; 2]>,
     shade: Live<f32>,
+    rest: snaps::Rest,
 }
 
 /// A closed drawer. `id` is the panel's key.
@@ -30,6 +35,7 @@ impl Drawer {
             swipe: None,
             offset: Live::new([0.0, 0.0]),
             shade: Live::new(1.0),
+            rest: snaps::Rest::new(),
         }
     }
 
@@ -59,7 +65,7 @@ impl Drawer {
 
     /// Whether a drag is moving the drawer.
     pub fn dragging(&self) -> bool {
-        self.swipe.as_ref().is_some_and(Swipe::taking)
+        self.swipe.as_ref().is_some_and(Swipe::taking) || self.rest.dragging()
     }
 
     /// Keep the drawer open on Escape, a press outside and a drag.
@@ -68,12 +74,22 @@ impl Drawer {
     }
 
     pub fn open(&mut self, tx: &mut Tx) {
+        let was_open = self.is_open();
         self.popup.open(tx);
-        self.settle();
+        if !was_open && self.is_open() {
+            self.opened(tx);
+        }
     }
 
     pub fn close(&mut self, reason: Reason, tx: &mut Tx) {
+        self.hand_over_focus(tx);
         self.popup.close(reason, tx);
+    }
+
+    fn opened(&mut self, tx: &mut Tx) {
+        self.settle();
+        self.popup.keep_focus(false);
+        self.begin_rest(tx);
     }
 
     /// How far a drag has moved the panel from its edge. It stays where a
@@ -101,10 +117,10 @@ impl Drawer {
         let opened = bind.clone();
         self.popup
             .trigger(element, move |s| &mut bind(s).popup)
-            .chain_on_press(move |s: &mut S, _: &mut Tx| {
+            .chain_on_press(move |s: &mut S, tx: &mut Tx| {
                 let drawer = opened(s);
                 if drawer.is_open() {
-                    drawer.settle();
+                    drawer.opened(tx);
                 }
             })
     }
@@ -125,6 +141,9 @@ impl Drawer {
         side: Side,
         bind: impl Fn(&mut S) -> &mut Self + 'static,
     ) -> El {
+        if self.rest.active() {
+            return self.haul_by(element, false, bind);
+        }
         let [w, h] = memo::layout_size(self.id()).unwrap_or_default();
         let extent = match side {
             Side::Top | Side::Bottom => h,
@@ -173,7 +192,7 @@ impl Drawer {
     }
 
     /// Place the panel at `side`, with `room` clear before the opposite edge
-    /// of a drawer at the top or bottom.
+    /// of a drawer at the top or bottom. With [`Snaps`], they decide both.
     pub fn surface<S: 'static>(
         &self,
         element: El,
@@ -181,6 +200,9 @@ impl Drawer {
         transition: Transition,
         bind: impl Fn(&mut S) -> &mut Self + Clone + 'static,
     ) -> El {
+        if self.rest.active() {
+            return self.sized_surface(element, transition, bind);
+        }
         let panel = self
             .popup
             .modal(element, move |s| &mut bind(s).popup)

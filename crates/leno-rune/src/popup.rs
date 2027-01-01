@@ -24,6 +24,8 @@ pub struct Popup {
     gap: f32,
     top: Option<f32>,
     reason: Reason,
+    /// Leave focus where it is when this closes.
+    keeps_focus: bool,
 }
 
 impl Popup {
@@ -53,6 +55,7 @@ impl Popup {
             gap: 6.0,
             top: None,
             reason: Reason::None,
+            keeps_focus: false,
         }
     }
 
@@ -103,6 +106,22 @@ impl Popup {
         self.controller.set_dismissible(enabled);
     }
 
+    pub(crate) fn is_dismissible(&self) -> bool {
+        self.controller.is_dismissible()
+    }
+
+    pub(crate) fn focuses(&self, key: &str) -> bool {
+        self.initial.as_deref() == Some(key)
+    }
+
+    pub(crate) fn keep_focus(&mut self, keep: bool) {
+        self.keeps_focus = keep;
+    }
+
+    pub(crate) fn escape(&mut self, tx: &mut Tx) {
+        self.interact(Interaction::Escape, tx);
+    }
+
     pub fn open(&mut self, tx: &mut Tx) {
         self.send(Input::SetOpen(true, Reason::Imperative), tx);
     }
@@ -149,7 +168,8 @@ impl Popup {
                     }
                 }
                 Effect::ReturnFocus(..)
-                    if !matches!(self.reason, Reason::OutsidePress | Reason::FocusOut) =>
+                    if !self.keeps_focus
+                        && !matches!(self.reason, Reason::OutsidePress | Reason::FocusOut) =>
                 {
                     tx.return_focus(&self.anchor, tx.by_keys());
                 }

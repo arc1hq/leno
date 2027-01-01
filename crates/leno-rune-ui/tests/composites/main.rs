@@ -2,6 +2,7 @@
 
 mod context_menu;
 mod drawer;
+mod drawer_snaps;
 mod hover_card;
 mod menubar;
 mod resizable;

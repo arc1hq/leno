@@ -28,3 +28,31 @@ assert!(app.state.filters.is_open());
 ```
 
 `action` adds a button beside the close button. `Model::set_dismissible(false)` keeps the drawer open until your code closes it.
+
+With `Snaps` a drawer rests at several sizes. People drag it, flick it, or focus the handle and use the arrow keys, Home and End. Up to `modal_above`, the page behind stays usable.
+
+```rust
+use leno_rune_ui::{Drawer, drawer::{self, SnapPoint, Snaps}, overlay, theme};
+use rune::{Cx, El, el};
+
+struct Map {
+    places: drawer::Model,
+    large: bool,
+}
+
+fn view(map: &Map, _: &mut Cx<Map>) -> El {
+    let peek = SnapPoint::Points(140.0);
+    let half = SnapPoint::Fraction(0.5);
+    let full = SnapPoint::Fraction(1.0);
+    let snaps = Snaps::new([peek, half, full])
+        .modal_above(half)
+        .on_change(move |map: &mut Map, point, _| map.large = point == full);
+    overlay::root(
+        Drawer::new(theme(false), "Places", "Places nearby",
+            "Sorted by distance.", "Done")
+            .snaps(snaps)
+            .content(el().text("Harbor"))
+            .build(&map.places, |map: &mut Map| &mut map.places),
+    )
+}
+```
