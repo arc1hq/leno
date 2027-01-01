@@ -21,7 +21,8 @@ pub enum End {
     End,
 }
 
-type Explain<'a> = Box<dyn Fn(Problem, &str) -> String + 'a>;
+pub(crate) type Explain<'a> = Box<dyn Fn(Problem, &str) -> String + 'a>;
+type Wrap<'a> = Box<dyn FnOnce(El) -> El + 'a>;
 
 /// What a date field and a time field share.
 pub(crate) struct Segments<'a> {
@@ -31,6 +32,12 @@ pub(crate) struct Segments<'a> {
     pub trailing: Option<El>,
     pub explain: Option<Explain<'a>>,
     pub ends: [String; 2],
+    /// What is wrong with a start and an end together, and the limit it is about.
+    pub whole: Option<(Problem, String)>,
+    /// Something that hangs from the box is open.
+    pub open: bool,
+    /// Put the box with what hangs from it.
+    pub wrap: Option<Wrap<'a>>,
 }
 
 impl<'a> Segments<'a> {
@@ -42,6 +49,9 @@ impl<'a> Segments<'a> {
             trailing: None,
             explain: None,
             ends: ["Start".into(), "End".into()],
+            whole: None,
+            open: false,
+            wrap: None,
         }
     }
 
@@ -137,11 +147,17 @@ impl<'a> Segments<'a> {
             }
             // The start that an end is measured against may still change.
             if model.is_focused() {
-                break;
+                return field;
             }
             rules = rules.starting(model.value());
         }
-        field
+        match &self.whole {
+            Some((problem, limit)) => field.error(match &self.explain {
+                Some(explain) => explain(*problem, limit),
+                None => explained_whole(*problem, limit),
+            }),
+            None => field,
+        }
     }
 
     fn frame<S: 'static>(
@@ -162,11 +178,11 @@ impl<'a> Segments<'a> {
             .grow(1.0)
             .shrink()
             .min_w(0.0)
-            .clip_x()
             // The first part has room of its own around its text.
             .pl(control.padding - SPACE.tight)
-            .child(group);
-        let focused = models.iter().any(|model| model.is_focused());
+            // It fills the area, so that the parts start from the right in a mirrored one.
+            .child(row().grow(1.0).center_y().child(group));
+        let focused = self.open || models.iter().any(|model| model.is_focused());
         let after = format!("{}-after", field.key);
         let surface = field_surface(
             theme,
@@ -192,23 +208,46 @@ impl<'a> Segments<'a> {
         } else {
             surface
         };
-        field.stack(theme, restyle(surface, box_style))
+        let surface = restyle(surface, box_style);
+        let surface = match self.wrap {
+            Some(wrap) => wrap(surface),
+            None => surface,
+        };
+        field.stack(theme, surface)
+    }
+}
+
+/// The words for a start and an end that are right on their own.
+fn explained_whole(problem: Problem, limit: &str) -> String {
+    let days = if limit == "1" { "day" } else { "days" };
+    match problem {
+        Problem::TooShort => format!("Choose at least {limit} {days}."),
+        Problem::TooLong => format!("Choose at most {limit} {days}."),
+        Problem::Partial => "Enter both dates.".to_owned(),
+        Problem::Unavailable | Problem::Unreadable | Problem::BeforeMin | Problem::AfterMax => {
+            "Some of these dates are not available.".to_owned()
+        }
     }
 }
 
 fn explained(problem: Problem, limit: &str, format: &Format) -> String {
     match problem {
-        Problem::Partial => {
+        Problem::Partial | Problem::Unreadable => {
             let what = match (format.has(Part::Day), format.has(Part::Hour)) {
                 (true, true) => "date and time",
                 (true, false) => "date",
                 (false, _) => "time",
             };
-            format!("Enter a full {what}.")
+            if problem == Problem::Partial {
+                format!("Enter a full {what}.")
+            } else {
+                format!("The pasted text is not a {what}.")
+            }
         }
         Problem::BeforeMin => format!("Enter {limit} or later."),
         Problem::AfterMax => format!("Enter {limit} or earlier."),
         Problem::Unavailable => "This date is not available.".to_owned(),
+        Problem::TooShort | Problem::TooLong => explained_whole(problem, limit),
     }
 }
 

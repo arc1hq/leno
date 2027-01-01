@@ -104,10 +104,12 @@ impl Model {
     }
 
     /// Why the value is not valid, once it is time to say so: after focus left
-    /// the field or Return was pressed, and from then on until it is right.
+    /// the field or Return was pressed, and from then on until it is right. A paste
+    /// that was no date or time says so at once.
     pub fn problem(&self, rules: &Rules) -> Option<Problem> {
-        let shown = self.revealed && rules.status == Status::Enabled;
-        shown.then(|| self.field.problem(rules)).flatten()
+        let problem = self.field.problem(rules)?;
+        let shown = self.revealed || problem == Problem::Unreadable;
+        (shown && rules.status == Status::Enabled).then_some(problem)
     }
 
     /// The parts and the text between them, to draw in this order. A part is
@@ -166,7 +168,12 @@ impl Model {
     }
 
     fn on(&mut self, input: Input<'_>, rules: &Rules) -> Outcome {
-        let wrong = self.field.problem(rules).is_some();
+        // A refused paste shows by itself, and says nothing about the value.
+        let invalid = |field: &core::DateField| {
+            let problem = field.problem(rules);
+            problem.is_some_and(|problem| problem != Problem::Unreadable)
+        };
+        let wrong = invalid(&self.field);
         let outcome = self.field.on(input, rules);
         self.revealed = match input {
             Input::Blur | Input::Commit => true,
@@ -177,7 +184,7 @@ impl Model {
             | Input::Clear
             | Input::Paste(_)
             | Input::Focus(_)
-            | Input::Enter(_) => self.revealed && wrong && self.field.problem(rules).is_some(),
+            | Input::Enter(_) => self.revealed && wrong && invalid(&self.field),
         };
         self.show(rules.words());
         outcome
@@ -186,7 +193,6 @@ impl Model {
 
 type Get<S> = Rc<dyn Fn(&mut S) -> &mut Model>;
 type Send<S> = Rc<dyn Fn(&mut S, Event, &mut Tx)>;
-type Enter<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
 
 /// The key of the editor of one part, such as `due-month`.
 pub fn key(id: &str, part: Part) -> String {
@@ -208,8 +214,8 @@ pub struct DateField<S> {
     rules: Rules,
     get: Get<S>,
     send: Send<S>,
-    before: Option<Enter<S>>,
-    after: Option<Enter<S>>,
+    before: Option<Rc<Self>>,
+    after: Option<Rc<Self>>,
 }
 
 impl<S> Clone for DateField<S> {
@@ -245,21 +251,44 @@ impl<S: 'static> DateField<S> {
     }
 
     /// Let a start and an end read as one control: typing, arrows and Backspace
-    /// go from one to the other.
+    /// go from one to the other, and a pasted range fills both.
     pub fn pair(start: &mut Self, end: &mut Self) {
-        let after = end.clone().enters(Way::Ahead);
-        end.before = Some(start.clone().enters(Way::Back));
+        let after = Rc::new(end.clone());
+        end.before = Some(Rc::new(start.clone()));
         start.after = Some(after);
     }
 
-    fn enters(self, way: Way) -> Enter<S> {
-        Rc::new(move |s, tx| {
-            if self.rules.status != Status::Disabled {
-                let model = (self.get)(s);
-                model.on(Input::Enter(way), &self.rules);
-                tx.focus(key(&self.id, model.field.active()), false);
-            }
-        })
+    fn enter(&self, s: &mut S, way: Way, tx: &mut Tx) {
+        if self.rules.status != Status::Disabled {
+            let model = (self.get)(s);
+            model.on(Input::Enter(way), &self.rules);
+            tx.focus(key(&self.id, model.field.active()), false);
+        }
+    }
+
+    /// Paste a date, or both dates of a range into a start and an end.
+    fn paste(&self, s: &mut S, text: &str, tx: &mut Tx) {
+        let beside = self.before.as_ref().or(self.after.as_ref());
+        let open = |field: &Self| field.rules.status == Status::Enabled;
+        let beside = beside.filter(|beside| open(self) && open(beside));
+        let ends = beside.and_then(|beside| {
+            let format = (self.get)(s).format();
+            let ends = format.read_range(text, self.rules.words(), self.rules.today)?;
+            Some((beside, ends))
+        });
+        let Some((beside, (start, end))) = ends else {
+            self.act(s, Input::Paste(text), tx);
+            return;
+        };
+        let (own, other) = if self.before.is_some() {
+            (end, start)
+        } else {
+            (start, end)
+        };
+        beside.run(s, Input::Paste(&other.to_string()), tx);
+        // Nobody is in that field, so it may say what is wrong.
+        beside.run(s, Input::Blur, tx);
+        self.act(s, Input::Paste(&own.to_string()), tx);
     }
 
     fn run(&self, s: &mut S, input: Input<'_>, tx: &mut Tx) -> Outcome {
@@ -280,13 +309,15 @@ impl<S: 'static> DateField<S> {
     }
 
     fn follow(&self, s: &mut S, outcome: Outcome, tx: &mut Tx) {
-        let beside = match outcome.leave {
-            Some(Way::Back) => self.before.as_ref(),
-            Some(Way::Ahead) => self.after.as_ref(),
-            None => None,
-        };
-        if let Some(enter) = beside {
-            enter(s, tx);
+        let beside = outcome.leave.and_then(|way| {
+            let beside = match way {
+                Way::Back => self.before.as_ref(),
+                Way::Ahead => self.after.as_ref(),
+            };
+            Some((way, beside?))
+        });
+        if let Some((way, beside)) = beside {
+            beside.enter(s, way, tx);
         } else if let Some(part) = outcome.focus {
             tx.focus(key(&self.id, part), false);
         }
@@ -382,7 +413,7 @@ impl<S: 'static> DateField<S> {
                 change.edited(s, part, tx);
             }))
             .on_input_paste(move |s: &mut S, content, tx| {
-                paste.act(s, Input::Paste(content.text()), tx);
+                paste.paste(s, content.text(), tx);
                 true
             })
             .on_input_copy(move |s: &mut S, _, _| {
@@ -403,6 +434,14 @@ impl<S: 'static> DateField<S> {
             }))
             .chain_on_focus_change(move |s: &mut S, inside, tx| {
                 if inside {
+                    let part_key = key(&focus.id, part);
+                    let first = (focus.get)(s).format().parts().next();
+                    if focus.before.is_none() && first == Some(part) {
+                        // All the way, with the padding before it.
+                        tx.scroll_to_x(part_key, 0.0);
+                    } else {
+                        tx.scroll_into_view(part_key);
+                    }
                     focus.act(s, Input::Focus(part), tx);
                 }
             })
@@ -466,7 +505,8 @@ impl<S: 'static> DateField<S> {
     }
 
     /// Bind the box around one field, or around a start and an end. A press
-    /// lands on the nearest part, also in the padding and between two parts.
+    /// lands on the nearest part, also in the padding and between two parts. A box
+    /// too narrow for its parts scrolls to the one with focus.
     pub fn beside(fields: &[&Self], models: &[&Model], element: El) -> El {
         let parts = fields.iter().zip(models).flat_map(|(field, model)| {
             let usable = field.rules.status != Status::Disabled;
@@ -474,10 +514,16 @@ impl<S: 'static> DateField<S> {
             parts.map(|part| key(&field.id, part))
         });
         let parts: Rc<[String]> = parts.collect();
-        if parts.is_empty() {
-            return element;
-        }
+        let Some(first) = parts.first().cloned() else {
+            return element.clip_x();
+        };
         element
+            .scroll_x()
+            .chain_on_focus_within_change(move |_: &mut S, inside, tx| {
+                if !inside {
+                    tx.scroll_to_x(first.clone(), 0.0);
+                }
+            })
             .cursor(rune::Cursor::Text)
             .preserve_focus_on_press(true)
             .on_background_press(move |_: &mut S, tx: &mut Tx| {
@@ -516,7 +562,7 @@ impl<S: 'static> DateField<S> {
                     field.run(s, Input::Clear, tx);
                 }
                 if let Some(first) = fields.first() {
-                    first.clone().enters(Way::Ahead)(s, tx);
+                    first.enter(s, Way::Ahead, tx);
                 }
             },
         )

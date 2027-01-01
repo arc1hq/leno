@@ -81,7 +81,7 @@ Limits do not stop anyone from typing. Show `problem` once focus leaves the fiel
 
 ## Paste and copy
 
-`Paste` reads a whole value and replaces every part. It takes ISO 8601, the order of the format with any separators, digits alone, month names and years of two digits. Text that is no date leaves the field and sets `refused`. Copy `text`. `Format::read` and `Format::write` do the same without a field. `Type` also takes a whole value in one piece, because autofill and dictation send one.
+`Paste` reads a whole value and replaces every part. It takes ISO 8601, the order of the format with any separators, digits alone, month names and years of two digits. Text that is no date leaves the value and sets `refused`. `problem` is `Unreadable` then, until the next key, paste or focus. Show it at once, as nothing else tells people why the field did not change. Copy `text`. `Format::read` and `Format::write` do the same without a field. `Type` also takes a whole value in one piece, because autofill and dictation send one.
 
 ```rust
 use leno::pattern::date_field::Format;
@@ -130,8 +130,21 @@ assert_eq!(end.active(), Part::Month);
 
 Give the end `rules.starting(start.value())`, so that it cannot come before its start.
 
+People copy a range in one piece. Ask `Format::read_range` before `Paste`, and paste each date into its own field.
+
+```rust
+use leno::pattern::date_field::Format;
+use leno::util::date::{Date, ENGLISH};
+
+let today = Date::new(2026, 10, 16).unwrap();
+let text = "Oct 16 – Oct 20, 2026";
+let (start, end) = Format::date().read_range(text, &ENGLISH, today).unwrap();
+assert_eq!(start.to_string(), "2026-10-16");
+assert_eq!(end.to_string(), "2026-10-20");
+```
+
 ## Expose each part
 
-Give the field the role of a group and its name. Each `Segment` is a spin button with a `name`, `value`, `min`, `max` and `value_text`, such as "November". Hide the text between them from assistive technology. Send `Focus` when focus lands on a part by a press or Tab, and `Blur` when it leaves the field. For a press between parts, focus the nearest one. Reserve room for the texts in `Segment::widest`, so that the field keeps its width while people type.
+Give the field the role of a group and its name. Each `Segment` is a spin button with a `name`, `value`, `min`, `max` and `value_text`, such as "November". Hide the text between them from assistive technology. Send `Focus` when focus lands on a part by a press or Tab, and `Blur` when it leaves the field. For a press between parts, focus the nearest one. Reserve room for the texts in `Segment::widest`, so that no part moves while people type. Placeholders give up their room once the field has a value.
 
 Hold back `Type` while an input method is composing, and send what it commits.

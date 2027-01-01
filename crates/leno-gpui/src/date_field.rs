@@ -3,13 +3,17 @@
 //! [`Event`]. On each render call [`DateField::configure`], draw
 //! [`DateField::pieces`], and bind each part, the group and the box around it.
 
-use std::{cell::RefCell, ops::Range, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    ops::Range,
+    rc::Rc,
+};
 
 use gpui::{
     AccessibleAction, App, Bounds, ClickEvent, ClipboardItem, Context, Div, ElementInputHandler,
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
-    Pixels, Point, Role, Stateful, UTF16Selection, WeakEntity, Window, accesskit::ActionData,
-    canvas, prelude::*, px,
+    Pixels, Point, Role, ScrollHandle, Stateful, UTF16Selection, WeakEntity, Window,
+    accesskit::ActionData, canvas, point, prelude::*, px,
 };
 pub use leno::pattern::date_field::{Format, Part, Piece, Problem, Rules, Segment, Value, Way};
 pub use leno::util::date::{Date, DateTime, ENGLISH, Names, Time};
@@ -32,6 +36,9 @@ const PARTS: [Part; 7] = [
 ];
 
 type Places = Rc<RefCell<[Option<Bounds<Pixels>>; 7]>>;
+
+/// The space a pressed or focused part keeps from the end of a narrow box.
+const MARGIN: Pixels = px(2.);
 
 /// An ID for one part, such as `due-month`.
 pub fn key(id: &str, part: Part) -> String {
@@ -67,6 +74,10 @@ pub struct DateField {
     marked: String,
     focus: [FocusHandle; 7],
     places: Places,
+    /// Of the box, where this field is the first one in it.
+    scroll: ScrollHandle,
+    /// Bring the active part into view on the next render.
+    follow: Cell<bool>,
     inside: bool,
     /// A field that is being corrected keeps its error, and one that is being
     /// filled in has none yet.
@@ -110,6 +121,8 @@ impl DateField {
             marked: String::new(),
             focus,
             places: Rc::default(),
+            scroll: ScrollHandle::new(),
+            follow: Cell::default(),
             inside: false,
             revealed: true,
             before: None,
@@ -170,11 +183,13 @@ impl DateField {
     }
 
     /// Why the value is not valid, once it is time to say so: after focus left
-    /// the field or Return was pressed, and from then on until it is right.
+    /// the field or Return was pressed, and from then on until it is right. A paste
+    /// that was no date or time says so at once.
     pub fn problem(&self) -> Option<Problem> {
         let rules = self.rules.as_ref()?;
-        let shown = self.revealed && rules.status == Status::Enabled;
-        shown.then(|| self.field.problem(rules)).flatten()
+        let problem = self.field.problem(rules)?;
+        let shown = self.revealed || problem == Problem::Unreadable;
+        (shown && rules.status == Status::Enabled).then_some(problem)
     }
 
     /// Empty every part, as a clear button does. Move focus to the field then.
@@ -201,7 +216,7 @@ impl DateField {
     }
 
     /// Let a start and an end read as one control: typing, arrows and Backspace
-    /// go from one to the other. Call it after both are configured.
+    /// go from one to the other, and a pasted range fills both. Call it after both are configured.
     pub fn pair(start: &Entity<Self>, end: &Entity<Self>, cx: &mut App) {
         let (before, after) = (start.downgrade(), end.downgrade());
         start.update(cx, |this, _| this.after = Some(after));
@@ -244,6 +259,7 @@ impl DateField {
     }
 
     fn changed(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow.set(true);
         window.notify_text_input_changed(self.handle(self.field.active()));
         cx.notify();
     }
@@ -252,7 +268,12 @@ impl DateField {
         let Some(rules) = &self.rules else {
             return Outcome::default();
         };
-        let wrong = self.field.problem(rules).is_some();
+        // A refused paste shows by itself, and says nothing about the value.
+        let invalid = |field: &core::DateField| {
+            let problem = field.problem(rules);
+            problem.is_some_and(|problem| problem != Problem::Unreadable)
+        };
+        let wrong = invalid(&self.field);
         let outcome = self.field.on(input, rules);
         self.revealed = match input {
             Input::Blur | Input::Commit => true,
@@ -263,7 +284,7 @@ impl DateField {
             | Input::Clear
             | Input::Paste(_)
             | Input::Focus(_)
-            | Input::Enter(_) => self.revealed && wrong && self.field.problem(rules).is_some(),
+            | Input::Enter(_) => self.revealed && wrong && invalid(&self.field),
         };
         if outcome.changed {
             cx.emit(Event::Change);
@@ -294,6 +315,32 @@ impl DateField {
             self.handle(part).clone().focus(window, cx);
         }
         outcome.handled
+    }
+
+    /// Paste a date, or both dates of a range into a start and an end.
+    fn pasted(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (at_end, beside) = match (&self.before, &self.after) {
+            (Some(start), _) => (true, start.upgrade()),
+            (None, end) => (false, end.as_ref().and_then(WeakEntity::upgrade)),
+        };
+        let beside = beside.filter(|beside| beside.read(cx).status() == Status::Enabled);
+        let today = self.rules.as_ref().map(|rules| rules.today);
+        let ends = beside.zip(today).and_then(|(beside, today)| {
+            let ends = self.format().read_range(text, self.names(), today)?;
+            Some((beside, ends))
+        });
+        let Some((beside, (start, end))) = ends.filter(|_| self.status() == Status::Enabled) else {
+            self.act(Input::Paste(text), window, cx);
+            return;
+        };
+        let (own, other) = if at_end { (end, start) } else { (start, end) };
+        beside.update(cx, |beside, cx| {
+            beside.marked.clear();
+            beside.run(Input::Paste(&other.to_string()), window, cx);
+            // Nobody is in that field, so it may say what is wrong.
+            beside.run(Input::Blur, window, cx);
+        });
+        self.act(Input::Paste(&own.to_string()), window, cx);
     }
 
     /// Keep what an input method had typed before focus goes elsewhere.
@@ -390,7 +437,7 @@ impl DateField {
             }
             "v" if !cfg!(target_family = "wasm") => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    self.act(Input::Paste(&text), window, cx);
+                    self.pasted(&text, window, cx);
                 }
             }
             _ => return false,
@@ -492,8 +539,25 @@ impl DateField {
     }
 
     /// Bind the box around one field, or around a start and an end. A press
-    /// lands on the nearest part, also in the padding and between two parts.
-    pub fn beside(models: &[Entity<Self>], element: Stateful<Div>, cx: &App) -> Stateful<Div> {
+    /// lands on the nearest part, also in the padding and between two parts. A box
+    /// too narrow for its parts scrolls to the one with focus.
+    pub fn beside(
+        models: &[Entity<Self>],
+        element: Stateful<Div>,
+        window: &Window,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let element = match models.first() {
+            Some(first) => {
+                let scroll = &first.read(cx).scroll;
+                show_active(models, scroll, window, cx);
+                element
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
+                    .track_scroll(scroll)
+            }
+            None => element,
+        };
         let usable = |model: &&Entity<Self>| model.read(cx).status() != Status::Disabled;
         let models: Rc<[Entity<Self>]> = models.iter().filter(usable).cloned().collect();
         if models.is_empty() {
@@ -539,6 +603,27 @@ impl DateField {
         });
         text.collect()
     }
+}
+
+/// Scroll the part with focus into view, or back to the start without one.
+fn show_active(models: &[Entity<DateField>], scroll: &ScrollHandle, window: &Window, cx: &App) {
+    let models = || models.iter().map(|model| model.read(cx));
+    if models().filter(|model| model.follow.take()).count() == 0 {
+        return;
+    }
+    let Some(model) = models().find(|model| model.is_focused(window)) else {
+        scroll.set_offset(Point::default());
+        return;
+    };
+    let place = model.places.borrow();
+    let Some(place) = place.get(model.field.active() as usize).copied().flatten() else {
+        return;
+    };
+    let room = scroll.bounds();
+    let before = (room.left() - place.left() + MARGIN).max(px(0.));
+    let after = (place.right() - room.right() + MARGIN).max(px(0.));
+    let by = if before <= px(0.) { -after } else { before };
+    scroll.set_offset(scroll.offset() + point(by, px(0.)));
 }
 
 fn press(models: &[Entity<DateField>], point: Point<Pixels>, window: &mut Window, cx: &mut App) {
@@ -615,7 +700,7 @@ impl EntityInputHandler for DateField {
     fn paste(&mut self, item: ClipboardItem, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = item.text() {
             self.marked.clear();
-            self.act(Input::Paste(&text), window, cx);
+            self.pasted(&text, window, cx);
         }
     }
 
