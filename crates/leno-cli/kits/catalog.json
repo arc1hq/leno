@@ -136,6 +136,92 @@
       ]
     },
     {
+      "name": "date-input",
+      "title": "Date Input",
+      "category": "Forms",
+      "icon": "calendar-blank",
+      "description": "Type a date, a date with a time, or a range, one part at a time.",
+      "keys": [
+        [
+          "0–9",
+          "Fill the part and go on when it is full"
+        ],
+        [
+          "← / →",
+          "Go to the part before or after"
+        ],
+        [
+          "↑ / ↓",
+          "Change the part by one"
+        ],
+        [
+          "Page Up / Page Down",
+          "Change it by more, such as a week"
+        ],
+        [
+          "Home / End",
+          "Use its smallest or largest number"
+        ],
+        [
+          "Backspace",
+          "Erase the last digit, then go back a part"
+        ],
+        [
+          "Delete",
+          "Empty the part"
+        ],
+        [
+          "Ctrl+Backspace / ⌘+Backspace",
+          "Empty the field"
+        ],
+        [
+          "Ctrl+C / ⌘C, Ctrl+V / ⌘V",
+          "Copy or paste the whole date"
+        ]
+      ]
+    },
+    {
+      "name": "time-input",
+      "title": "Time Input",
+      "category": "Forms",
+      "icon": "clock",
+      "description": "Type a time of day on a 12 or 24 hour clock.",
+      "keys": [
+        [
+          "0–9",
+          "Fill the part and go on when it is full"
+        ],
+        [
+          "A / P",
+          "Choose AM or PM from any part"
+        ],
+        [
+          "← / →",
+          "Go to the part before or after"
+        ],
+        [
+          "↑ / ↓",
+          "Change the part by one"
+        ],
+        [
+          "Page Up / Page Down",
+          "Change it by more, such as 15 minutes"
+        ],
+        [
+          "Home / End",
+          "Use its smallest or largest number"
+        ],
+        [
+          "Backspace",
+          "Erase the last digit, then go back a part"
+        ],
+        [
+          "Delete",
+          "Empty the part"
+        ]
+      ]
+    },
+    {
       "name": "otp-input",
       "title": "OTP Input",
       "category": "Forms",
@@ -174,6 +260,31 @@
         [
           "Tab / Shift+Tab",
           "Leave the editor"
+        ]
+      ]
+    },
+    {
+      "name": "editable",
+      "title": "Editable",
+      "category": "Forms",
+      "icon": "pencil-simple",
+      "description": "Text that becomes a field where it stands.",
+      "keys": [
+        [
+          "Enter / F2",
+          "Edit the text"
+        ],
+        [
+          "Type",
+          "Edit and replace the text"
+        ],
+        [
+          "Enter / Tab",
+          "Save the text"
+        ],
+        [
+          "Esc",
+          "Put the text back"
         ]
       ]
     },
@@ -321,6 +432,43 @@
         [
           "Esc",
           "Cancel a drag"
+        ]
+      ]
+    },
+    {
+      "name": "color-picker",
+      "title": "Color Picker",
+      "category": "Forms",
+      "icon": "palette",
+      "description": "Pick a color by dragging, typing or choosing a preset.",
+      "keys": [
+        [
+          "← / →",
+          "Change the saturation, a slider or the preset"
+        ],
+        [
+          "↑ / ↓",
+          "Change the brightness, a slider or the preset"
+        ],
+        [
+          "Shift+arrow",
+          "Take a larger step"
+        ],
+        [
+          "Home / End",
+          "Go to the lowest or highest saturation or slider value"
+        ],
+        [
+          "Page Up / Page Down",
+          "Take a larger step in brightness or on a slider"
+        ],
+        [
+          "Enter",
+          "Use the typed color"
+        ],
+        [
+          "Esc",
+          "Undo a drag or a typed color"
         ]
       ]
     },

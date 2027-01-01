@@ -331,6 +331,36 @@
       ]
     },
     {
+      "name": "color-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "color_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "ColorPicker"
+        ]
+      },
+      "needs": [
+        "field-box",
+        "list-row",
+        "slider",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "combobox",
       "kind": "component",
       "license": "MIT-0",
@@ -454,6 +484,33 @@
       ]
     },
     {
+      "name": "date-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "date_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "DateInput"
+        ]
+      },
+      "needs": [
+        "field",
+        "segments"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "dialog",
       "kind": "component",
       "license": "MIT-0",
@@ -513,6 +570,35 @@
         "list-row",
         "menu-row",
         "popup",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "editable",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "editable.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Editable"
+        ]
+      },
+      "needs": [
+        "field-box",
+        "spinner",
         "style",
         "theme"
       ],
@@ -1244,6 +1330,32 @@
       ]
     },
     {
+      "name": "segments",
+      "kind": "helper",
+      "license": "MIT-0",
+      "file": "segments.rs",
+      "module": {
+        "public": false
+      },
+      "needs": [
+        "field",
+        "field-box",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "select",
       "kind": "component",
       "license": "MIT-0",
@@ -1625,6 +1737,33 @@
         {
           "name": "leno-theme",
           "version": "={version}"
+        }
+      ]
+    },
+    {
+      "name": "time-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "time_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "TimeInput"
+        ]
+      },
+      "needs": [
+        "field",
+        "segments"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
         }
       ]
     },

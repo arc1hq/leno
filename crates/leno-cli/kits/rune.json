@@ -353,6 +353,38 @@
       ]
     },
     {
+      "name": "color-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "color_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "ColorPicker"
+        ]
+      },
+      "needs": [
+        "field-box",
+        "icons",
+        "slider",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "combobox",
       "kind": "component",
       "license": "MIT-0",
@@ -484,6 +516,30 @@
       ]
     },
     {
+      "name": "date-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "date_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "DateInput"
+        ]
+      },
+      "needs": [
+        "field",
+        "segments",
+        "style"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        }
+      ]
+    },
+    {
       "name": "dialog",
       "kind": "component",
       "license": "MIT-0",
@@ -559,6 +615,37 @@
         "button",
         "list-row",
         "menu-row",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
+      "name": "editable",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "editable.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Editable"
+        ]
+      },
+      "needs": [
+        "field-box",
+        "spinner",
         "style",
         "theme"
       ],
@@ -1321,6 +1408,35 @@
       ]
     },
     {
+      "name": "segments",
+      "kind": "helper",
+      "license": "MIT-0",
+      "file": "segments.rs",
+      "module": {
+        "public": false
+      },
+      "needs": [
+        "field",
+        "field-box",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "select",
       "kind": "component",
       "license": "MIT-0",
@@ -1740,6 +1856,30 @@
         {
           "name": "leno-theme",
           "version": "={version}"
+        }
+      ]
+    },
+    {
+      "name": "time-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "time_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "TimeInput"
+        ]
+      },
+      "needs": [
+        "field",
+        "segments",
+        "style"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
         }
       ]
     },
