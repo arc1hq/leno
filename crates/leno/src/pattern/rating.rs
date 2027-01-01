@@ -222,14 +222,28 @@ impl Rating {
             }
             Input::Key(_) | Input::Set(_) | Input::Clear if self.dragging() => None,
             Input::Key(key) => {
+                self.uncover();
                 let moved = self.scale.steps().key(&[value.unwrap_or(0.0)], 0, key)?;
                 self.settle(moved.first().copied()?, value)
             }
             Input::Set(score) => {
+                self.uncover();
                 let score = Some(score).filter(|score| score.is_finite())?;
                 self.settle(self.scale.steps().snap(score), value)
             }
-            Input::Clear => self.propose(None, value),
+            Input::Clear => {
+                self.uncover();
+                self.propose(None, value)
+            }
+        }
+    }
+
+    /// Show the saved score again while the pointer rests on a star, which would
+    /// otherwise hide what a key changes.
+    fn uncover(&mut self) {
+        if let Some(part) = self.preview.current().copied() {
+            self.spent = Some(part);
+            self.look(preview::Input::Hover(None));
         }
     }
 

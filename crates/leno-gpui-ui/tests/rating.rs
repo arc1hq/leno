@@ -341,3 +341,37 @@ fn density_sets_the_size_of_the_stars(cx: &mut TestAppContext) {
     page.set(|view| view.compact = true);
     assert_eq!(page.rect("rating").size, size(px(90.), px(16.)));
 }
+
+#[gpui::test]
+fn a_key_shows_its_score_below_a_resting_pointer(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |_| {});
+    let four = page.at(4.);
+    page.hover(four);
+    page.tab();
+    page.keys("right");
+    assert_eq!(page.score(), Some(3.));
+    let drawn = page.drawn();
+    assert!(near(drawn, 3.), "{drawn}");
+    let (one, four) = (page.at(1.), page.at(4.));
+    page.hover(one);
+    assert!(near(page.drawn(), 1.), "another star previews");
+    page.hover(four);
+    assert!(near(page.drawn(), 4.));
+}
+
+#[gpui::test]
+fn no_outline_lies_below_the_filled_part(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |view| view.score = Some(2.5));
+    for rtl in [false, true] {
+        page.set(|view| view.rtl = rtl);
+        for (filled, rest) in [
+            ("rating-fill-1", "rating-rest-1"),
+            ("rating-fill-2", "rating-rest-2"),
+            ("rating-fill-3", "rating-rest-3"),
+        ] {
+            let (filled, rest) = (page.rect(filled), page.rect(rest));
+            let [left, right] = if rtl { [rest, filled] } else { [filled, rest] };
+            assert_eq!(left.right(), right.left());
+        }
+    }
+}
