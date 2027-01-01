@@ -195,8 +195,10 @@ impl Composer {
             disabled: self.field.disabled,
         };
         let key = self.field.key.clone();
+        let look = StyleRefinement::default().rounded(px(t.radii.xl));
+        let look = restyle(look, &self.box_style);
         let surface = surface
-            .build(&t)
+            .build(&t, &look)
             .id(format!("{key}-box"))
             .debug_selector(|| format!("{key}-box"))
             .aria_label(self.field.name.clone())
@@ -206,9 +208,6 @@ impl Composer {
             .w_full()
             .gap(px(m.gap))
             .p(px(m.inset))
-            .rounded(px(t.radii.xl))
-            // The focus ring is painted below the whole box, and a clear fill shows it.
-            .bg(overlay(t.bg, t.field))
             // Each part dims itself, so that the buttons are not dimmed twice.
             .when(self.field.disabled, |el| {
                 el.opacity(1.).border_color(t.field_edge.opacity(DISABLED))
@@ -222,7 +221,7 @@ impl Composer {
                     }
                 })
             });
-        let surface = restyle(surface, &self.box_style)
+        let surface = restyle(surface, &look)
             .children(self.attached(&t, &shown, window, cx))
             .child(self.text(&t, model, &shown, window, cx))
             .child(self.bar(&t, &shown, cx))
