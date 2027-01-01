@@ -108,7 +108,10 @@ impl Week {
             overhang: true,
             ..Options::default()
         };
-        Sheet::new(options, HOURS)
+        Sheet {
+            shares: true,
+            ..Sheet::new(options, HOURS)
+        }
     }
 
     /// The row of whole days.
@@ -120,7 +123,10 @@ impl Week {
             overhang: true,
             ..Options::default()
         };
-        Sheet::new(options, DAYS)
+        Sheet {
+            shares: true,
+            ..Sheet::new(options, DAYS)
+        }
     }
 
     /// Where a moment lies in the view, in minutes from its left edge. A day
@@ -193,12 +199,15 @@ impl Week {
     }
 
     /// The time of a span that people drag. `before` is the event as the app
-    /// has it, which keeps the parts of it that the view leaves out.
+    /// has it, which keeps the parts of it that the view leaves out. It has no
+    /// say once the event went from the hours to the whole days or back.
     pub fn slot(&self, span: &Span, before: Option<&Slot>) -> Slot {
         let all_day = span.track == DAYS;
         let scale = if all_day { LENGTH } else { 1.0 };
         let (from, to) = (span.start * scale, span.end * scale);
         let at = |at, end| self.moment(at, end).unwrap_or_default();
+        // Hours and whole days do not measure each other.
+        let before = before.filter(|slot| slot.all_day == all_day);
         let old = before.and_then(|slot| Some((slot, self.span("", slot, false)?)));
         let (start, end) = if let Some((slot, old)) = old {
             let (first, last) = (old.start * scale, old.end * scale);

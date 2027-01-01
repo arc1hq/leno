@@ -1,4 +1,4 @@
-use super::{Change, Moment, Slot, Week, describe};
+use super::{Change, DAYS, HOURS, Moment, Slot, Week, describe};
 use crate::behavior::spans::{self, Action, Reason, Span};
 
 fn slot(from: (i32, u16), to: (i32, u16)) -> Slot {
@@ -104,4 +104,15 @@ fn a_description_names_each_day_once() {
     assert_eq!(say(slot((11, 1380), (12, 60))), "Day 11 23:00 to 1:00");
     assert_eq!(say(Slot::days(10, 10)), "Day 10, all day");
     assert_eq!(say(Slot::days(10, 11)), "Day 10 to Day 11, all day");
+}
+
+#[test]
+fn an_event_that_changes_sheets_forgets_its_old_length() {
+    let week = Week::new(0..7);
+    let talk = slot((1, 600), (1, 690));
+    let span = Span::new("talk", DAYS, 2., 3.);
+    assert_eq!(week.slot(&span, Some(&talk)), Slot::days(2, 2));
+    let trip = Slot::days(2, 4);
+    let span = Span::new("trip", HOURS, 2. * 1440. + 540., 2. * 1440. + 600.);
+    assert_eq!(week.slot(&span, Some(&trip)), slot((2, 540), (2, 600)));
 }

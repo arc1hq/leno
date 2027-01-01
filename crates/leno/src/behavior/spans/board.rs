@@ -3,7 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Action, Axis, Change, Effect as Moved, Input, Options, Piece, Span, Spans, Track};
+use super::{
+    Action, Axis, Change, Effect as Moved, Input, Options, Piece, Span, Spans, Track, layout::Keep,
+};
 use crate::behavior::{
     drag::{THRESHOLD, threshold},
     roving::Arrow,
@@ -31,6 +33,9 @@ pub struct Sheet {
     /// Where a view opens, and where a span from the keyboard starts when it has
     /// no other one to follow.
     pub start: Option<f64>,
+    /// Whether people can move spans between this sheet and others that share.
+    /// A span takes the length of a click on its new sheet.
+    pub shares: bool,
 }
 
 impl Sheet {
@@ -42,6 +47,7 @@ impl Sheet {
             reach: 6.0,
             draws: false,
             start: None,
+            shares: false,
         }
     }
 
@@ -146,12 +152,63 @@ struct Side {
     sheet: Sheet,
     spans: Spans,
     size: Point,
+    /// Whether the held span shows on another sheet for now.
+    away: bool,
 }
 
 impl Side {
     fn pieces(&self) -> Vec<Piece> {
-        let (options, spans) = (self.sheet.options, self.spans.spans());
+        let (options, mut spans) = (self.sheet.options, self.spans.spans());
+        let rest: Vec<_>;
+        if let Some(held) = self.spans.held().filter(|_| self.away) {
+            rest = spans.iter().filter(|s| s.id != held).cloned().collect();
+            spans = &rest;
+        }
         options.pieces(&self.sheet.frames(), spans, self.sheet.least)
+    }
+
+    /// Where in its part of a track a span starts, such as its time of day.
+    fn within(&self, start: f64) -> f64 {
+        let options = self.sheet.options;
+        (start - options.min).rem_euclid(options.part())
+    }
+
+    /// Whether a carried span has nowhere further to go towards another sheet.
+    fn at_end(&self, id: &str, down: bool) -> bool {
+        let Some(span) = self.find(id) else {
+            return false;
+        };
+        match self.sheet.options.axis {
+            Axis::Horizontal => {
+                let mut tracks = self.sheet.tracks.iter();
+                let end = if down {
+                    tracks.next_back()
+                } else {
+                    tracks.next()
+                };
+                end.is_some_and(|(track, _)| *track == span.track)
+            }
+            Axis::Vertical => self.within(if down { span.end } else { span.start }) == 0.0,
+        }
+    }
+
+    /// The place for a span that comes in from above or below at `x`. `within`
+    /// is where it starts in its part, if that is known.
+    fn arrival(&self, id: &str, x: f32, down: bool, within: Option<f64>) -> Option<Span> {
+        let Sheet { options, start, .. } = self.sheet;
+        let frames = self.sheet.frames();
+        let at = [x, if down { 0.0 } else { 1.0 }];
+        let track = options.track_at(&frames, at)?;
+        let start = match options.axis {
+            Axis::Horizontal => options.snap(options.raw(track, at), f64::floor),
+            Axis::Vertical => {
+                let within = within.or(start.map(|start| self.within(start)));
+                options.raw(track, [x, 0.0]) + within.unwrap_or_default()
+            }
+        };
+        let size = options.click_size.unwrap_or(options.step);
+        let span = Span::new(id, track.id, start, start + size);
+        Some(options.fit(span, Keep::Size))
     }
 
     fn scale(&self, [x, y, w, h]: Rect) -> Rect {
@@ -196,6 +253,8 @@ pub struct Board {
     place: Option<(usize, Rect)>,
     /// The spans from before an addition, to find the one the app made of it.
     known: Option<Vec<String>>,
+    /// The sheet that the held span moved to, while it still belongs to another.
+    guest: Option<usize>,
 }
 
 impl Board {
@@ -217,7 +276,19 @@ impl Board {
                     sheet: sheet.clone(),
                     spans: Spans::new(value, sheet.options),
                     size: [1.0, 1.0],
+                    away: false,
                 });
+            }
+        }
+        // A span that is gone, locked or moved by the app takes its guest along.
+        let here = |side: &Side| side.spans.held().is_some();
+        if let Some(guest) = self.guest
+            && !(self.sides.get(guest).is_some_and(here)
+                && self.sides.iter().any(|side| side.away && here(side)))
+        {
+            self.end_visit();
+            for side in &mut self.sides {
+                side.spans.cancel();
             }
         }
         self.recover(spans);
@@ -328,6 +399,13 @@ impl Board {
         self.sides.iter().find_map(|side| side.spans.action(id))
     }
 
+    /// The sheet that shows the held span, which can be another one than it
+    /// came from.
+    pub fn over(&self) -> Option<usize> {
+        let held = |side: &Side| side.spans.held().is_some();
+        self.guest.or_else(|| self.sides.iter().position(held))
+    }
+
     /// Whether the keyboard holds a span.
     pub fn is_carrying(&self) -> bool {
         matches!(self.hold, Some(Hold::Keys(_)))
@@ -403,6 +481,60 @@ impl Board {
         }
     }
 
+    /// Say which sheet is under the pointer, and where on it. Call this after
+    /// [`drag`](Self::drag). A span that people move goes on there when both
+    /// sheets [share](Sheet::shares), and returns with the pointer.
+    pub fn drag_over(&mut self, sheet: usize, at: Point) {
+        let Some(Hold::Pointer(Press {
+            sheet: home,
+            id: Some(id),
+            moved: true,
+            ..
+        })) = self.hold.clone()
+        else {
+            return;
+        };
+        if self.guest != Some(sheet) {
+            self.end_visit();
+            if !self.can_cross(home, sheet) || self.action(&id) != Some(Action::Move) {
+                return;
+            }
+            let (source, target) = (&self.sides[home], &self.sides[sheet]);
+            let options = target.sheet.options;
+            let size = options.click_size.unwrap_or(options.step);
+            let track = target.sheet.tracks.first().map(|(track, _)| track.clone());
+            if source.find(&id).is_none() {
+                return;
+            }
+            let base = Span::new(id, track.unwrap_or_default(), 0.0, size);
+            self.visit(home, sheet, base, true);
+        }
+        self.sides[sheet].on(Input::Move(at));
+    }
+
+    fn can_cross(&self, from: usize, to: usize) -> bool {
+        let shares = |at: usize| self.sides.get(at).is_some_and(|side| side.sheet.shares);
+        from != to && shares(from) && shares(to)
+    }
+
+    fn visit(&mut self, home: usize, sheet: usize, span: Span, pointer: bool) {
+        self.sides[sheet].spans.host(span, pointer);
+        self.sides[home].away = true;
+        self.guest = Some(sheet);
+    }
+
+    /// Show the held span on its own sheet again.
+    fn end_visit(&mut self) {
+        if let Some(sheet) = self.guest.take() {
+            if let Some(side) = self.sides.get_mut(sheet) {
+                side.spans.cancel();
+            }
+            for side in &mut self.sides {
+                side.away = false;
+            }
+        }
+    }
+
     /// Whether the pointer moved far enough to drag something.
     pub fn is_dragging(&self) -> bool {
         matches!(&self.hold, Some(Hold::Pointer(press)) if press.moved)
@@ -414,8 +546,13 @@ impl Board {
         let Some(Hold::Pointer(press)) = self.hold.take() else {
             return Vec::new();
         };
-        if let Some(ask) = self.ask(press.sheet, Input::Release) {
+        let sheet = self.guest.unwrap_or(press.sheet);
+        if let Some(ask) = self.ask(sheet, Input::Release) {
             return vec![ask];
+        }
+        if self.guest.is_some() {
+            self.end_visit();
+            self.sides[press.sheet].spans.cancel();
         }
         let open = press.id.filter(|_| !press.moved);
         open.map(Effect::Open).into_iter().collect()
@@ -428,6 +565,7 @@ impl Board {
             Some(Hold::Keys(sheet)) => sheet,
             None => return Vec::new(),
         };
+        self.end_visit();
         let Some(side) = self.sides.get_mut(sheet) else {
             return Vec::new();
         };
@@ -466,6 +604,13 @@ impl Board {
         let span = change.span;
         let Err(reason) = answer else {
             self.hold = None;
+            if self.guest.take().is_some() {
+                for side in self.sides.iter_mut().filter(|side| side.away) {
+                    side.away = false;
+                    side.spans.cancel();
+                    side.on(Input::Remove(&span.id));
+                }
+            }
             let notice = match change.action {
                 Action::Draw => {
                     let known = self.sides.iter().flat_map(|side| side.spans.spans());
@@ -489,6 +634,14 @@ impl Board {
         }
         if let Some(side) = self.sides.get_mut(sheet) {
             side.spans = before;
+        }
+        if !carrying && self.guest.take().is_some() {
+            for side in self.sides.iter_mut().filter(|side| side.away) {
+                side.away = false;
+                if let Some(Moved::Cancelled(original)) = side.spans.cancel() {
+                    shown = original;
+                }
+            }
         }
         if silent {
             return Vec::new();
@@ -633,12 +786,67 @@ impl Board {
 
     /// Scroll to the first piece of a span, or to its last one.
     fn show(&self, sheet: usize, id: &str, end: bool) -> Option<Effect> {
-        let mut own = self.pieces(sheet).into_iter().filter(|p| p.span.id == id);
-        let piece = if end { own.next_back() } else { own.next() };
-        piece.map(|piece| Effect::Reveal(sheet, piece.rect))
+        let piece = self.piece_at(sheet, id, end)?;
+        Some(Effect::Reveal(sheet, piece.rect))
     }
 
-    fn carry(&mut self, sheet: usize, key: Key) -> Vec<Effect> {
+    fn piece_at(&self, sheet: usize, id: &str, end: bool) -> Option<Piece> {
+        let mut own = self.pieces(sheet).into_iter().filter(|p| p.span.id == id);
+        if end { own.next_back() } else { own.next() }
+    }
+
+    /// Take a carried span to the sheet above or below, from the end of its own.
+    fn cross(&mut self, home: usize, id: &str, arrow: Arrow) -> Option<usize> {
+        let down = match arrow {
+            Arrow::Up => false,
+            Arrow::Down => true,
+            Arrow::Left | Arrow::Right => return None,
+        };
+        let from = self.guest.unwrap_or(home);
+        let to = from.checked_add_signed(if down { 1 } else { -1 })?;
+        let source = self.sides.get(from)?;
+        if !self.can_cross(from, to) || !source.at_end(id, down) {
+            return None;
+        }
+        let [x, _, w, _] = self.piece_at(from, id, false)?.rect;
+        // The day that it starts on, also where the days run from the right.
+        let inset = (w / 2.0).min(0.001);
+        let options = source.sheet.options;
+        let x = if options.rtl && options.axis == Axis::Horizontal {
+            x + w - inset
+        } else {
+            x + inset
+        };
+        let target = &self.sides[to];
+        if to == home {
+            let within = target.find(id).map(|span| target.within(span.start));
+            let start = target.arrival(id, x, down, within)?.start;
+            self.sides[to]
+                .spans
+                .shift(start)
+                .then(|| self.end_visit())?;
+            return Some(to);
+        }
+        let span = target.arrival(id, x, down, None)?;
+        if !target.sheet.options.allowed(target.spans.spans(), &span) {
+            return None;
+        }
+        if id == NEW {
+            if !target.sheet.draws {
+                return None;
+            }
+            self.sides[from].spans.cancel();
+            self.sides[to].spans.carry(span, true);
+            self.hold = Some(Hold::Keys(to));
+        } else {
+            self.end_visit();
+            self.visit(home, to, span, false);
+        }
+        Some(to)
+    }
+
+    fn carry(&mut self, home: usize, key: Key) -> Vec<Effect> {
+        let mut sheet = self.guest.unwrap_or(home);
         let side = &mut self.sides[sheet];
         let Some(id) = side.spans.held().map(str::to_owned) else {
             self.hold = None;
@@ -647,12 +855,21 @@ impl Board {
         match key {
             Key::Arrow { arrow, shift } => {
                 let before = side.find(&id).cloned();
-                side.on(Input::Arrow {
-                    id: &id,
-                    arrow,
-                    shift,
-                });
-                let after = side.find(&id).cloned();
+                let crossed = if shift {
+                    None
+                } else {
+                    self.cross(home, &id, arrow)
+                };
+                if let Some(to) = crossed {
+                    sheet = to;
+                } else {
+                    self.sides[sheet].on(Input::Arrow {
+                        id: &id,
+                        arrow,
+                        shift,
+                    });
+                }
+                let after = self.sides[sheet].find(&id).cloned();
                 let mut effects = Vec::new();
                 if let Some(span) = after.filter(|after| before.as_ref() != Some(after)) {
                     effects.push(Effect::Say(Notice::Carried, span));
@@ -665,6 +882,7 @@ impl Board {
                 if let Some(ask) = self.ask(sheet, Input::Release) {
                     return vec![ask];
                 }
+                self.end_visit();
                 self.hold = None;
                 let back = span.map(|span| Effect::Say(Notice::Dropped, span));
                 back.into_iter().collect()
