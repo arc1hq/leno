@@ -34,6 +34,9 @@ pub mod command {}
 #[doc = include_str!("../docs/examples/context-menu.md")]
 pub mod context_menu {}
 
+#[doc = include_str!("../docs/examples/date-input.md")]
+pub mod date_input {}
+
 #[doc = include_str!("../docs/examples/dialog.md")]
 pub mod dialog {}
 
@@ -117,6 +120,9 @@ pub mod tabs {}
 
 #[doc = include_str!("../docs/examples/textarea.md")]
 pub mod textarea {}
+
+#[doc = include_str!("../docs/examples/time-input.md")]
+pub mod time_input {}
 
 #[doc = include_str!("../docs/examples/toast.md")]
 pub mod toast {}

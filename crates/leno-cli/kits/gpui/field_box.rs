@@ -112,7 +112,7 @@ pub(crate) fn still_button(
         })
 }
 
-fn cross(color: Hsla, side: f32) -> impl IntoElement {
+pub(crate) fn cross(color: Hsla, side: f32) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
