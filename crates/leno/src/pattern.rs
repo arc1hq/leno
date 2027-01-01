@@ -12,6 +12,7 @@
 //! | Resize or order content | [panes], [table], [timeline] |
 //! | Resize or order content | [panes], [table] |
 //! | Lay out a calendar | [week] |
+//! | Resize or order content | [board], [panes], [table] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -41,6 +42,7 @@
 
 pub mod avatar;
 pub mod calendar;
+pub mod board;
 pub mod card;
 pub mod checkbox;
 pub mod combobox;

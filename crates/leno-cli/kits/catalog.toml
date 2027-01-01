@@ -499,6 +499,22 @@ keys = [
 ]
 
 [[component]]
+name = "board"
+title = "Board"
+category = "Display"
+icon = "kanban"
+description = "Move cards between columns by pointer or keyboard."
+keys = [
+  ["↑ / ↓ / ← / →", "Move between cards and columns"],
+  ["Home / End", "Go to the first or last card of a column"],
+  ["Enter", "Open a card"],
+  ["Space", "Pick up a card, and drop it"],
+  ["↑ / ↓ / ← / → with a card", "Move it"],
+  ["Esc", "Put a held card back, or clear the selection"],
+  ["Shift+Space", "Select a card, to move several together"],
+]
+
+[[component]]
 name = "accordion"
 title = "Accordion"
 category = "Layout"

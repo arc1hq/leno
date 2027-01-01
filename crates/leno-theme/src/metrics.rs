@@ -302,6 +302,19 @@ pub struct Week {
     pub time: Text,
 }
 
+/// Columns of cards, `gap` apart. Cards sit `inset` from the edge of a column and
+/// from each other, below its heading. `padding` is inside a card.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Board {
+    pub width: f32,
+    pub gap: f32,
+    pub inset: f32,
+    pub header: f32,
+    pub padding: f32,
+    pub heading: Text,
+    pub card: Text,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -336,6 +349,7 @@ pub struct Metrics {
     pub stepper: Stepper,
     pub timeline: Timeline,
     pub week: Week,
+    pub board: Board,
 }
 
 const REGULAR: Size = Size {
@@ -630,6 +644,15 @@ pub const METRICS: Metrics = Metrics {
         heading: CAPTION,
         title: CAPTION,
         time: TYPE.caption,
+    },
+    board: Board {
+        width: 256.0,
+        gap: 8.0,
+        inset: 4.0,
+        header: 32.0,
+        padding: 12.0,
+        heading: CAPTION,
+        card: TYPE.input,
     },
 };
 

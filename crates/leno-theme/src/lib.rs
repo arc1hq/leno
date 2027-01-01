@@ -7,9 +7,9 @@ mod scale;
 mod theme;
 
 pub use metrics::{
-    Avatar, Avatars, Badge, Bar, Buttons, Chip, Command, Disclosure, Divider, Drawer, HoverCard,
-    Kbd, List, METRICS, Meter, Metrics, ScrollArea, Size, Sizes, Skeleton, Slot, Stars, Stepper,
-    Table, Timeline, Tree,
+    Avatar, Avatars, Badge, Bar, Board, Buttons, Chip, Command, Disclosure, Divider, Drawer,
+    HoverCard, Kbd, List, METRICS, Meter, Metrics, ScrollArea, Size, Sizes, Skeleton, Slot, Stars,
+    Stepper, Table, Timeline, Tree,
 };
 pub use palette::{Color, Palette};
 pub use scale::*;

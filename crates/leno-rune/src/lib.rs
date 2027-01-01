@@ -45,5 +45,6 @@ pub mod toggle;
 pub mod token_input;
 pub mod toolbar;
 pub mod tooltip;
+pub mod transfer;
 pub mod tree;
 pub mod trigger_menu;

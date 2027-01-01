@@ -12,6 +12,8 @@ pub mod avatar {}
 
 #[doc = include_str!("../docs/examples/badge.md")]
 pub mod badge {}
+#[doc = include_str!("../docs/examples/board.md")]
+pub mod board {}
 
 #[doc = include_str!("../docs/examples/button.md")]
 pub mod button {}

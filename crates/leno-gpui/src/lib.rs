@@ -32,6 +32,7 @@ pub mod timeline;
 pub mod toast;
 pub mod toolbar;
 pub mod tooltip;
+pub mod transfer;
 pub mod tree;
 pub mod trigger_menu;
 
