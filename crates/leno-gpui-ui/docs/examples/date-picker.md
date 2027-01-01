@@ -35,3 +35,37 @@ impl Render for Report {
 ```
 
 Use `Value::Single` for one date. `calendar` sets the options of the calendar inside. Set `Rules::status` to `Status::ReadOnly` to let people look without picking.
+
+To let people type the date as well, give the model a `Format`:
+
+```rust
+use gpui::{App, Context, Window, prelude::*};
+use leno_gpui_ui::{DatePicker, date_picker::{Date, Format, Model, Rules, Value}, theme};
+
+struct Trip {
+    picker: Model,
+    days: Value,
+    today: Date,
+}
+
+impl Trip {
+    fn new(today: Date, cx: &App) -> Self {
+        let picker = Model::new("trip", cx).typed(Format::date());
+        Self { picker, days: Value::Range(None), today }
+    }
+}
+
+impl Render for Trip {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rules = Rules { min: Some(self.today), ..Rules::new(self.today) };
+        DatePicker::new(theme(false), "trip", "Trip", rules)
+            .ends("Arrival", "Departure")
+            .build(&self.picker, &self.days, cx.listener(|trip, value: &Value, _, cx| {
+                trip.days = value.clone();
+                cx.notify();
+            }), window, cx)
+    }
+}
+```
+
+A full date moves the calendar, and a picked day fills the field. A typed date that the rules forbid stays in the field and says why, and the value is empty until it is right. `explain` words these errors. Call `Model::reset` to drop what was typed, such as when a form is reset. Several dates always use the button.

@@ -33,6 +33,7 @@ pub mod controls;
 pub mod date_input;
 pub mod date_picker;
 mod date_popup;
+mod date_typed;
 pub mod dialog;
 pub mod drawer;
 pub mod dropdown;

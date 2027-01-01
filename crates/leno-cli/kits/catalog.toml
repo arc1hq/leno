@@ -138,7 +138,7 @@ keys = [
   ["Backspace", "Erase the last digit, then go back a part"],
   ["Delete", "Empty the part"],
   ["Ctrl+Backspace / ⌘+Backspace", "Empty the field"],
-  ["Ctrl+C / ⌘C, Ctrl+V / ⌘V", "Copy or paste the whole date"],
+  ["Ctrl+C / ⌘C, Ctrl+V / ⌘V", "Copy or paste the whole date. A pasted range fills both ends"],
 ]
 
 [[component]]
@@ -295,7 +295,7 @@ keys = [
 name = "wheel-picker"
 title = "Wheel Picker"
 category = "Forms"
-icon = "clock"
+icon = "arrows-down-up"
 description = "Turn wheels of options, such as hours and minutes."
 keys = [
   ["↑ / ↓", "Go to the previous or next option"],
@@ -391,9 +391,10 @@ name = "date-picker"
 title = "Date Picker"
 category = "Forms"
 icon = "calendar-blank"
-description = "A field that opens a calendar for a date or a range."
+description = "Pick a date or a range from a calendar, or type it into the field."
 keys = [
   ["Enter / Space", "Open the calendar or pick the focused day"],
+  ["Alt+↓", "Open the calendar from a field that can be typed into"],
   ["← / → / ↑ / ↓", "Move between days"],
   ["Page Up / Page Down", "Go to the previous or next month. With Shift, a year"],
   ["Tab", "Move between the presets, the buttons and the days"],

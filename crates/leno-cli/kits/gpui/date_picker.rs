@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT-0
 
 //! A field that opens a calendar, for one date or for a range. Keep a [`Model`] in
-//! the view and the [`Value`] beside it.
+//! the view and the [`Value`] beside it. With [`Model::typed`] people can also type.
 
 use std::rc::Rc;
 
-use gpui::{
-    App, Div, Focusable, SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px,
-};
+use gpui::{App, Div, SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px};
+pub use leno_gpui::date_field::{Format, Problem};
 use leno_gpui::{choices, input::describe};
 
 pub use super::calendar::{
@@ -16,9 +15,11 @@ pub use super::calendar::{
 pub use super::date_popup::{Model, Preset};
 use super::{
     date_popup::{DatePopup, OnChange},
+    date_typed::Typed,
     field::{Field, field_options},
     field_box::{Surface, field_button},
     icons::{CALENDAR_BLANK, X},
+    segments::Explain,
     style::{Theme, restyle, typography},
     theme::SPACE,
 };
@@ -39,6 +40,8 @@ pub struct DatePicker {
     clear: Option<SharedString>,
     presets: Vec<Preset>,
     calendar: Option<Adjust>,
+    ends: Option<[SharedString; 2]>,
+    explain: Option<Explain>,
     rtl: bool,
 }
 
@@ -59,13 +62,16 @@ impl DatePicker {
             clear: None,
             presets: Vec::new(),
             calendar: None,
+            ends: None,
+            explain: None,
             rtl: false,
         }
     }
 
     field_options!();
 
-    /// Shown while nothing is picked.
+    /// Shown while nothing is picked. A field that people type into shows the order
+    /// of its parts instead, and names the button for the calendar with this text.
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.hint = Some(text.into());
         self
@@ -87,6 +93,24 @@ impl DatePicker {
     /// Set the options of the calendar inside, such as week numbers.
     pub fn calendar(mut self, adjust: impl FnOnce(Calendar) -> Calendar + 'static) -> Self {
         self.calendar = Some(Box::new(adjust));
+        self
+    }
+
+    /// The names of the start and the end that people type, for assistive technology.
+    pub fn ends(mut self, start: impl Into<SharedString>, end: impl Into<SharedString>) -> Self {
+        self.ends = Some([start.into(), end.into()]);
+        self
+    }
+
+    /// Word the errors for typed dates that are unfinished or not allowed. The text is
+    /// that of the limit. An [`error`](Self::error) of your own comes first.
+    pub fn explain<T: Into<SharedString>>(
+        mut self,
+        explain: impl Fn(Problem, &str) -> T + 'static,
+    ) -> Self {
+        self.explain = Some(Rc::new(move |problem, limit| {
+            explain(problem, limit).into()
+        }));
         self
     }
 
@@ -126,7 +150,6 @@ impl DatePicker {
             window.defer(cx, move |window, cx| model.close(window, cx));
         }
         let on_change: OnChange = Rc::new(on_change);
-        let line = self.line(&t, model, value, &on_change, window, cx);
         let calendar = Calendar::new(
             t,
             format!("{}-calendar", self.field.key),
@@ -146,8 +169,72 @@ impl DatePicker {
             presets: std::mem::take(&mut self.presets),
             rtl: self.rtl,
         };
+        let typed = model.typed.clone();
+        if let Some(typed) = typed.filter(|_| !matches!(value, Value::Multiple(_))) {
+            return self.typed(&t, &typed, popup, model, value, on_change, window, cx);
+        }
+        let line = self.line(&t, model, value, &on_change, window);
         let control = popup.attach(line, model, value, on_change, window, cx);
-        self.field.focus(model.focus_handle(cx)).frame(&t, control)
+        let focus = model.popup.trigger_focus().clone();
+        self.field.focus(focus).frame(&t, control)
+    }
+
+    /// The fields to type into, and the button that opens the calendar.
+    #[expect(clippy::too_many_arguments, reason = "the parts of one render")]
+    fn typed(
+        mut self,
+        t: &Theme,
+        typed: &Typed,
+        popup: DatePopup,
+        model: &Model,
+        value: &Value,
+        on_change: OnChange,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let fields = typed.sync(value, &popup.calendar, &on_change, window, cx);
+        let Some(mut segments) = typed.segments(self.names, cx) else {
+            return div();
+        };
+        let key = &self.field.key;
+        let name = format!("{}, {}", self.field.name, self.hint(value));
+        let button = field_button(t, format!("{key}-open"), name)
+            .child(CALENDAR_BLANK.draw(t.control().icon, t.ink));
+        let button = model.popup.trigger(button, self.field.disabled);
+        segments.trailing = Some(button.into_any_element());
+        segments.clear = self
+            .clear
+            .take()
+            .map(|name| (format!("{key}-clear").into(), name));
+        segments.explain = self.explain.take();
+        segments.open = model.is_open();
+        segments.rtl = self.rtl;
+        if let Some(ends) = self.ends.take() {
+            segments.ends = ends;
+        }
+        let (field, line) = segments.line(t, self.field, &self.box_style, &fields, window, cx);
+        let opens = model.clone();
+        let control = popup
+            .attach(line, model, value, on_change, window, cx)
+            .on_key_down(move |event, window, cx| {
+                let stroke = &event.keystroke;
+                let alt = gpui::Modifiers::alt();
+                if stroke.key == "down" && stroke.modifiers == alt && !opens.is_open() {
+                    opens.open(window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+            });
+        field.frame(t, control)
+    }
+
+    fn hint(&self, value: &Value) -> SharedString {
+        let hint = match value {
+            Value::Single(_) => "Pick a date",
+            Value::Multiple(_) => "Pick dates",
+            Value::Range(_) => "Pick a range",
+        };
+        self.hint.clone().unwrap_or_else(|| hint.into())
     }
 
     /// The box with the button that opens the calendar, and the one that clears.
@@ -158,11 +245,10 @@ impl DatePicker {
         value: &Value,
         on_change: &OnChange,
         window: &Window,
-        cx: &App,
     ) -> Div {
         let key = &self.field.key;
         let surface = Surface {
-            focused: model.is_open() || model.focus_handle(cx).is_focused(window),
+            focused: model.is_open() || model.popup.trigger_focus().is_focused(window),
             invalid: !self.field.error.is_empty(),
             disabled: self.field.disabled,
         };
@@ -175,7 +261,7 @@ impl DatePicker {
                 Value::Multiple(_) => Value::Multiple(Vec::new()),
                 Value::Range(_) => Value::Range(None),
             };
-            let (on_change, focus) = (on_change.clone(), model.focus_handle(cx));
+            let (on_change, focus) = (on_change.clone(), model.popup.trigger_focus().clone());
             let face = face.child(X.draw(t.control().icon, t.ink));
             choices::button(face, Status::Enabled, move |_, window, cx| {
                 // The button goes away with the value.
@@ -213,15 +299,7 @@ impl DatePicker {
         let control = t.control();
         let chosen = text(value, self.names);
         let ink = if chosen.is_some() { t.ink } else { t.muted };
-        let hint = || {
-            let hint = match value {
-                Value::Single(_) => "Pick a date",
-                Value::Multiple(_) => "Pick dates",
-                Value::Range(_) => "Pick a range",
-            };
-            self.hint.clone().unwrap_or_else(|| hint.into())
-        };
-        let text = chosen.unwrap_or_else(hint);
+        let text = chosen.unwrap_or_else(|| self.hint(value));
         let state = match self.rules.status {
             Status::Disabled => "Disabled",
             Status::ReadOnly => "Read only",

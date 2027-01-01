@@ -7,6 +7,7 @@ use std::{cell::Cell, rc::Rc};
 use gpui::{Anchor, App, Div, FocusHandle, Focusable, SharedString, Window, div, prelude::*, px};
 use leno_gpui::{
     choices,
+    date_field::Format,
     panels::{Popup, Surface},
 };
 
@@ -14,6 +15,7 @@ use super::{
     button::{ButtonKind, raised},
     calendar::{self, Calendar, Event, Status, Value},
     controls::ButtonSize,
+    date_typed::Typed,
     popup::{GAP, surface},
     style::{Theme, typography},
     theme::{MOTION, SPACE},
@@ -40,6 +42,7 @@ impl Preset {
 pub struct Model {
     pub(crate) popup: Popup,
     pub(crate) calendar: calendar::Model,
+    pub(crate) typed: Option<Rc<Typed>>,
     opened: Rc<Cell<bool>>,
 }
 
@@ -52,7 +55,27 @@ impl Model {
         Self {
             popup,
             calendar,
+            typed: None,
             opened: Rc::default(),
+        }
+    }
+
+    /// Let people type the date as well, in the order of this format. A range gets a
+    /// start and an end. Several dates, and a format with a time, keep the button.
+    ///
+    /// A date that the rules do not allow stays in the field with its reason, and the
+    /// value is empty until it is right.
+    #[must_use]
+    pub fn typed(mut self, format: Format) -> Self {
+        self.typed = Typed::new(format, self.calendar.clone());
+        self
+    }
+
+    /// Show the value again in place of a typed date that is unfinished or not
+    /// allowed, such as when a form is reset. Request a new frame after it.
+    pub fn reset(&self) {
+        if let Some(typed) = &self.typed {
+            typed.forget();
         }
     }
 
@@ -76,8 +99,9 @@ impl Model {
 }
 
 impl Focusable for Model {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.popup.trigger_focus().clone()
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        let typed = self.typed.as_ref().and_then(|typed| typed.focus_handle(cx));
+        typed.unwrap_or_else(|| self.popup.trigger_focus().clone())
     }
 }
 
@@ -113,6 +137,10 @@ impl DatePopup {
         popup.set_placement(edge, px(GAP));
         if model.opened.replace(popup.is_open()) != popup.is_open() && popup.is_open() {
             model.calendar.restart();
+            let typed = model.typed.as_ref().and_then(|typed| typed.date(cx));
+            if let Some(date) = typed.filter(|_| value.is_empty()) {
+                model.calendar.reveal(date);
+            }
         }
         let surface =
             |window: &mut Window, cx: &mut App| self.content(model, value, on_change, window, cx);

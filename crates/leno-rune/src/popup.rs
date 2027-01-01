@@ -28,6 +28,8 @@ pub struct Popup {
     reason: Reason,
     /// Leave focus where it is when this closes.
     keeps_focus: bool,
+    /// Takes focus back in place of the trigger.
+    back: Option<String>,
 }
 
 impl Popup {
@@ -59,6 +61,7 @@ impl Popup {
             top: None,
             reason: Reason::None,
             keeps_focus: false,
+            back: None,
         }
     }
 
@@ -118,6 +121,12 @@ impl Popup {
     pub fn top(mut self, share: f32) -> Self {
         self.top = Some(share);
         self
+    }
+
+    /// Give focus to this element once the surface closes, or to the trigger again. Use
+    /// it when a key opens the surface from somewhere else.
+    pub fn return_focus_to(&mut self, key: Option<String>) {
+        self.back = key;
     }
 
     pub fn set_dismissible(&mut self, enabled: bool) {
@@ -189,7 +198,8 @@ impl Popup {
                     if !self.keeps_focus
                         && !matches!(self.reason, Reason::OutsidePress | Reason::FocusOut) =>
                 {
-                    tx.return_focus(&self.trigger, tx.by_keys());
+                    let to = self.back.as_ref().unwrap_or(&self.trigger);
+                    tx.return_focus(to, tx.by_keys());
                 }
                 Effect::Changed(_)
                 | Effect::Layer(_)
