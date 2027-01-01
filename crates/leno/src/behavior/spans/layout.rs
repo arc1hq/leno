@@ -114,6 +114,9 @@ pub struct Options {
     /// Let a span start before `min` or end after `max`, as one that runs into
     /// the next week does. At least one step of it stays in the range.
     pub overhang: bool,
+    /// Divide every part into at least this many lanes, so that all pieces are
+    /// as wide. Zero lets pieces that overlap nothing fill their part.
+    pub lanes: u16,
 }
 
 impl Default for Options {
@@ -130,6 +133,7 @@ impl Default for Options {
             overlap: true,
             fold: 1,
             overhang: false,
+            lanes: 0,
         }
     }
 }
@@ -370,7 +374,8 @@ impl Options {
                     fold: 1,
                     ..self
                 };
-                for (at, lane) in here.into_iter().zip(lanes) {
+                for (at, mut lane) in here.into_iter().zip(lanes) {
+                    lane.lanes = lane.lanes.max(usize::from(self.lanes));
                     let (from, to) = ends(at);
                     let piece = &mut pieces[offset + at];
                     let place = inside.layout(&Span::new("", "", from, to), Some(lane));

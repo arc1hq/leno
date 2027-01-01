@@ -59,6 +59,8 @@ assert_eq!(pieces[0].rect, [0., 1380., 100., 60.]);
 assert_eq!(pieces[1].rect, [100., 0., 100., 60.]);
 ```
 
+Pieces that overlap nothing fill their part. Set `lanes` to give every part at least that many lanes, so that all pieces in a row are as tall.
+
 With `overhang`, a span can start before the range or end after it.
 
 ## Save a change

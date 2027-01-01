@@ -472,3 +472,29 @@ fn rows_of_different_heights_take_spans_from_each_other() {
     };
     assert_eq!(change.span, Span::new("clip", "sound", 15., 35.));
 }
+
+#[test]
+fn a_view_opens_where_the_first_sheet_with_a_start_wants_it() {
+    let mut week = week();
+    week.start = Some(DAY + 540.);
+    let mut board = Board::default();
+    board.sync(&[days(), week], &[]);
+    let Some((1, [x, y, ..])) = board.opening() else {
+        panic!("no opening");
+    };
+    assert!((x * 7. - 1.).abs() < 0.001 && (y * 24. - 9.).abs() < 0.001);
+    board.sync(&[days()], &[]);
+    assert_eq!(board.opening(), None);
+}
+
+#[test]
+fn a_row_can_keep_all_spans_equally_tall() {
+    let mut row = days();
+    row.options.lanes = 3;
+    let trip = Span::new("trip", "days", 0., 3.);
+    let mut board = Board::default();
+    board.sync(&[row], &[trip, Span::new("fair", "days", 2., 4.)]);
+    let rows: Vec<_> = board.pieces(0).iter().map(|piece| piece.rect).collect();
+    assert!((rows[0][3] * 3. - 1.).abs() < 0.001 && rows[0][1] == 0.);
+    assert!((rows[1][3] * 3. - 1.).abs() < 0.001 && (rows[1][1] * 3. - 1.).abs() < 0.001);
+}

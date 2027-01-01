@@ -147,5 +147,11 @@ impl<K: Clone + Eq> AutoScroll<K> {
     }
 }
 
+/// The offset closest to `offset` at which a view of this size shows the
+/// content between `from` and `to`. Of content that is longer, the start shows.
+pub fn reveal(offset: f32, size: f32, [from, to]: [f32; 2]) -> f32 {
+    offset.max(to - size).min(from).max(0.0)
+}
+
 #[cfg(test)]
 mod tests;

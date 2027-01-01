@@ -28,7 +28,8 @@ pub struct Sheet {
     pub reach: f32,
     /// Whether people can add spans here.
     pub draws: bool,
-    /// Where a span from the keyboard starts when it has no other one to follow.
+    /// Where a view opens, and where a span from the keyboard starts when it has
+    /// no other one to follow.
     pub start: Option<f64>,
 }
 
@@ -295,9 +296,24 @@ impl Board {
         self.sides.get(sheet).map(Side::pieces).unwrap_or_default()
     }
 
-    /// The span that the next key acts on.
+    /// Where a view opens: the first [`Sheet::start`], as a step on its sheet.
+    pub fn opening(&self) -> Option<(usize, Rect)> {
+        self.sides.iter().enumerate().find_map(|(at, side)| {
+            let Sheet { options, start, .. } = &side.sheet;
+            let start = (*start)?;
+            let frames = side.sheet.frames();
+            let span = Span::new(NEW, frames.first()?.id, start, start + options.step);
+            let piece = options.pieces(&frames, &[span], 0.0).into_iter().next()?;
+            Some((at, piece.rect))
+        })
+    }
+
+    /// The span that the next key acts on, which is [`NEW`] while the keyboard
+    /// places a new one.
     pub fn active(&self) -> Option<&str> {
-        self.active.as_deref()
+        let held = self.sides.iter().find_map(|side| side.spans.held());
+        let held = held.filter(|_| self.is_carrying());
+        held.or(self.active.as_deref())
     }
 
     /// Choose the span that the next key acts on.
@@ -483,6 +499,9 @@ impl Board {
     /// Choose a span when the keyboard arrives. `view` is the part of a sheet
     /// that is on screen, as a fraction of it.
     pub fn enter(&mut self, view: Option<(usize, Rect)>) -> Vec<Effect> {
+        if self.is_carrying() {
+            return Vec::new();
+        }
         if self.active.is_none() {
             let seen = view.and_then(|(sheet, [x, y, w, h])| {
                 self.pieces(sheet).into_iter().find(|piece| {
