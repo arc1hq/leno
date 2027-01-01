@@ -3,7 +3,7 @@ use super::{File, Fit, Reason, Rules, extensions, format_size, media_type};
 fn file<'a>(name: &'a str, media_type: &'a str) -> File<'a> {
     File {
         name,
-        size: 10,
+        size: Some(10),
         media_type,
     }
 }
@@ -11,7 +11,7 @@ fn file<'a>(name: &'a str, media_type: &'a str) -> File<'a> {
 fn sized(name: &str, size: u64) -> File<'_> {
     File {
         name,
-        size,
+        size: Some(size),
         media_type: "",
     }
 }
@@ -85,6 +85,17 @@ fn each_refused_file_has_its_first_reason() {
             Ok(()),
         ]
     );
+}
+
+#[test]
+fn folders_and_files_that_are_gone_are_refused() {
+    let folder = File {
+        name: "photos.png",
+        size: None,
+        media_type: "",
+    };
+    let rules = Rules::new().accept("image/*");
+    assert_eq!(rules.check(&[folder], 0), [Err(Reason::Unreadable)]);
 }
 
 #[test]

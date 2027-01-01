@@ -16,9 +16,9 @@ let rules = Rules::new()
     .max_size(5_000_000);
 
 let chosen = [
-    File { name: "holiday.jpg", size: 2_400_000, media_type: "image/jpeg" },
-    File { name: "notes.txt", size: 900, media_type: "text/plain" },
-    File { name: "scan.pdf", size: 48_000_000, media_type: "" },
+    File { name: "holiday.jpg", size: Some(2_400_000), media_type: "image/jpeg" },
+    File { name: "notes.txt", size: Some(900), media_type: "text/plain" },
+    File { name: "scan.pdf", size: Some(48_000_000), media_type: "" },
 ];
 let held = 1;
 assert_eq!(
@@ -27,6 +27,8 @@ assert_eq!(
 );
 assert_eq!(rules.explain(Reason::TooLarge), "Larger than 5 MB");
 ```
+
+A file without a size cannot be read: a folder, or a file that is gone.
 
 `held` is the number of files already in the list. With `multiple`, new files join them and count towards `max_files`. Without it, a new file replaces the one held. A refused file never uses up a place, and the app keeps what it already holds.
 
@@ -40,8 +42,8 @@ Show whether a drop would work before people let go.
 use leno::pattern::files::{File, Fit, Reason, Rules};
 
 let avatar = Rules::new().accept("image/*");
-let photo = File { name: "me.png", ..File::default() };
-let notes = File { name: "notes.txt", ..File::default() };
+let photo = File { name: "me.png", size: Some(81_000), media_type: "" };
+let notes = File { name: "notes.txt", size: Some(900), media_type: "" };
 
 assert_eq!(avatar.fit(&[photo], 0), Fit::All);
 assert_eq!(avatar.fit(&[photo, notes], 0), Fit::Some);

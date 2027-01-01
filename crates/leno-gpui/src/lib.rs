@@ -5,10 +5,12 @@ pub use leno::{
     pattern::{avatar, field, progress},
 };
 
+pub mod carousel;
 pub mod choices;
 pub mod combobox;
 pub mod command;
 pub mod disclosure;
+pub mod file_input;
 pub mod gauge;
 pub mod hover_card;
 pub mod input;

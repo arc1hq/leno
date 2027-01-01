@@ -52,6 +52,11 @@ impl Pages {
         self
     }
 
+    /// The number of slides.
+    pub fn slide_count(self) -> usize {
+        self.slides
+    }
+
     /// The number of pages, at least one.
     pub fn count(self) -> usize {
         self.slides.div_ceil(self.view).max(1)

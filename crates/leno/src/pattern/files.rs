@@ -41,8 +41,8 @@ const UNITS: [&str; 5] = ["bytes", "kB", "MB", "GB", "TB"];
 pub struct File<'a> {
     /// The name with its extension, without folders.
     pub name: &'a str,
-    /// The size in bytes.
-    pub size: u64,
+    /// The size in bytes. `None` when it cannot be read: a folder, or a file that is gone.
+    pub size: Option<u64>,
     /// The media type, like `image/png`. Empty when the host does not know it: the
     /// extension then stands in for it.
     pub media_type: &'a str,
@@ -51,6 +51,8 @@ pub struct File<'a> {
 /// Why a file is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reason {
+    /// It is a folder, or the host cannot read it.
+    Unreadable,
     /// It matches nothing in the accepted types.
     Type,
     TooLarge,
@@ -173,6 +175,7 @@ impl Rules {
     /// Match on [`Reason`] for your own words.
     pub fn explain(&self, reason: Reason) -> String {
         match reason {
+            Reason::Unreadable => "This can’t be read as a file".to_owned(),
             Reason::Type => "This file type isn’t accepted".to_owned(),
             Reason::TooLarge => match self.max_size {
                 Some(most) => format!("Larger than {}", format_size(most)),
@@ -189,11 +192,12 @@ impl Rules {
     }
 
     fn alone(&self, file: &File<'_>) -> Result<(), Reason> {
+        let size = file.size.ok_or(Reason::Unreadable)?;
         if !self.takes_type(file) {
             Err(Reason::Type)
-        } else if self.max_size.is_some_and(|most| file.size > most) {
+        } else if self.max_size.is_some_and(|most| size > most) {
             Err(Reason::TooLarge)
-        } else if file.size < self.min_size {
+        } else if size < self.min_size {
             Err(Reason::TooSmall)
         } else {
             Ok(())
