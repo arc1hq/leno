@@ -13,7 +13,7 @@ use rune::{Cursor, Drag, El, Key, KeyEvent, Live, MagnifyEvent, PointerButton, T
 
 pub use leno::behavior::viewport::{Change, Fit, Input, Padding, Transform, Unit};
 
-use crate::gesture::{self, Gesture, Phase, arrow, is_space, say};
+use crate::gesture::{self, Gesture, Phase, arrow, is_space, say, sizer};
 
 /// What the surface reports. Pass it to [`Model::on`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,8 +139,12 @@ pub fn surface<S: 'static>(
         Cursor::Default
     };
     let own = id.to_owned();
-    let [size, roll, pinch, press, key, up, blur] = std::array::from_fn(|_| send.clone());
+    let [size, first, roll, pinch, press, key, up, blur] = std::array::from_fn(|_| send.clone());
+    let sizer = sizer(id, model.core.surface(), move |s: &mut S, size, tx| {
+        first(s, Event(Kind::Size(size)), tx);
+    });
     element
+        .children(sizer)
         .key(id)
         .role("group")
         .label(name)

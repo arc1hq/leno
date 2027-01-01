@@ -26,7 +26,7 @@ pub use leno::pattern::canvas::{
 pub use leno::{Side, behavior::connect::Role as PortRole};
 
 use crate::{
-    gesture::{self, Gesture, Phase, Proposal, arrow, is_space, modifiers, say},
+    gesture::{self, Gesture, Phase, Proposal, arrow, is_space, modifiers, say, sizer},
     resize::style,
     viewport::{layer, wheel},
 };
@@ -308,7 +308,17 @@ impl Area {
         } else {
             element
         };
-        let element = element.children(self.follower(items, model, send.clone()));
+        let (first, measured) = (self.clone(), send.clone());
+        let sizer = sizer(
+            &self.id,
+            model.core.surface(),
+            move |s: &mut S, [w, h], tx| {
+                measured(s, first.input(Input::Surface([0.0, 0.0, w, h])), tx);
+            },
+        );
+        let element = element
+            .children(self.follower(items, model, send.clone()))
+            .children(sizer);
         self.keys(self.pointers(element, send.clone()), model, send)
     }
 

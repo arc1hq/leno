@@ -6,6 +6,8 @@ use std::rc::Rc;
 pub use leno::pattern::panes::{Key as Step, Pane, Panes, Value};
 use rune::{Cursor, Direction, El, Key, KeyEvent, Orientation, Phase, Tx};
 
+use crate::gesture::cover;
+
 /// What a divider or the area around it reports. Pass it to [`Model::on`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
@@ -34,6 +36,9 @@ pub struct Model {
     panes: Option<Panes>,
     saved: Option<Vec<f32>>,
     total: f32,
+    /// The size of each pane, until the area reports its own. A new model on an area that
+    /// keeps its size would otherwise never hear of it.
+    found: Rc<RefCell<Vec<Option<f32>>>>,
 }
 
 impl Model {
@@ -56,6 +61,19 @@ impl Model {
         self.panes.is_some() && self.panes(&self.current()).collapsed(pane)
     }
 
+    /// The length that the panes share, or zero before the first layout.
+    fn total(&self) -> f32 {
+        if self.total > 0.0 {
+            return self.total;
+        }
+        let found = self.found.borrow();
+        found
+            .iter()
+            .copied()
+            .sum::<Option<f32>>()
+            .unwrap_or_default()
+    }
+
     fn current(&self) -> Rc<[Pane]> {
         let drawn = self.drawn.borrow();
         if drawn.is_empty() {
@@ -73,7 +91,7 @@ impl Model {
         }
         let limits = self.current();
         let mut panes = self.panes(&limits);
-        let changed = panes.toggle(pane, self.total);
+        let changed = panes.toggle(pane, self.total());
         self.panes = Some(panes);
         self.limits = limits;
         changed
@@ -102,15 +120,15 @@ impl Model {
     /// The size of each pane. Before the first layout these are shares of one.
     pub fn sizes(&self, limits: &[Pane]) -> Vec<f32> {
         let panes = self.panes(limits);
-        if self.total > 0.0 {
-            panes.sizes(self.total)
+        if self.total() > 0.0 {
+            panes.sizes(self.total())
         } else {
             panes.shares().to_vec()
         }
     }
 
     pub fn value(&self, limits: &[Pane], divider: usize) -> Option<Value> {
-        self.panes(limits).value(divider, self.total)
+        self.panes(limits).value(divider, self.total())
     }
 
     /// Returns `true` once per finished change, when a layout is worth saving.
@@ -124,7 +142,8 @@ impl Model {
         let mut panes = self.panes(&limits);
         tx.instant();
         self.limits = limits;
-        let total = self.total;
+        let total = self.total();
+        self.total = total;
         let done = match input {
             Input::Layout(size) => {
                 if !changed && (size - total).abs() < 0.01 {
@@ -247,12 +266,27 @@ impl Area {
         } else {
             element.w(0.0).min_w(0.0)
         }
-        .grow(size);
+        .grow(size)
+        .children(self.sizer(pane, model));
         if model.panes(&self.panes).collapsed(pane) {
             element.inert().a11y_hidden()
         } else {
             element
         }
+    }
+
+    fn sizer(&self, pane: usize, model: &Model) -> Option<El> {
+        if model.total() > 0.0 {
+            return None;
+        }
+        let (found, vertical) = (model.found.clone(), self.vertical);
+        found.borrow_mut().resize(self.panes.len(), None);
+        let cover = cover(&self.pane_key(pane)).on_layout_any(move |[_, _, w, h], _| {
+            if let Some(size) = found.borrow_mut().get_mut(pane) {
+                *size = Some(if vertical { h } else { w });
+            }
+        });
+        Some(cover)
     }
 
     /// Rune leaves separators out of the page in a browser, so there a divider is a slider.

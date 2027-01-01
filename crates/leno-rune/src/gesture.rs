@@ -1,9 +1,9 @@
 use leno::{
-    Point,
+    Point, Rect,
     behavior::roving::{Arrow, Modifiers},
     pattern::canvas::Button,
 };
-use rune::{Drag, Key, LiveRegion, Mods, PointerButton, Tx};
+use rune::{Drag, El, Key, LiveRegion, Mods, PointerButton, Tx, el};
 
 /// Rune follows one press at a time, so every press has the same ID.
 pub(crate) const ID: u64 = 1;
@@ -55,6 +55,27 @@ impl Gesture {
             alt: mods.alt,
         }
     }
+}
+
+/// An empty element as large as the element `id` around it. Rune reports a size only when
+/// it changes, so an element stays silent when the app replaces its model. This one is new,
+/// and reports once.
+pub(crate) fn cover(id: &str) -> El {
+    el().key(format!("{id}-size"))
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .a11y_hidden()
+}
+
+/// Measures the surface `id` for a model without a size.
+pub(crate) fn sizer<S: 'static>(
+    id: &str,
+    surface: Rect,
+    send: impl Fn(&mut S, [f32; 2], &mut Tx) + 'static,
+) -> Option<El> {
+    (surface[2] <= 0.0 && surface[3] <= 0.0)
+        .then(|| cover(id).on_layout_tx(move |s: &mut S, [_, _, w, h], tx| send(s, [w, h], tx)))
 }
 
 /// A change that people asked for. Apply it and call [`accept`](Self::accept),

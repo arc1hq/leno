@@ -16,7 +16,7 @@ use rune::{Drag, El, Key, KeyEvent, MagnifyEvent, PointerButton, PointerEvent, T
 pub use leno::pattern::image_cropper::{Change, Crop, Cropper, Options, Reason, Unit, Zoom};
 
 use crate::{
-    gesture::{Gesture, Phase, Proposal, arrow, is_space, modifiers, say},
+    gesture::{Gesture, Phase, Proposal, arrow, is_space, modifiers, say, sizer},
     resize::style,
     viewport::wheel,
 };
@@ -162,7 +162,12 @@ impl Area {
     ) -> El {
         let shown = self.shown(model);
         let (area, size) = (self.clone(), send.clone());
+        let (first, measured) = (self.clone(), send.clone());
+        let sizer = sizer(&self.id, shown.surface(), move |s: &mut S, [w, h], tx| {
+            measured(s, first.input(Input::Surface([0.0, 0.0, w, h])), tx);
+        });
         let element = element
+            .children(sizer)
             .key(&*self.id)
             .role("group")
             .role_description("image cropper")

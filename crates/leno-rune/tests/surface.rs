@@ -94,6 +94,17 @@ fn focus_brings_an_item_into_view() {
     assert!(x + w <= 400.0, "{x}");
 }
 
+#[test]
+fn a_new_model_on_the_same_surface_learns_its_size() {
+    let mut rt = open(Map::default(), map_view);
+    let size = rt.state.view.view().surface();
+    assert!(size[2] > 0.0);
+    rt.update(|s, _| s.view = viewport::Model::default());
+    rt.frame(0.0);
+    rt.frame(0.0);
+    assert_eq!(rt.state.view.view().surface(), size);
+}
+
 struct Board {
     lasso: lasso::Model,
     selected: Vec<String>,

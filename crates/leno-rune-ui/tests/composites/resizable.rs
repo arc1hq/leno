@@ -325,3 +325,22 @@ fn whether_a_pane_collapses_can_change_between_events() {
     rt.frame(0.0);
     assert_eq!(focused(&rt), "open", "its content is back");
 }
+
+#[test]
+fn a_new_model_on_the_same_area_knows_its_size() {
+    let mut rt = build(WIDE, |_| {});
+    let (before, x) = (width(&rt, 0), center(&rt, "split-divider-0"));
+    rt.update(|s, _| s.model = Model::default());
+    rt.frame(0.0);
+    rt.pointer_move(x.0, x.1);
+    rt.pointer_down(x.0, x.1);
+    rt.pointer_move(x.0 + 40.0, x.1);
+    rt.pointer_up(x.0 + 40.0, x.1);
+    rt.frame(0.0);
+    rt.frame(1.0);
+    assert!(
+        close(width(&rt, 0), before + 40.0),
+        "{} {before}",
+        width(&rt, 0)
+    );
+}

@@ -218,3 +218,13 @@ fn a_drag_that_was_disabled_does_not_come_back() {
     assert!(close(rect(&rt, "photo-frame")[0], frame[0]));
     assert_eq!(rt.state.crop, START);
 }
+
+#[test]
+fn a_new_model_on_the_same_surface_shows_its_image() {
+    let mut rt = open();
+    let frame = rect(&rt, "photo-frame");
+    change(&mut rt, |s| s.model = Model::new("photo"));
+    assert_eq!(rect(&rt, "photo-frame"), frame);
+    click(&mut rt, "photo-in");
+    assert!((rt.state.zoom() - 1.25).abs() < 0.001);
+}

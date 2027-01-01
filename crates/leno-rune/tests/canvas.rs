@@ -447,3 +447,14 @@ fn the_canvas_and_its_items_have_roles_names_and_states() {
     rt.frame(0.0);
     assert_eq!(selection(&rt), ["c"]);
 }
+
+#[test]
+fn a_new_model_on_the_same_surface_learns_its_size() {
+    let mut rt = open();
+    let size = rt.state.canvas.view().surface();
+    assert!(size[2] > 0.0);
+    rt.update(|s, _| s.canvas = Model::new());
+    rt.frame(0.0);
+    rt.frame(0.0);
+    assert_eq!(rt.state.canvas.view().surface(), size);
+}
