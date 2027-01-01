@@ -30,7 +30,7 @@ function startRune(canvas: HTMLCanvasElement, Preview: new () => RunePreview): R
   // Rune moves the focus to a text editor of its own, and must not see the canvas lose it.
   function guardEditorHandoff(event: FocusEvent) {
     const editor = event.relatedTarget
-    const typing = slug === "input" || slug === "textarea"
+    const typing = ["input", "textarea", "canvas"].includes(slug)
     if (typing && editor instanceof HTMLTextAreaElement && editor.tabIndex === -1)
       event.stopImmediatePropagation()
   }
@@ -39,6 +39,13 @@ function startRune(canvas: HTMLCanvasElement, Preview: new () => RunePreview): R
   // Rune opens its menu on a right press but leaves the browser's focus elsewhere.
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button === 2) canvas.focus({ preventScroll: true })
+  })
+  // The same happens when a button hands its focus on, such as the one in each row to swipe.
+  // Rune only keeps the focus once the press is over.
+  canvas.addEventListener("pointerup", async () => {
+    if (slug !== "swipe-actions") return
+    await frames()
+    canvas.focus({ preventScroll: true })
   })
   const preview = new Preview()
   return {

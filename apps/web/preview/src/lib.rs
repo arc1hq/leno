@@ -1,5 +1,6 @@
 mod choices;
 mod dates;
+mod diagram;
 mod disclosures;
 mod display;
 mod feedback;
@@ -7,14 +8,19 @@ mod fields;
 mod inputs;
 mod journey;
 mod lists;
+mod moves;
+#[path = "../../moving.rs"]
+mod moving;
 mod overlays;
 mod panels;
+mod plans;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
 mod values;
 mod workspace;
 
+use leno_rune_ui as ui;
 use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, calendar, theme};
 use rune::{Cx, El, col};
 use std::cell::Cell;
@@ -50,6 +56,9 @@ pub struct State {
     pub dates: dates::Dates,
     /// The width and height of the stage, for demos that need to know.
     pub stage: Cell<(f32, f32)>,
+    pub plans: plans::Plans,
+    pub moves: moves::Moves,
+    pub diagram: diagram::Diagram,
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
@@ -108,6 +117,11 @@ const DEMOS: &[Demo] = &[
     ("date-input", dates::date_input),
     ("time-input", dates::time_input),
     ("wheel-picker", dates::wheel_picker),
+    ("week-view", plans::week_view),
+    ("board", plans::board),
+    ("sortable", moves::sortable),
+    ("swipe-actions", moves::swipe_actions),
+    ("canvas", diagram::canvas),
     ("rating", values::rating),
     ("color-picker", values::color_picker),
     ("editable", values::editable),
@@ -138,6 +152,9 @@ impl State {
             workspace: workspace::Workspace::default(),
             dates: dates::Dates::default(),
             stage: Cell::default(),
+            plans: plans::Plans::default(),
+            moves: moves::Moves::default(),
+            diagram: diagram::Diagram::default(),
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
@@ -187,7 +204,9 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     let changed = s.panels.hint.poll(tx)
         | s.overlays.card.poll(tx)
         | s.feedback.poll(now, tx)
-        | s.dates.poll(tx);
+        | s.dates.poll(tx)
+        | s.plans.board.poll(tx)
+        | s.moves.swipes.poll(tx);
     let Some((change, _)) = s.pending.take_if(|(_, queued)| now > *queued) else {
         return changed;
     };

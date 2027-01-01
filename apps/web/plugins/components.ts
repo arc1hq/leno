@@ -19,6 +19,7 @@ const origins: Record<string, string | [string, string] | Partial<Record<Framewo
   autocomplete: "combobox.rs",
   avatar: ["leno", "pattern/avatar.rs"],
   badge: none,
+  board: "transfer.rs",
   button: { gpui: "choices.rs" },
   "button-group": { rune: "button.rs", gpui: "choices.rs" },
   checkbox: { gpui: "choices.rs" },
@@ -43,11 +44,13 @@ const origins: Record<string, string | [string, string] | Partial<Record<Framewo
   "segmented-control": { rune: "radio.rs", gpui: "choices.rs" },
   separator: { gpui: "" },
   skeleton: none,
+  sortable: "reorder.rs",
   spinner: none,
   switch: { gpui: "choices.rs" },
   textarea: "input.rs",
   "time-input": "date_field.rs",
   toggle: { gpui: "choices.rs" },
+  "week-view": "spans.rs",
 }
 
 // The entries of DEMOS in the `lib.rs` of a preview, such as `("tree", workspace::tree)`.
