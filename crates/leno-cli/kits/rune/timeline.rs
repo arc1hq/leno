@@ -125,7 +125,7 @@ impl<'a> Timeline<'a> {
             .flex_wrap()
             .center_y()
             .justify_between()
-            .gap(m.gap)
+            .gaps(0.0, m.gap)
             .child(title.a11y_hidden());
         if let Some(time) = event.time {
             head = head.child(label(time, m.time, t.muted).a11y_hidden());

@@ -130,3 +130,14 @@ fn events_stack_in_order_on_either_side() {
     let (sent, body) = (rect(&rt, "sent"), rect(&rt, "sent-body"));
     assert!((body[0] - sent[0]).abs() < 0.1 && body[2] < sent[2]);
 }
+
+#[test]
+fn a_time_that_wraps_sits_right_below_its_title() {
+    let mut rt = runtime(false);
+    rt.set_viewport((180.0, 500.0), 1.0);
+    rt.frame(0.0);
+    let m = theme(false).metrics.timeline;
+    let lines = m.title.line_height + m.time.line_height;
+    let height = rect(&rt, "home-body")[3];
+    assert!((height - lines).abs() < 0.6, "{height} {lines}");
+}
