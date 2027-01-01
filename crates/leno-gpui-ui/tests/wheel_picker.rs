@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use gpui::{
     Bounds, Context, Entity, Modifiers, MouseButton, Pixels, Point, Render, ScrollDelta,
-    ScrollEvent, ScrollSource, TestAppContext, TouchDragEvent, TouchPhase, VisualTestContext,
+    ScrollEvent, ScrollSource, TestAppContext, TouchEvent, TouchId, TouchPhase, VisualTestContext,
     Window, div, point, prelude::*, px, size,
 };
 use leno_gpui_ui::{
@@ -392,28 +392,40 @@ fn a_mouse_wheel_steps_and_a_trackpad_scrolls(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_finger_turns_it(cx: &mut TestAppContext) {
-    let mut app = App::new(cx, |_, _| {});
+fn a_finger_turns_it_and_taps_a_row(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |alarm, _| alarm.motion = 1.);
     let start = app.rect("hour").center();
     let touch = |app: &mut App, phase, by: f32| {
         app.frame(50);
-        app.cx.simulate_event(TouchDragEvent {
+        app.cx.simulate_event(TouchEvent {
+            id: TouchId(1),
             phase,
-            start_position: start,
             position: start + point(px(0.), px(by)),
+            predicted_position: None,
+            force: None,
         });
         app.cx.run_until_parked();
     };
     touch(&mut app, TouchPhase::Started, 0.);
+    touch(&mut app, TouchPhase::Moved, ROW * 0.6);
     touch(&mut app, TouchPhase::Moved, ROW);
     assert_eq!(app.at(), 5);
     app.frame(300);
     touch(&mut app, TouchPhase::Ended, ROW);
+    app.settle();
     assert_eq!(app.commits(), [5]);
+
     touch(&mut app, TouchPhase::Started, 0.);
     touch(&mut app, TouchPhase::Moved, ROW * 2.);
     touch(&mut app, TouchPhase::Cancelled, ROW * 2.);
+    app.settle();
     assert_eq!(app.at(), 5);
+
+    touch(&mut app, TouchPhase::Started, ROW * 2.);
+    touch(&mut app, TouchPhase::Ended, ROW * 2.);
+    app.settle();
+    assert_eq!(app.commits(), [7]);
+    assert!(app.centered("hour", 7));
 }
 
 #[gpui::test]

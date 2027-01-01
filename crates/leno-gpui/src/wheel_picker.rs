@@ -8,7 +8,7 @@ use std::{
 };
 
 use gpui::{
-    AccessibleAction, AnyElement, App, Bounds, ClickEvent, DispatchPhase, Div, FocusHandle, Hitbox,
+    AccessibleAction, AnyElement, App, Bounds, DispatchPhase, Div, FocusHandle, Hitbox,
     HitboxBehavior, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Pixels, Point, Role, ScrollDelta, ScrollEvent, ScrollSource, SharedString, Stateful,
     TouchDragEvent, TouchPhase, Window, accesskit::ActionData, canvas, div, prelude::*,
@@ -360,7 +360,6 @@ impl WheelPicker {
             }
         };
         let (keyed, key) = (self.clone(), to.clone());
-        let (tapped, tap) = (self.clone(), to.clone());
         let wheel = self.clone();
         element
             .track_focus(&self.0.focus)
@@ -372,13 +371,6 @@ impl WheelPicker {
                 }
             })
             .on_key_down(move |event, window, cx| keyed.key(event, &key, window, cx))
-            .on_click(move |event, window, cx| {
-                // A mouse already pressed the wheel.
-                if let ClickEvent::Touch(event) = event {
-                    tapped.press(event.position, &tap, window, cx);
-                    tapped.release(Input::Up, &tap, window, cx);
-                }
-            })
     }
 
     fn shown(&self) -> Vec<Row> {
