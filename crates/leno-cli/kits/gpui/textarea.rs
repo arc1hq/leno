@@ -12,17 +12,19 @@ pub use leno_gpui::input::{Editor, Event as InputEvent};
 use super::{
     field::{Field, field_options},
     field_box::Surface,
+    input::TokenLook,
     style::{Theme, restyle, typography},
 };
 
 /// A labelled multiline field. Create its editor with [`Editor::multiline`] and keep it in the view.
 #[must_use]
 pub struct Textarea {
-    field: Field,
-    box_style: StyleRefinement,
+    pub(crate) field: Field,
+    pub(crate) box_style: StyleRefinement,
     hint: SharedString,
     rows: u16,
     read_only: bool,
+    pub(crate) tokens: Option<TokenLook>,
 }
 
 impl Textarea {
@@ -33,6 +35,7 @@ impl Textarea {
             hint: SharedString::default(),
             rows: 3,
             read_only: false,
+            tokens: None,
         }
     }
 
@@ -76,7 +79,12 @@ impl Textarea {
             .required(field.required)
             .colors(t.muted, t.accent.alpha(0.18))
             .disabled(field.disabled)
-            .read_only(self.read_only)
+            .read_only(self.read_only);
+        let input = match self.tokens {
+            Some(look) => input.tokens(look),
+            None => input,
+        };
+        let input = input
             .build(editor, window, cx)
             .w_full()
             .h(relative(1.))

@@ -24,7 +24,7 @@ use leno::{
     pattern::trigger_menu::{Event as Effect, Input, TriggerMenu as Core},
 };
 
-pub use crate::combobox::{Popup, Room};
+pub use crate::combobox::Room;
 pub use crate::rows::{Choice, Face, Item, Row};
 use crate::{
     combobox::describe_active,
@@ -44,6 +44,19 @@ pub struct Event {
     pub key: String,
     /// The trigger and query that the choice replaces.
     pub found: Match,
+}
+
+/// The list for one render.
+#[derive(Clone, Copy)]
+pub struct Popup<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    /// The headings that `Row::Label` refers to by index.
+    pub groups: &'a [SharedString],
+    /// From [`TriggerMenu::room`].
+    pub room: Room,
+    /// What to say about the option with this key after its label. Empty for none.
+    pub describe: &'a dyn Fn(&str) -> SharedString,
 }
 
 /// Model for the suggestions of one editor.
@@ -378,7 +391,7 @@ impl TriggerMenu {
             motion: &this.motion,
             send: Some(send),
         }
-        .fill(div().id("view"), face);
+        .fill_described(div().id("view"), face, popup.describe);
         let list = this.list.clone();
         let measure = canvas(move |at, _, _| list.set(at), |_, (), _, _| {});
         let close = model.clone();

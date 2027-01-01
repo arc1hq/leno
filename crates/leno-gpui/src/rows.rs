@@ -212,6 +212,16 @@ pub(crate) struct List<'a> {
 impl List<'_> {
     /// Add the rows to the element that scrolls them.
     pub fn fill(self, view: Stateful<Div>, face: impl Fn(Face<'_>) -> Div) -> Stateful<Div> {
+        self.fill_described(view, face, |_| SharedString::default())
+    }
+
+    /// [`Self::fill`] with more for assistive technology to say about an option.
+    pub fn fill_described(
+        self,
+        view: Stateful<Div>,
+        face: impl Fn(Face<'_>) -> Div,
+        describe: impl Fn(&str) -> SharedString,
+    ) -> Stateful<Div> {
         let options = |row: &&Row<'_, String>| matches!(row, Row::Item(_));
         let size = self.rows.iter().filter(options).count();
         let mut position = 0;
@@ -230,7 +240,11 @@ impl List<'_> {
                 }
                 Row::Item(item) => {
                     position += 1;
+                    let note = describe(&item.key);
                     self.option(item, &face)
+                        .when(item.enabled && !note.is_empty(), |el| {
+                            el.aria_description(note)
+                        })
                         .aria_position_in_set(position)
                         .aria_size_of_set(size)
                 }

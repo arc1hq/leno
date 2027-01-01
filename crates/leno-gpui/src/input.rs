@@ -182,6 +182,10 @@ impl Editor {
         (seen && at.right() >= view.left() && at.left() <= view.right()).then_some(at)
     }
 
+    pub fn is_multiline(&self) -> bool {
+        self.document.is_multiline()
+    }
+
     pub fn is_composing(&self) -> bool {
         self.document.marked().is_some()
     }

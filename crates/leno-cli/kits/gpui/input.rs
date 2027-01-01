@@ -26,7 +26,10 @@ pub struct Input {
     pub(crate) read_only: bool,
     pub(crate) masked: bool,
     pub(crate) trailing: Option<AnyElement>,
+    pub(crate) tokens: Option<TokenLook>,
 }
+
+pub(crate) type TokenLook = Box<dyn Fn(&input::Token) -> input::TokenFace>;
 
 impl Input {
     pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
@@ -38,6 +41,7 @@ impl Input {
             read_only: false,
             masked: false,
             trailing: None,
+            tokens: None,
         }
     }
 
@@ -80,7 +84,12 @@ impl Input {
             .colors(t.muted, t.accent.alpha(0.18))
             .disabled(field.disabled)
             .read_only(self.read_only)
-            .masked(self.masked)
+            .masked(self.masked);
+        let input = match self.tokens {
+            Some(look) => input.tokens(look),
+            None => input,
+        };
+        let input = input
             .build(editor, window, cx)
             .flex_1()
             .h(px(font.line_height))

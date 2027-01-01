@@ -124,6 +124,9 @@ pub mod toast {}
 #[doc = include_str!("../docs/examples/toggle.md")]
 pub mod toggle {}
 
+#[doc = include_str!("../docs/examples/token-input.md")]
+pub mod token_input {}
+
 #[doc = include_str!("../docs/examples/toolbar.md")]
 pub mod toolbar {}
 
@@ -132,3 +135,6 @@ pub mod tooltip {}
 
 #[doc = include_str!("../docs/examples/tree.md")]
 pub mod tree {}
+
+#[doc = include_str!("../docs/examples/trigger-menu.md")]
+pub mod trigger_menu {}

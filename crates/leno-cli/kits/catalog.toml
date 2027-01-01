@@ -252,6 +252,32 @@ keys = [
 ]
 
 [[component]]
+name = "trigger-menu"
+title = "Trigger Menu"
+category = "Forms"
+icon = "at"
+description = "Suggest people, files or commands at the caret after @, / or another trigger."
+keys = [
+  ["↑ / ↓", "Move between suggestions"],
+  ["Enter / Tab", "Insert the highlighted suggestion"],
+  ["Esc", "Close the suggestions and keep the text"],
+  ["Ctrl+Space", "Open the suggestions again after a trigger"],
+]
+
+[[component]]
+name = "token-input"
+title = "Token Input"
+category = "Forms"
+icon = "user-circle"
+description = "Text with people, files or tags that behave as one piece."
+keys = [
+  ["← / →", "Pass a token in one step"],
+  ["Shift+← / Shift+→", "Select a token with the text"],
+  ["Backspace / Delete", "Remove a token"],
+  ["⌘ Z / Ctrl Z", "Undo a change to the text or its tokens"],
+]
+
+[[component]]
 name = "listbox"
 title = "Listbox"
 category = "Forms"

@@ -61,6 +61,7 @@ impl Render for Chat {
                 name: "People",
                 groups: &[],
                 room,
+                describe: &|key| format!("Writes @{key}").into(),
             };
             TriggerMenu::popup(
                 &self.menu,
@@ -355,5 +356,8 @@ fn assistive_technology_hears_the_list_from_the_field(cx: &mut TestAppContext) {
     let (field, tree) = node(cx);
     assert_eq!(field["aria"]["expanded"], true, "{field}");
     assert_eq!(field["aria"]["value"], "@al");
-    assert!(tree.contains("People") && tree.contains("Alan"), "{tree}");
+    assert!(
+        tree.contains("People") && tree.contains("Writes @alan"),
+        "{tree}"
+    );
 }
