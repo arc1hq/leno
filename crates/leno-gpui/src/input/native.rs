@@ -1,7 +1,7 @@
 use super::{
     Access, Editor,
     document::{Document, Replacement},
-    layout::Mask,
+    layout::Drawn,
 };
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window};
 use std::ops::Range;
@@ -36,7 +36,7 @@ impl EntityInputHandler for Editor {
         *adjusted = Some(self.document.utf16(bytes.clone()));
         let text = &self.document.text()[bytes];
         Some(if self.is_masked() {
-            Mask::units(text)
+            Drawn::units(text)
         } else {
             text.to_owned()
         })

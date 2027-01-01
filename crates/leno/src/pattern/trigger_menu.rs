@@ -112,6 +112,11 @@ impl<K: Clone + PartialEq> TriggerMenu<K> {
         self.trigger.active()
     }
 
+    /// Whether the last [`Input::Text`] said the same.
+    pub fn is_at(&self, text: &str, caret: Option<usize>) -> bool {
+        self.text == text && self.caret == caret
+    }
+
     /// The rows that match the query, best first. None while the list is closed.
     pub fn shown<'a>(&self, rows: &[Row<'a, K>]) -> Filtered<'a, K> {
         match self.active() {

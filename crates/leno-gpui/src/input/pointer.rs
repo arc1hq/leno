@@ -33,11 +33,19 @@ impl Editor {
             scroll: None,
         });
         let masked = self.is_masked();
+        let token = self
+            .layout
+            .as_ref()
+            .and_then(|layout| layout.token_at(event.position));
         self.edit(window, cx, |doc| {
             doc.commit();
             match event.click_count {
                 0 | 1 => doc.move_to(caret.index, event.modifiers.shift),
                 2 if !masked => {
+                    if let Some(token) = token {
+                        doc.select(token);
+                        return;
+                    }
                     // The index past a wrapped row belongs to the word on the next row.
                     let inside = caret.index.saturating_sub(usize::from(caret.upstream));
                     doc.select(doc.word_at(doc.snap(inside)));

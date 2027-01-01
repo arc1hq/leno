@@ -1,7 +1,12 @@
 //! Text editing. Keep an [`Entity<Editor>`] in each view, subscribe to
 //! [`Event`] and build the field against the same entity on every render.
 //! [`Editor::multiline`] wraps and scrolls its text. [`Editor::new`] stays on one line.
+//!
+//! An editor also holds people, files or tags as tokens that select, move, delete
+//! and copy as one piece. Give [`Input::tokens`] their look, and read and write
+//! them with [`Editor::value`], [`Editor::set_value`] and [`Editor::replace`].
 
+mod clipboard;
 mod document;
 mod keyboard;
 mod layout;
@@ -10,12 +15,16 @@ mod pointer;
 
 use document::{Document, Mode, Replacement};
 use gpui::{
-    App, Context, Div, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Hsla,
-    KeyDownEvent, MouseButton, Pixels, Role, SharedString, Stateful, Task, Window, div, prelude::*,
-    px,
+    App, Bounds, Context, Div, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+    Hsla, KeyDownEvent, MouseButton, Pixels, Role, SharedString, Stateful, Task, WeakEntity,
+    Window, div, prelude::*, px,
 };
-use layout::{Caret, Layout, Look, Mask};
-use std::{rc::Rc, time::Duration};
+pub use layout::TokenFace;
+use layout::{Caret, Drawn, Faces, Layout, Look};
+pub use leno::behavior::token_text::{Token, TokenText};
+use std::{ops::Range, rc::Rc, time::Duration};
+
+use crate::{held::released, trigger_menu::TriggerMenu};
 
 /// Changes fire only when the committed text changes. Read it from [`Editor::text`].
 /// Enter submits a single line. A multiline editor submits on Ctrl+Enter or, on macOS, Cmd+Enter.
@@ -38,6 +47,23 @@ enum Access {
 struct Display {
     masked: bool,
     centered: bool,
+    /// Whether tokens have a look, and a paste may bring some.
+    tokens: bool,
+}
+
+/// What the last edit came from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    User,
+    /// The app, or undo.
+    Other,
+}
+
+/// What submits a multiline editor.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Submit {
+    Chord,
+    Return,
 }
 
 type Filter = Rc<dyn Fn(&str) -> bool>;
@@ -59,6 +85,10 @@ pub struct Editor {
     drag: Option<pointer::Drag>,
     caret_visible: bool,
     blink: Option<Task<()>>,
+    source: Source,
+    submit: Submit,
+    /// The list that opens at the caret of this editor.
+    menu: Option<WeakEntity<TriggerMenu>>,
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -72,16 +102,21 @@ impl Focusable for Editor {
 impl Editor {
     /// Create this entity once with `cx.new(|cx| Editor::new(text, window, cx))`.
     pub fn new(text: impl AsRef<str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_mode(text.as_ref(), Mode::SingleLine, window, cx)
+        Self::with_mode(&text.as_ref().into(), Mode::SingleLine, window, cx)
     }
 
     /// An editor whose value keeps line breaks, normalized to `\n`. Text wraps at the
     /// width of the built [`Input`] and scrolls vertically within its height.
     pub fn multiline(text: impl AsRef<str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_mode(text.as_ref(), Mode::Multiline, window, cx)
+        Self::with_mode(&text.as_ref().into(), Mode::Multiline, window, cx)
     }
 
-    fn with_mode(text: &str, mode: Mode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn with_mode(
+        text: &TokenText,
+        mode: Mode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
         cx.on_focus(&focus, window, |this, _, cx| {
             this.reset_caret(cx);
@@ -112,12 +147,39 @@ impl Editor {
             drag: None,
             caret_visible: true,
             blink: None,
+            source: Source::User,
+            submit: Submit::Chord,
+            menu: None,
         }
     }
 
-    /// The last committed value. IME preedit is visible in the field only.
+    /// The last committed value. IME preedit is visible in the field only. Each
+    /// token is one U+FFFC object character in it.
     pub fn text(&self) -> &str {
         self.document.committed()
+    }
+
+    /// The last committed text with its tokens.
+    pub fn value(&self) -> TokenText {
+        self.document.value()
+    }
+
+    /// The selected bytes of the visible text. Empty at the caret.
+    pub fn selection(&self) -> Range<usize> {
+        self.document.selection()
+    }
+
+    /// Where the caret would stand before this byte of the visible text, in
+    /// window coordinates. `None` before the first paint and while that line is
+    /// scrolled out of view.
+    pub fn bounds_at(&self, index: usize) -> Option<Bounds<Pixels>> {
+        let layout = self.layout.as_ref()?;
+        let index = self.document.snap(index);
+        let at = layout.fragments(&(index..index), false).next()?;
+        let view = layout.viewport;
+        let middle = at.center();
+        let seen = middle.y >= view.top() && middle.y <= view.bottom();
+        (seen && at.right() >= view.left() && at.left() <= view.right()).then_some(at)
     }
 
     pub fn is_composing(&self) -> bool {
@@ -145,6 +207,47 @@ impl Editor {
         self.replace_text_in_range(None, text, window, cx);
     }
 
+    /// Replace bytes of the text from application state, as one undo step. The caret
+    /// goes after it. A composition is dropped, and a token that the range touches
+    /// goes as a whole.
+    pub fn replace(
+        &mut self,
+        range: Range<usize>,
+        with: impl Into<TokenText>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let with = with.into();
+        self.edit(window, cx, |doc| {
+            doc.cancel();
+            let end = doc.snap(range.end);
+            let range = doc.snap(range.start).min(end)..end;
+            doc.splice(Some(range), &with, Replacement::Commit);
+        });
+        self.source = Source::Other;
+    }
+
+    /// Let plain Enter submit a multiline editor. Shift+Enter still breaks the line.
+    pub fn set_return_submits(&mut self, submits: bool) {
+        self.submit = if submits {
+            Submit::Return
+        } else {
+            Submit::Chord
+        };
+    }
+
+    pub(crate) fn is_by_user(&self) -> bool {
+        self.source == Source::User
+    }
+
+    pub(crate) fn attach(&mut self, menu: WeakEntity<TriggerMenu>) {
+        self.menu = Some(menu);
+    }
+
+    pub(crate) fn menu(&self) -> Option<&WeakEntity<TriggerMenu>> {
+        self.menu.as_ref()
+    }
+
     /// Select the whole value, for typing to replace it.
     pub fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.edit(window, cx, |doc| doc.select(0..doc.text().len()));
@@ -152,6 +255,17 @@ impl Editor {
 
     /// Replace the value from application state and start a new undo history.
     pub fn set_text(&mut self, text: impl AsRef<str>, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_value(text.as_ref(), window, cx);
+    }
+
+    /// [`Self::set_text`] for text with tokens.
+    pub fn set_value(
+        &mut self,
+        value: impl Into<TokenText>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let value = value.into();
         if !self.focus.is_focused(window)
             && let Some(layout) = &mut self.layout
         {
@@ -159,8 +273,9 @@ impl Editor {
         }
         let filter = self.filter.take();
         self.edit(window, cx, |doc| {
-            *doc = Document::new(text.as_ref(), doc.mode());
+            *doc = Document::new(&value, doc.mode());
         });
+        self.source = Source::Other;
         self.filter = filter;
     }
 
@@ -215,23 +330,24 @@ impl Editor {
     }
 
     fn edit(&mut self, window: &Window, cx: &mut Context<Self>, apply: impl FnOnce(&mut Document)) {
-        let old = self.document.committed().clone();
+        let old = self.document.snapshot();
         let composing = self.is_composing();
         let before = self.filter.is_some().then(|| self.document.clone());
         apply(&mut self.document);
         if let Some(mut before) = before
             && let Some(accepts) = &self.filter
             && !self.is_composing()
-            && self.document.committed() != &old
+            && !self.document.holds(&old)
             && !accepts(self.document.committed())
         {
             before.cancel();
             self.document = before;
         }
+        self.source = Source::User;
         self.goal = None;
         self.upstream = false;
         self.reveal = true;
-        let changed = self.document.committed() != &old;
+        let changed = !self.document.holds(&old);
         if changed {
             cx.emit(Event::Change);
         }
@@ -313,6 +429,7 @@ pub struct Input {
     disabled: bool,
     read_only: bool,
     display: Display,
+    faces: Option<Faces>,
     on_key: Option<KeyHandler>,
 }
 
@@ -330,6 +447,7 @@ impl Input {
             disabled: false,
             read_only: false,
             display: Display::default(),
+            faces: None,
             on_key: None,
         }
     }
@@ -386,6 +504,14 @@ impl Input {
         self
     }
 
+    /// Draw each token as a box with its label, and take tokens from a paste.
+    /// Without this a token reads as its label in the text.
+    pub fn tokens(mut self, face: impl Fn(&Token) -> TokenFace + 'static) -> Self {
+        self.faces = Some(Rc::new(face));
+        self.display.tokens = true;
+        self
+    }
+
     /// See each key before the editor, except while composing. Return `true` to
     /// keep it from the editor and from the elements around the field.
     pub fn on_key(
@@ -419,7 +545,9 @@ impl Input {
         let multiline = state.document.is_multiline();
         let value = state.document.committed();
         let (single, value) = if state.is_masked() {
-            (Role::PasswordInput, Mask::new(value).into_text())
+            (Role::PasswordInput, Drawn::masked(value).into_text())
+        } else if state.document.tokens().next().is_some() {
+            (Role::TextInput, state.value().label().into())
         } else {
             (Role::TextInput, value.clone())
         };
@@ -451,6 +579,7 @@ impl Input {
                     hint: self.hint,
                     placeholder: self.placeholder,
                     selection: self.selection,
+                    faces: self.faces,
                 },
             ));
         if self.disabled {
@@ -459,7 +588,8 @@ impl Input {
         let pointer = editor.clone();
         let keyboard = editor.clone();
         let on_key = self.on_key;
-        surface
+        let menu = state.menu.as_ref().and_then(WeakEntity::upgrade);
+        let surface = surface
             .track_focus(&state.focus)
             .tab_stop(true)
             .cursor_text()
@@ -481,7 +611,16 @@ impl Input {
                         return;
                     }
                 }
+                if TriggerMenu::key(&keyboard, event, window, cx) {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
                 keyboard.update(cx, |this, cx| this.key_down(event, window, cx));
-            })
+            });
+        match menu {
+            Some(menu) => menu.read(cx).describe(released(surface)),
+            None => surface,
+        }
     }
 }

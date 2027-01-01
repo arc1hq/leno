@@ -1,12 +1,46 @@
 use gpui::SharedString;
-use std::{collections::VecDeque, ops::Range};
+use leno::behavior::token_text::{OBJECT, Token, TokenText};
+use std::{collections::VecDeque, ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation;
 
 #[derive(Clone, Default)]
-struct Snapshot {
+pub(super) struct Snapshot {
+    /// Holds one [`OBJECT`] for each token.
     text: SharedString,
+    tokens: Rc<[Token]>,
     anchor: usize,
     head: usize,
+}
+
+impl Snapshot {
+    fn holds_same(&self, other: &Self) -> bool {
+        self.text == other.text && self.tokens == other.tokens
+    }
+
+    fn tokens_before(&self, byte: usize) -> usize {
+        self.text[..byte].matches(OBJECT).count()
+    }
+
+    fn bytes(&self) -> usize {
+        let tokens = self.tokens.iter();
+        let held = tokens.map(|token| token.kind.len() + token.value.len() + token.label.len());
+        self.text.len() + held.sum::<usize>()
+    }
+
+    /// The text and tokens of a range on character boundaries.
+    fn slice(&self, range: Range<usize>) -> TokenText {
+        let mut tokens = self.tokens.iter().skip(self.tokens_before(range.start));
+        let mut value = TokenText::new();
+        for (at, text) in self.text[range].split(OBJECT).enumerate() {
+            if at > 0
+                && let Some(token) = tokens.next()
+            {
+                value.push_token(token.clone());
+            }
+            value.push_text(text);
+        }
+        value
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -40,7 +74,8 @@ pub(super) enum Distance {
 }
 
 impl Mode {
-    fn normalize(self, text: &str) -> SharedString {
+    /// Line breaks as this mode keeps them.
+    fn normalize(self, text: &str) -> String {
         match self {
             Self::SingleLine => text
                 .replace("\r\n", " ")
@@ -49,7 +84,6 @@ impl Mode {
                 .replace("\r\n", "\n")
                 .replace(['\r', '\u{2028}', '\u{2029}'], "\n"),
         }
-        .into()
     }
 }
 
@@ -78,14 +112,15 @@ fn bytes(text: &str, utf16: Range<usize>) -> Range<usize> {
 }
 
 impl Document {
-    pub fn new(text: &str, mode: Mode) -> Self {
-        let text = mode.normalize(text);
+    pub fn new(value: &TokenText, mode: Mode) -> Self {
+        let text = mode.normalize(value.text());
         Self {
             mode,
             value: Snapshot {
                 anchor: text.len(),
                 head: text.len(),
-                text,
+                text: text.into(),
+                tokens: value.tokens().map(|(_, token)| token.clone()).collect(),
             },
             ..Self::default()
         }
@@ -99,10 +134,40 @@ impl Document {
         self.mode == Mode::Multiline
     }
 
-    pub fn committed(&self) -> &SharedString {
+    fn saved(&self) -> &Snapshot {
         self.composition
             .as_ref()
-            .map_or(&self.value.text, |(saved, _)| &saved.text)
+            .map_or(&self.value, |(saved, _)| saved)
+    }
+
+    pub fn committed(&self) -> &SharedString {
+        &self.saved().text
+    }
+
+    /// The committed text with its tokens.
+    pub fn value(&self) -> TokenText {
+        let saved = self.saved();
+        saved.slice(0..saved.text.len())
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        self.saved().clone()
+    }
+
+    /// Whether the committed text and tokens are still those of `snapshot`.
+    pub fn holds(&self, snapshot: &Snapshot) -> bool {
+        self.saved().holds_same(snapshot)
+    }
+
+    /// The tokens in the visible text, each with the byte it starts at.
+    pub fn tokens(&self) -> impl Iterator<Item = (usize, &Token)> {
+        let places = self.text().match_indices(OBJECT).map(|(at, _)| at);
+        places.zip(self.value.tokens.iter())
+    }
+
+    /// The text and tokens of the selection.
+    pub fn selected(&self) -> TokenText {
+        self.value.slice(self.selection())
     }
 
     pub fn text(&self) -> &SharedString {
@@ -168,14 +233,25 @@ impl Document {
     pub fn target(&self, forward: bool, distance: Distance) -> usize {
         let text = self.text();
         let head = self.head();
-        let mut words = text.unicode_word_indices();
+        // A token is a word of its own.
+        let tokens = || text.match_indices(OBJECT);
+        let words = || text.unicode_word_indices();
         match (distance, forward) {
             (Distance::Line | Distance::Document, true) => text.len(),
             (Distance::Line | Distance::Document, false) => 0,
-            (Distance::Word, true) => words
-                .find_map(|(i, word)| (i + word.len() > head).then_some(i + word.len()))
-                .unwrap_or(text.len()),
-            (Distance::Word, false) => words.rev().find(|(i, _)| *i < head).map_or(0, |w| w.0),
+            (Distance::Word, true) => {
+                let end = |(i, word): (usize, &str)| Some(i + word.len()).filter(|end| *end > head);
+                let ends = [words().find_map(end), tokens().find_map(end)];
+                ends.into_iter().flatten().min().unwrap_or(text.len())
+            }
+            (Distance::Word, false) => {
+                let start = |(i, _): (usize, &str)| Some(i).filter(|start| *start < head);
+                let starts = [
+                    words().rev().find_map(start),
+                    tokens().rev().find_map(start),
+                ];
+                starts.into_iter().flatten().max().unwrap_or(0)
+            }
             (Distance::Character, true) => text
                 .grapheme_indices(true)
                 .find(|(i, _)| *i > head)
@@ -188,7 +264,17 @@ impl Document {
         }
     }
 
+    /// Replace with plain text. An [`OBJECT`] in it would stand for no token.
     pub fn replace(&mut self, range: Option<Range<usize>>, input: &str, replacement: Replacement) {
+        self.splice(range, &TokenText::from(input), replacement);
+    }
+
+    pub fn splice(
+        &mut self,
+        range: Option<Range<usize>>,
+        input: &TokenText,
+        replacement: Replacement,
+    ) {
         let range = range
             .or_else(|| self.marked())
             .unwrap_or_else(|| self.selection());
@@ -196,7 +282,13 @@ impl Document {
             .composition
             .take()
             .map_or_else(|| self.value.clone(), |(saved, _)| saved);
-        let inserted = self.mode.normalize(input);
+        let inserted = self.mode.normalize(input.text());
+        let covered = self.value.tokens_before(range.start)..self.value.tokens_before(range.end);
+        if !covered.is_empty() || input.tokens().next().is_some() {
+            let mut tokens = self.value.tokens.to_vec();
+            tokens.splice(covered, input.tokens().map(|(_, token)| token.clone()));
+            self.value.tokens = tokens.into();
+        }
         let mut text = self.text().to_string();
         text.replace_range(range.clone(), &inserted);
         self.value.text = text.into();
@@ -231,19 +323,15 @@ impl Document {
     fn record(&mut self, previous: Snapshot) {
         const MAX_EDITS: usize = 100;
         const MAX_BYTES: usize = 2 * 1024 * 1024;
-        if previous.text == self.value.text {
+        if previous.holds_same(&self.value) {
             return;
         }
         self.redo.clear();
         self.undo.push_back(previous);
-        let mut bytes = self
-            .undo
-            .iter()
-            .map(|entry| entry.text.len())
-            .sum::<usize>();
+        let mut bytes = self.undo.iter().map(Snapshot::bytes).sum::<usize>();
         while self.undo.len() > 1 && (self.undo.len() > MAX_EDITS || bytes > MAX_BYTES) {
             if let Some(entry) = self.undo.pop_front() {
-                bytes -= entry.text.len();
+                bytes -= entry.bytes();
             }
         }
     }
