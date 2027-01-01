@@ -692,7 +692,7 @@ pub fn list<S: 'static>(
 ) -> El {
     let options = Rc::new(options);
     model.take(&options);
-    let (out, keys) = (host.model.clone(), host.model.clone());
+    let out = host.model.clone();
     let mut list = element
         .key(options.id.as_str())
         .role("list")
@@ -709,8 +709,7 @@ pub fn list<S: 'static>(
             } else {
                 tx.live_only();
             }
-        })
-        .chain_on_key(move |s: &mut S, event, tx| keys(s).key(event, tx));
+        });
     for (at, item) in options.items.iter().enumerate() {
         let id = row_key(&options.id, &item.key);
         let slot = model.slot(&item.key);
@@ -781,6 +780,7 @@ fn frame<S: 'static>(
     }
     let current = model.current.borrow().as_ref() == Some(&item.key);
     let (focus, drag, wheel, press) = (host.clone(), host.clone(), host.clone(), host.clone());
+    let keys = host.model.clone();
     let (on, dragged, over, key) = (
         item.key.clone(),
         item.key.clone(),
@@ -793,6 +793,9 @@ fn frame<S: 'static>(
         .on_focus_change(move |s: &mut S, inside, _| {
             (focus.model)(s).focus_changed(&on, None, inside);
         })
+        // Having the keys here makes a press on the button that shows the actions
+        // focus the row on the way down. A browser takes no focus on the way up.
+        .on_key(move |s: &mut S, event, tx| keys(s).key(event, tx))
         .touch_drag_axis(true)
         .claims_drag_axis(true)
         .on_drag(move |s: &mut S, event: &mut Drag, tx| dragging(&drag, s, &dragged, event, tx))
