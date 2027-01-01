@@ -9,3 +9,4 @@ mod support;
 mod table;
 mod toolbar;
 mod tree;
+mod week_view;

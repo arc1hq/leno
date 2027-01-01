@@ -238,6 +238,27 @@ pub struct Table {
     pub cell: Text,
 }
 
+/// Days on a panel `inset` from the edge, below their headings. `hour` is the
+/// height of an hour and `day` the least width of a day. `gutter` holds the
+/// times. No event is lower than `event`, which is also the height of one that
+/// takes whole days. `gap` separates events, and `now` is the dot of the current
+/// time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Week {
+    pub inset: f32,
+    pub header: f32,
+    pub gutter: f32,
+    pub hour: f32,
+    pub day: f32,
+    pub event: f32,
+    pub padding: f32,
+    pub gap: f32,
+    pub now: f32,
+    pub heading: Text,
+    pub title: Text,
+    pub time: Text,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -269,6 +290,7 @@ pub struct Metrics {
     pub divider: Divider,
     pub tree: Tree,
     pub table: Table,
+    pub week: Week,
 }
 
 const REGULAR: Size = Size {
@@ -516,6 +538,20 @@ pub const METRICS: Metrics = Metrics {
         padding: 12.0,
         heading: CAPTION,
         cell: TYPE.input,
+    },
+    week: Week {
+        inset: 4.0,
+        header: 32.0,
+        gutter: 56.0,
+        hour: 48.0,
+        day: 96.0,
+        event: 20.0,
+        padding: 6.0,
+        gap: 1.0,
+        now: 7.0,
+        heading: CAPTION,
+        title: CAPTION,
+        time: TYPE.caption,
     },
 };
 

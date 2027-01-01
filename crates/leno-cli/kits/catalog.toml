@@ -402,6 +402,25 @@ keys = [
 ]
 
 [[component]]
+name = "week-view"
+title = "Week View"
+category = "Display"
+icon = "calendar-dots"
+description = "Plan events on the days of a week, with the pointer or the keyboard."
+keys = [
+  ["↑ / ↓ / ← / →", "Go to the next event in that direction"],
+  ["Home / End", "Go to the first or last event"],
+  ["Enter", "Open the event"],
+  ["Space", "Pick up the event, and drop it again"],
+  ["↑ / ↓ / ← / → after Space", "Move the event by a step or a day"],
+  ["Shift+↑ / Shift+↓ after Space", "Change how long the event is"],
+  ["Esc", "Put the event back"],
+  ["N", "Add an event, which the arrows place and Enter drops"],
+  ["Delete / Backspace", "Remove the event"],
+  ["Page Up / Page Down", "Scroll the hours"],
+]
+
+[[component]]
 name = "accordion"
 title = "Accordion"
 category = "Layout"
