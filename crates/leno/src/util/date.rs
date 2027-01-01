@@ -196,6 +196,18 @@ impl Date {
         self.add_days(6 - self.into_week(first))
     }
 
+    /// The ISO 8601 number of its week, from 1 to 53. Such a week starts on Monday
+    /// and belongs to the year that has its Thursday.
+    pub fn iso_week(self) -> u8 {
+        let thursday = self.start_of_week(Weekday::Monday).add_days(3);
+        let first = Date {
+            month: 1,
+            day: 1,
+            ..thursday
+        };
+        u8::try_from(first.days_until(thursday) / 7 + 1).unwrap_or(53)
+    }
+
     /// The nearest day that is not before `min` or after `max`.
     #[must_use]
     pub fn within(self, min: Option<Date>, max: Option<Date>) -> Date {

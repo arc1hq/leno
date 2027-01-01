@@ -10,7 +10,7 @@ use crate::behavior::choice::{self, Choice};
 use crate::behavior::grid::{KeyEvent, Nav, Way};
 use crate::util::date::{Date, DateRange, Month, Weekday, Weeks};
 
-pub use view::{Access, Day, Mark, MonthOption};
+pub use view::{Access, Day, Mark, MonthOption, week_number};
 
 /// What is selected. The variant is also the mode.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -194,11 +194,14 @@ pub enum Change<'a> {
 
 /// What an input did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is its own answer")]
 pub struct Outcome {
     /// The calendar used the input. Let other keys through when it did not.
     pub handled: bool,
     /// [`Calendar::value`] is new. Tell the app.
     pub changed: bool,
+    /// A range has its first end. The next press is the other one.
+    pub started: bool,
     /// A day or a whole range was picked, maybe the one that already was. A
     /// popup can close.
     pub picked: bool,
@@ -467,6 +470,7 @@ impl Calendar {
         let Some(start) = self.start else {
             self.start = Some(date);
             self.hover = None;
+            outcome.started = true;
             return;
         };
         let range = DateRange::new(start, date);

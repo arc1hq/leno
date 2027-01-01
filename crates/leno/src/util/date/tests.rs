@@ -243,3 +243,14 @@ fn a_heading_names_one_or_several_months() {
         "December 2026 – January 2027"
     );
 }
+
+#[test]
+fn iso_weeks_belong_to_the_year_of_their_thursday() {
+    let week = |text: &str| text.parse::<Date>().unwrap().iso_week();
+    assert_eq!(week("2026-10-16"), 42);
+    assert_eq!((week("2026-01-01"), week("2025-12-29")), (1, 1));
+    assert_eq!((week("2027-01-01"), week("2027-01-03")), (53, 53));
+    assert_eq!(week("2027-01-04"), 1);
+    assert_eq!((Date::MIN.iso_week(), Date::MAX.iso_week()), (1, 52));
+    assert_eq!(ENGLISH.week(42), "Week 42");
+}
