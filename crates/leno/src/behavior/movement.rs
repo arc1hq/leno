@@ -418,6 +418,12 @@ impl<K: Clone + PartialEq> Movement<K> {
         true
     }
 
+    /// The content under the pointer moved by `by`, such as a view that pans
+    /// during the drag. Call [`snap`](Self::snap) or [`update`](Self::update) next.
+    pub fn shift(&mut self, by: Point) {
+        self.origin = std::array::from_fn(|i| self.origin[i] + by[i]);
+    }
+
     /// Whether items are held, even before they moved.
     pub fn active(&self) -> bool {
         !self.keys.is_empty()

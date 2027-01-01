@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 use gpui::{
     Context, Entity, Focusable, KeyUpEvent, Keystroke, Modifiers, MouseButton, Render, ScrollDelta,
@@ -10,6 +10,7 @@ use gpui::{
 use leno::Side;
 use leno_gpui::{
     canvas::{Canvas, Change, End, Handler, Item, Joins, Limits, Mode, Options, Port, Zoom},
+    choices::{self, Status},
     input::{Editor, Input},
 };
 
@@ -21,6 +22,7 @@ struct Board {
     options: Options,
     accept: bool,
     outer_keys: Vec<String>,
+    pressed: usize,
 }
 
 impl Board {
@@ -44,6 +46,7 @@ impl Board {
             options: Options::default(),
             accept: true,
             outer_keys: vec![],
+            pressed: 0,
         }
     }
 
@@ -96,7 +99,12 @@ impl Render for Board {
                         .build(&self.editor, window, cx)
                         .h(px(20.))
                 });
-                let content = div().size_full().children(field);
+                let button = (item.key == "b").then(|| {
+                    let count = cx.listener(|this, _, _, _| this.pressed += 1);
+                    let button = div().id("button").size(px(20.));
+                    choices::button(button, Status::Enabled, count)
+                });
+                let content = div().size_full().children(field).children(button);
                 canvas.item(item, content, &send, window, cx)
             })
             .collect();
@@ -217,6 +225,88 @@ fn a_field_in_an_item_keeps_its_press_and_keys(cx: &mut TestAppContext) {
     assert_eq!(selection(&view, cx), ["c"]);
     keys(cx, "f2");
     assert!(cx.update(|window, cx| editor.focus_handle(cx).is_focused(window)));
+}
+
+#[gpui::test]
+fn a_button_in_an_item_keeps_its_press(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let pressed = |cx: Cx| read(&view, cx, |v| (v.pressed, v.items[1].rect[0]));
+    drag(cx, [205., 25.], [205., 25.]);
+    assert_eq!(pressed(cx), (1, 200.));
+    drag(cx, [205., 25.], [260., 90.]);
+    assert_eq!(pressed(cx), (1, 200.));
+    assert!(!read(&view, cx, |v| v.canvas.view().is_pressed()));
+    // Beside the button, the item moves as ever, and the button stays usable.
+    drag(cx, [250., 50.], [260., 50.]);
+    assert_eq!(pressed(cx), (1, 210.));
+    drag(cx, [215., 25.], [215., 25.]);
+    assert_eq!(pressed(cx), (2, 210.));
+    // The middle button pans over anything.
+    let at = point(px(215.), px(25.));
+    cx.simulate_mouse_down(at, MouseButton::Middle, Modifiers::default());
+    assert!(read(&view, cx, |v| v.canvas.view().is_pressed()));
+    cx.simulate_mouse_up(at, MouseButton::Middle, Modifiers::default());
+}
+
+#[gpui::test]
+fn an_item_covers_the_controls_behind_it(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    view.update(cx, |v, cx| {
+        v.items
+            .push(Item::new("top", "Top", [190., 10., 100., 60.]));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    drag(cx, [205., 25.], [205., 25.]);
+    assert_eq!(read(&view, cx, |v| v.pressed), 0);
+    assert_eq!(selection(&view, cx), ["top"]);
+    drag(cx, [205., 25.], [205., 125.]);
+    assert_eq!(read(&view, cx, |v| v.items[4].rect[1]), 110.);
+    drag(cx, [205., 25.], [205., 25.]);
+    assert_eq!(read(&view, cx, |v| v.pressed), 1);
+}
+
+fn offset(view: &Entity<Board>, cx: Cx) -> [f32; 2] {
+    read(view, cx, |v| v.canvas.view().transform().offset)
+}
+
+#[gpui::test]
+fn the_view_follows_a_nudge_only_when_it_is_accepted(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    focus(&view, cx);
+    view.update(cx, |v, _| v.accept = false);
+    keys(cx, "shift-alt-left shift-alt-left shift-alt-left");
+    assert_eq!(offset(&view, cx), [0., 0.]);
+    view.update(cx, |v, _| v.accept = true);
+    keys(cx, "shift-alt-left shift-alt-left shift-alt-left");
+    assert_eq!(read(&view, cx, |v| v.items[0].rect[0]), -10.);
+    let shown = cx.debug_bounds("canvas:a").unwrap().origin.x;
+    assert_eq!(shown, px(32.), "after the last key too");
+}
+
+#[gpui::test]
+fn an_item_held_at_an_edge_pulls_the_view_while_it_rests(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let tick = |cx: Cx| {
+        cx.executor().advance_clock(Duration::from_secs(1) / 60);
+        cx.update(Window::simulate_next_frame);
+        cx.run_until_parked();
+    };
+    down(cx, 70., 50.);
+    slide(cx, 250., 50., Modifiers::alt());
+    tick(cx);
+    assert_eq!(offset(&view, cx), [0., 0.]);
+    slide(cx, 600., 50., Modifiers::alt());
+    tick(cx);
+    tick(cx);
+    let [x, y] = offset(&view, cx);
+    assert!((x + 36.).abs() < 0.1 && y == 0., "{x}, {y}");
+    assert_eq!(cx.debug_bounds("canvas:a").unwrap().origin.x, px(550.));
+    up(cx, 600., 50.);
+    let moved = read(&view, cx, |v| v.items[0].rect[0]);
+    assert!((moved - 586.).abs() < 1.1, "{moved}");
+    tick(cx);
+    assert_eq!(offset(&view, cx), [x, y]);
 }
 
 #[gpui::test]

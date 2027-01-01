@@ -217,17 +217,17 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         let by = self.stride(&movers, arrow, large);
         self.movement.push(by);
         if self.drop(items, reply) {
-            self.follow(by, items, reply);
+            // The host may refuse, and then the view stays.
+            self.chase = self.current.clone().map(|key| (key, Some(self.spot)));
         }
         true
     }
 
-    /// Keep what moved by `by` in view.
-    fn follow(&mut self, [dx, dy]: Point, items: &[Item<K>], reply: &mut Reply<K>) {
+    /// Keep what a mode changes in view.
+    fn follow(&mut self, items: &[Item<K>], reply: &mut Reply<K>) {
         let current = self.current.as_ref();
         if let Some(item) = items.iter().find(|item| Some(&item.key) == current) {
-            let [x, y, w, h] = self.rect(item);
-            self.reveal([x + dx, y + dy, w, h], reply);
+            self.reveal(self.rect(item), reply);
         }
     }
 
@@ -326,6 +326,8 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         match key {
             Key::Escape => {
                 self.stop();
+                // The view went along, and the item is back where it was.
+                self.follow(items, reply);
                 reply.say = Some("Cancelled.".to_owned());
                 true
             }
@@ -370,7 +372,7 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         let movers = self.movers(self.subject(), items);
         let by = self.stride(&movers, arrow, large);
         self.movement.push(by);
-        self.follow([0.0; 2], items, reply);
+        self.follow(items, reply);
         let first = movers.first().and_then(|mover| {
             let [dx, dy] = self.movement.offset(&mover.key)?;
             Some([mover.position[0] + dx, mover.position[1] + dy])
@@ -381,7 +383,7 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
     fn stretch(&mut self, arrow: Arrow, large: bool, items: &[Item<K>], reply: &mut Reply<K>) {
         let by = Grid::nudge(self.options.grid, arrow, large);
         self.resize.push(by);
-        self.follow([0.0; 2], items, reply);
+        self.follow(items, reply);
         reply.say = self.resize.draft().map(|draft| {
             let [_, _, w, h] = draft.rect;
             format!("{} by {}", spoken(w), spoken(h))
@@ -412,6 +414,8 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
             }
         };
         self.mode = None;
+        // A refused item goes back, maybe to where the view was before.
+        self.chase = self.current.clone().map(|key| (key, None));
         if !changed {
             reply.say = Some("Nothing changed.".to_owned());
         }

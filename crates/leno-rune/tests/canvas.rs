@@ -204,6 +204,71 @@ fn controls_in_an_item_keep_their_presses_and_keys() {
     assert_eq!(at(&rt, 1)[0], 200.0);
 }
 
+fn offset(rt: &Runtime<Board>) -> [f32; 2] {
+    rt.state.canvas.view().transform().offset
+}
+
+#[test]
+fn a_button_in_an_item_keeps_a_press_that_slides_off() {
+    let mut rt = open();
+    let [x, y, ..] = rect(&rt, "button").map(|n| n + 5.0);
+    drag(&mut rt, [x, y], [x + 60.0, y + 70.0]);
+    assert_eq!(at(&rt, 1)[0], 200.0);
+    assert!(!rt.state.canvas.view().is_pressed());
+}
+
+#[test]
+fn the_view_follows_a_nudge_only_when_it_is_accepted() {
+    let mut rt = open();
+    tab(&mut rt);
+    let far = Mods {
+        shift: true,
+        ..Mods::ALT
+    };
+    rt.state.accept = false;
+    for _ in 0..3 {
+        chord(&mut rt, Key::Left, far);
+    }
+    assert_eq!(offset(&rt), [0.0, 0.0]);
+    rt.state.accept = true;
+    for _ in 0..3 {
+        chord(&mut rt, Key::Left, far);
+    }
+    rt.frame(0.0);
+    assert_eq!(at(&rt, 0)[0], -10.0);
+    let shown = rect(&rt, "board-item-a")[0];
+    assert!(
+        (shown - 32.0).abs() < 0.1,
+        "after the last key too: {shown}"
+    );
+}
+
+#[test]
+fn an_item_held_at_an_edge_pulls_the_view_while_it_rests() {
+    let mut rt = open();
+    down(&mut rt, 70.0, 50.0);
+    hold(&mut rt, Mods::ALT);
+    slide(&mut rt, 250.0, 50.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(offset(&rt), [0.0, 0.0]);
+    slide(&mut rt, 600.0, 50.0);
+    let before = offset(&rt)[0];
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let [x, y] = offset(&rt);
+    assert!((x - before + 36.0).abs() < 0.1 && y == 0.0, "{before} {x}");
+    up(&mut rt, 600.0, 50.0);
+    hold(&mut rt, Mods::NONE);
+    let [x, _] = offset(&rt);
+    assert!(
+        (at(&rt, 0)[0] - (550.0 - x)).abs() < 1.1,
+        "{}",
+        at(&rt, 0)[0]
+    );
+    rt.frame(1.0 / 60.0);
+    assert_eq!(offset(&rt), [x, y]);
+}
+
 #[test]
 fn keys_select_move_resize_and_link() {
     let mut rt = open();

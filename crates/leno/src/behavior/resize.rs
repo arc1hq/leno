@@ -520,6 +520,14 @@ impl<K: Clone + PartialEq> Resize<K> {
         }
     }
 
+    /// The content under the pointer moved by `by`, such as a view that pans
+    /// during the drag. Call [`update`](Self::update) next.
+    pub fn shift(&mut self, by: Point) {
+        if let Some(press) = &mut self.press {
+            press.origin = std::array::from_fn(|i| press.origin[i] + by[i]);
+        }
+    }
+
     /// Whether a box is held, even before it changed.
     pub fn active(&self) -> bool {
         self.press.is_some()

@@ -87,6 +87,17 @@ impl<K: Clone + Eq + Hash> Lasso<K> {
         self.session.as_ref()?.draft.as_ref()
     }
 
+    /// The items moved by `by`, such as in a view that pans during the drag. The
+    /// lasso keeps its start on them. Send [`Input::Move`] next.
+    pub fn shift(&mut self, [dx, dy]: Point) {
+        if let Some(session) = &mut self.session {
+            session.start = [session.start[0] + dx, session.start[1] + dy];
+            for (_, rect) in &mut session.items {
+                *rect = [rect[0] + dx, rect[1] + dy, rect[2], rect[3]];
+            }
+        }
+    }
+
     pub fn touches(&self, key: &K) -> bool {
         self.draft().is_some_and(|draft| draft.keys.contains(key))
     }

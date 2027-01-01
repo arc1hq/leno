@@ -510,6 +510,156 @@ fn alt_arrows_nudge_at_once_and_shift_goes_further() {
 }
 
 #[test]
+fn the_view_follows_a_nudge_once_the_host_took_it() {
+    let mut items = board();
+    let mut canvas = open(&items);
+    canvas.select(["a"]);
+    // The item leaves through the left edge.
+    let left = Key::Arrow(Arrow::Left);
+    let both = Modifiers { shift: true, ..ALT };
+    let rest = canvas.transform();
+    for _ in 0..3 {
+        let reply = key(&mut canvas, &items, left, both);
+        assert!(matches!(reply.changes.as_slice(), [Change::Move(_)]));
+        assert!(!canvas.follows(&items));
+    }
+    assert_eq!(canvas.transform(), rest);
+
+    key(&mut canvas, &items, left, both);
+    items[0].rect[0] = -10.0;
+    assert!(canvas.follows(&items));
+    let reply = canvas.on(Input::Follow, &scene(&items));
+    assert!(matches!(reply.changes.as_slice(), [Change::View(_)]));
+    assert!(canvas.frame(items[0].rect)[0] > 0.0);
+    assert!(!canvas.follows(&items));
+    // A held key may come before the host says so.
+    key(&mut canvas, &items, left, both);
+    items[0].rect[0] = -20.0;
+    key(&mut canvas, &items, left, both);
+    assert!(canvas.frame(items[0].rect)[0] > 0.0);
+    // Another input means that people look elsewhere now.
+    items[0].rect[0] = -900.0;
+    canvas.on(Input::Down(press(700.0, 500.0)), &scene(&items));
+    assert!(!canvas.follows(&items));
+}
+
+#[test]
+fn the_view_comes_back_with_an_item_that_was_put_back() {
+    let items = board();
+    let mut canvas = open(&items);
+    canvas.select(["a"]);
+    let far = |canvas: &mut Canvas<Key_>| {
+        key(canvas, &items, Key::Enter, PLAIN);
+        for _ in 0..200 {
+            key(canvas, &items, Key::Arrow(Arrow::Right), SHIFT);
+        }
+        assert!(!canvas.sees(items[0].rect));
+    };
+    far(&mut canvas);
+    key(&mut canvas, &items, Key::Escape, PLAIN);
+    assert!(canvas.sees(items[0].rect));
+    far(&mut canvas);
+    let reply = key(&mut canvas, &items, Key::Enter, PLAIN);
+    assert!(matches!(reply.changes.as_slice(), [Change::Move(_)]));
+    // The host refused.
+    assert!(canvas.follows(&items));
+    canvas.on(Input::Follow, &scene(&items));
+    assert!(canvas.sees(items[0].rect));
+}
+
+fn pull(canvas: &mut Canvas<Key_>, items: &[Item<Key_>], frames: f32) -> Reply<Key_> {
+    canvas.on(Input::Pull { frames }, &scene(items))
+}
+
+#[test]
+fn an_item_held_at_an_edge_pulls_the_view_along() {
+    let items = board();
+    let mut canvas = open(&items);
+    canvas.on(Input::Down(press(50.0, 30.0)), &scene(&items));
+    assert!(!canvas.pulls());
+    canvas.on(to(400.0, 30.0), &scene(&items));
+    assert!(!canvas.pulls());
+    assert_eq!(pull(&mut canvas, &items, 1.0).changes, NONE);
+    // Past the edge the view goes at full speed, here 18 a frame.
+    canvas.on(to(900.0, 30.0), &scene(&items));
+    assert!(canvas.pulls());
+    let reply = pull(&mut canvas, &items, 2.0);
+    assert!(matches!(reply.changes.as_slice(), [Change::View(_)]));
+    assert_eq!(canvas.transform().offset, [-36.0, 0.0]);
+    // The item stays under the pointer.
+    assert_eq!(canvas.frame(canvas.rect(&items[0]))[0], 850.0);
+    // A long pause between frames makes no leap.
+    pull(&mut canvas, &items, 500.0);
+    assert_eq!(canvas.transform().offset, [-90.0, 0.0]);
+    let reply = canvas.on(Input::Up(1), &scene(&items));
+    assert_eq!(reply.changes, [Change::Move(vec![("a", [940.0, 0.0])])]);
+    assert!(!canvas.pulls());
+}
+
+#[test]
+fn what_is_picked_up_at_an_edge_stays_until_it_goes_further_out() {
+    let items = board();
+    let mut canvas = open(&items);
+    canvas.on(Input::Down(press(20.0, 30.0)), &scene(&items));
+    canvas.on(to(30.0, 30.0), &scene(&items));
+    assert!(!canvas.pulls());
+    canvas.on(to(10.0, 30.0), &scene(&items));
+    assert!(canvas.pulls());
+    canvas.on(
+        Input::Key(Key::Escape, Modifiers::default()),
+        &scene(&items),
+    );
+    assert!(!canvas.pulls());
+    // A press that moves nothing pulls nothing either.
+    canvas.options.read_only = true;
+    canvas.on(Input::Down(press(50.0, 30.0)), &scene(&items));
+    canvas.on(to(900.0, 30.0), &scene(&items));
+    assert!(!canvas.pulls());
+}
+
+#[test]
+fn a_lasso_a_handle_and_a_link_pull_the_view_too() {
+    let mut items = board();
+    items.push(
+        Item::new("far", "Far", [900.0, 0.0, 100.0, 60.0]).port(Port::new(
+            "in",
+            "input",
+            Side::Left,
+        )),
+    );
+    // A lasso keeps its start on the items, and takes what comes into reach.
+    let mut canvas = open(&items);
+    canvas.on(Input::Down(press(520.0, 100.0)), &scene(&items));
+    canvas.on(to(800.0, 10.0), &scene(&items));
+    assert!(!canvas.is_selected(&"far"));
+    for _ in 0..10 {
+        pull(&mut canvas, &items, 1.0);
+    }
+    assert_eq!(canvas.lasso().map(|[x, ..]| x), Some(520.0 - 180.0));
+    assert!(canvas.is_selected(&"far"));
+
+    let mut canvas = open(&items);
+    canvas.select(["b"]);
+    canvas.on(Input::Down(press(300.0, 50.0)), &scene(&items));
+    canvas.on(to(800.0, 50.0), &scene(&items));
+    for _ in 0..10 {
+        pull(&mut canvas, &items, 1.0);
+    }
+    assert_eq!(canvas.rect(&items[1]), [200.0, 0.0, 780.0, 60.0]);
+
+    let mut canvas = open(&items);
+    canvas.on(Input::Down(press(300.0, 30.0)), &scene(&items));
+    canvas.on(to(795.0, 30.0), &scene(&items));
+    assert_eq!(canvas.role(&end("far", "in")), Some(Role::Candidate));
+    while canvas.to_canvas([805.0, 0.0])[0] < 895.0 {
+        pull(&mut canvas, &items, 1.0);
+    }
+    let reply = canvas.on(Input::Up(1), &scene(&items));
+    let link = Change::Link(end("b", "out"), end("far", "in"));
+    assert_eq!(reply.changes, [link]);
+}
+
+#[test]
 fn enter_starts_a_move_that_enter_keeps_and_escape_puts_back() {
     let items = board();
     let mut canvas = open(&items);

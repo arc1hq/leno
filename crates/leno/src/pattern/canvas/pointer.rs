@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use super::{Canvas, End, Grid, Handle, Item, Reply, Scene, Target};
+use super::{Canvas, End, Grid, Handle, Item, Reply, Scene, Target, auto_scroll};
 use crate::{
     Point, Rect,
     behavior::{connect, lasso, movement, viewport},
@@ -46,6 +46,16 @@ pub(super) enum Held<K> {
     Handle(K),
 }
 
+/// The press that is held, for the frames in which the pointer rests.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Pull {
+    id: u64,
+    from: Point,
+    at: Point,
+    even: bool,
+    free: bool,
+}
+
 impl<K> Held<K> {
     pub(super) fn key(&self) -> Option<&K> {
         match self {
@@ -75,6 +85,13 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         if self.mode.is_some() {
             self.stop();
         }
+        self.pull = Some(Pull {
+            id,
+            from: at,
+            at,
+            even: false,
+            free: false,
+        });
         if self.space || button == Button::Middle {
             self.pan(id, at, false, reply);
             return;
@@ -148,6 +165,9 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
         reply: &mut Reply<K>,
     ) {
         reply.handled = self.press.is_some();
+        if let Some(pull) = self.pull.as_mut().filter(|pull| pull.id == id) {
+            (pull.at, pull.even, pull.free) = (at, even, free);
+        }
         match self.press {
             None => {}
             Some(Held::Pan { .. }) => {
@@ -166,6 +186,54 @@ impl<K: Clone + Eq + Hash> Canvas<K> {
                 self.connect.on(connect::Input::Move { id, at });
             }
         }
+    }
+
+    /// How far the view goes in one frame while the pointer holds something near
+    /// an edge. Something picked up there stays until it goes further out.
+    pub(super) fn tug(&self) -> Option<Point> {
+        let held = match self.press.as_ref()? {
+            Held::Pan { .. } => false,
+            Held::Lasso { .. } => self.lasso.draft().is_some(),
+            Held::Item { .. } => self.movement.draft().is_some(),
+            Held::Handle(_) => self.resize.draft().is_some(),
+            Held::Port(_) => self.connect.active(),
+        };
+        let pull = self.pull.filter(|_| held)?;
+        let surface = self.surface();
+        let by = std::array::from_fn(|i| {
+            let (start, end) = (surface[i], surface[i] + surface[i + 2]);
+            let by = auto_scroll::velocity(
+                pull.at[i],
+                start,
+                end,
+                auto_scroll::EDGE,
+                auto_scroll::SPEED,
+            );
+            if by * (pull.at[i] - pull.from[i]) > 0.0 {
+                by
+            } else {
+                0.0
+            }
+        });
+        by.iter().any(|by| by.abs() > 0.0).then_some(by)
+    }
+
+    /// Move the view under the pointer, and take along what it holds.
+    pub(super) fn pull(&mut self, frames: f32, scene: &Scene<'_, K>, reply: &mut Reply<K>) {
+        let (Some(by), Some(pull)) = (self.tug(), self.pull) else {
+            return;
+        };
+        let before = self.transform().offset;
+        // After a pause, a view that catches up would leap.
+        let by = by.map(|by| -by * frames.clamp(0.0, 3.0));
+        self.look(viewport::Input::Pan(by), reply);
+        let after = self.transform().offset;
+        let by = [after[0] - before[0], after[1] - before[1]];
+        self.lasso.shift(by);
+        self.movement.shift(by);
+        self.resize.shift(by);
+        self.sync(scene);
+        self.moved(pull.id, pull.at, pull.even, pull.free, scene, reply);
     }
 
     /// Move the held items to the pointer, onto the grid and then onto guides.

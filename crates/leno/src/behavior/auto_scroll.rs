@@ -37,11 +37,16 @@ pub struct AutoScroll<K> {
     starts: Vec<(K, Point)>,
 }
 
+/// How near an edge scrolling starts.
+pub(crate) const EDGE: f32 = 48.0;
+/// The most that a frame scrolls.
+pub(crate) const SPEED: f32 = 18.0;
+
 impl<K> Default for AutoScroll<K> {
     fn default() -> Self {
         Self {
-            edge: 48.0,
-            speed: 18.0,
+            edge: EDGE,
+            speed: SPEED,
             point: None,
             last: None,
             starts: Vec::new(),
@@ -49,7 +54,7 @@ impl<K> Default for AutoScroll<K> {
     }
 }
 
-fn velocity(at: f32, start: f32, end: f32, edge: f32, speed: f32) -> f32 {
+pub(crate) fn velocity(at: f32, start: f32, end: f32, edge: f32, speed: f32) -> f32 {
     let band = edge.min((end - start) / 3.0);
     if band <= 0.0 {
         return 0.0;

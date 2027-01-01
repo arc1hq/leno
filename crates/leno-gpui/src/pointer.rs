@@ -125,15 +125,29 @@ impl Pointer {
 
     /// Start on a press over `hitbox` and follow it. Call it while painting.
     pub fn listen(&self, hitbox: &Hitbox, take: &Take, window: &mut Window) {
+        let over = hitbox.clone();
+        let over = move |window: &Window| over.is_hovered(window);
+        self.listen_over(over, hitbox, take, window);
+    }
+
+    /// The same where parts of the element block the mouse: `over` says whether
+    /// it is over any of them.
+    pub fn listen_over(
+        &self,
+        over: impl Fn(&Window) -> bool + 'static,
+        hitbox: &Hitbox,
+        take: &Take,
+        window: &mut Window,
+    ) {
         window.on_mouse_event({
-            let (this, hitbox, take) = (self.clone(), hitbox.clone(), take.clone());
+            let (this, take) = (self.clone(), take.clone());
             move |event: &MouseDownEvent, phase, window, cx| {
                 let button = match event.button {
                     MouseButton::Left => Button::Primary,
                     MouseButton::Middle => Button::Middle,
                     MouseButton::Right | MouseButton::Navigate(_) => return,
                 };
-                if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
+                if phase == DispatchPhase::Bubble && over(window) {
                     this.press(button, event.position, event.modifiers, &take, window, cx);
                 }
             }

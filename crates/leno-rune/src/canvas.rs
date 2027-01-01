@@ -16,7 +16,7 @@ use leno::{
 };
 use rune::{
     Drag, El, Key, KeyEvent, Live, MagnifyEvent, PointerButton, PointerEvent, Tx, WheelEvent,
-    a11y::Action,
+    a11y::Action, el,
 };
 
 pub use leno::pattern::canvas::{
@@ -64,6 +64,10 @@ pub struct Model {
     pointer: Point,
     cursor: Cursor,
     inside: Option<String>,
+    /// When the view last moved under something held near an edge.
+    pulled: Option<f64>,
+    /// Counts the inputs, to ask for the next one only once.
+    serial: u64,
 }
 
 impl Default for Model {
@@ -96,6 +100,8 @@ impl Model {
             pointer: [0.0; 2],
             cursor: Cursor::Arrow,
             inside: None,
+            pulled: None,
+            serial: 0,
         }
     }
 
@@ -154,6 +160,7 @@ impl Model {
         scene: &Scene<'_>,
         tx: &mut Tx,
     ) -> Option<Proposal<Vec<Change>>> {
+        self.serial = self.serial.wrapping_add(1);
         let reply = self.core.on(input, scene);
         let Transform { offset, zoom } = self.core.transform();
         self.offset.set(offset);
@@ -190,6 +197,9 @@ impl Model {
                 button,
                 add,
             }),
+            Phase::Move if tx.drag_repeat() => Input::Pull {
+                frames: self.frames(tx.clock()),
+            },
             Phase::Move => Input::Move {
                 id,
                 at,
@@ -205,7 +215,22 @@ impl Model {
                 Input::Cancel(id)
             }
         };
-        self.apply(input, scene, tx)
+        let proposal = self.apply(input, scene, tx);
+        if self.core.pulls() {
+            self.pulled.get_or_insert(tx.clock());
+            tx.drag_repeat_next_frame();
+        } else {
+            self.pulled = None;
+        }
+        proposal
+    }
+
+    /// The time since the view last moved, in frames of a sixtieth of a second.
+    fn frames(&mut self, now: f64) -> f32 {
+        let last = self.pulled.replace(now).unwrap_or(now);
+        #[expect(clippy::cast_possible_truncation, reason = "a few frames")]
+        let frames = ((now - last) * 60.0) as f32;
+        frames
     }
 }
 
@@ -283,7 +308,25 @@ impl Area {
         } else {
             element
         };
+        let element = element.children(self.follower(items, model, send.clone()));
         self.keys(self.pointers(element, send.clone()), model, send)
+    }
+
+    /// An empty element that asks the view to follow an item that the app moved
+    /// for a key. Drawing one tells that the app answered.
+    fn follower<S: 'static>(
+        &self,
+        items: &[Item],
+        model: &Model,
+        send: impl Fn(&mut S, Event, &mut Tx) + 'static,
+    ) -> Option<El> {
+        model.core.follows(items).then(|| {
+            let event = self.input(Input::Follow);
+            el().key(format!("{}-follow-{}", self.id, model.serial))
+                .absolute(0.0, 0.0)
+                .a11y_hidden()
+                .on_layout_tx(move |s: &mut S, _, tx| send(s, event.clone(), tx))
+        })
     }
 
     fn pointers<S: 'static>(

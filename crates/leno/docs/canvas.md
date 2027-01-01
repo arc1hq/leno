@@ -37,9 +37,13 @@ assert_eq!(canvas.target([180., 200.], false, &items), Target::Surface);
 
 Handles are in front, then items from front to back. Leave out a press that a control inside an item took, such as a text field. While a pointer holds something, wheels and keys wait, except Escape.
 
+An item, a handle, a link or a lasso held near an edge moves the view. While [`Canvas::pulls`], draw frames and send [`Input::Pull`] with each, also when the pointer rests.
+
 ## Apply what people did
 
 A selection and a view are already in place when they arrive. Everything else is a proposal: change your data to accept it, or do nothing to refuse. Speak [`Reply::say`] once every proposal was accepted.
+
+The view follows an item that Alt and an arrow moved, but only after you moved it. Ask [`Canvas::follows`] with the items of each render, and send [`Input::Follow`] when it says so.
 
 ```rust
 use leno::pattern::canvas::{Arrow, Canvas, Change, Input, Item, Key, Modifiers, Scene};
