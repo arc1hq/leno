@@ -148,12 +148,6 @@ pub static CARET_UP_DOWN: Icon = Icon {
     body: r#"<path fill="currentColor" d="M181.66,170.34a8,8,0,0,1,0,11.32l-48,48a8,8,0,0,1-11.32,0l-48-48a8,8,0,0,1,11.32-11.32L128,212.69l42.34-42.35A8,8,0,0,1,181.66,170.34Zm-96-84.68L128,43.31l42.34,42.35a8,8,0,0,0,11.32-11.32l-48-48a8,8,0,0,0-11.32,0l-48,48A8,8,0,0,0,85.66,85.66Z"/>"#,
 };
 
-pub static CARET_LEFT: Icon = Icon {
-    name: "ph-caret-left",
-    view: 256.0,
-    body: r#"<path fill="currentColor" d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/>"#,
-};
-
 pub static DOTS_THREE: Icon = Icon {
     name: "ph-dots-three",
     view: 256.0,

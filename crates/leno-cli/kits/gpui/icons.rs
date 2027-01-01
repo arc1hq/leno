@@ -280,18 +280,6 @@ pub(crate) const CHECK: Icon = Icon {
     curves: &[],
 };
 
-pub(crate) const CARET_LEFT: Icon = Icon {
-    circle: None,
-    lines: &[&[(160., 48.), (80., 128.), (160., 208.)]],
-    curves: &[],
-};
-
-pub(crate) const CARET_RIGHT: Icon = Icon {
-    circle: None,
-    lines: &[&[(96., 48.), (176., 128.), (96., 208.)]],
-    curves: &[],
-};
-
 pub(crate) const DOTS_THREE: Icon = Icon {
     circle: None,
     lines: &[],
