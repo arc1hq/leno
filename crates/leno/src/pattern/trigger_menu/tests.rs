@@ -49,6 +49,7 @@ fn typing_opens_narrows_and_closes_the_list() {
     assert_eq!(menu.highlight(&rows()), Some(1));
     menu.on(text("hi @al", true), &rows());
     assert_eq!(menu.highlight(&rows()), Some(2));
+    assert_eq!(menu.typed(), Some("@al"));
     menu.on(text("hi @al ", true), &rows());
     assert!(menu.active().is_none());
     assert!(menu.shown(&rows()).empty());

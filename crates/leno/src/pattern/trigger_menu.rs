@@ -112,6 +112,11 @@ impl<K: Clone + PartialEq> TriggerMenu<K> {
         self.trigger.active()
     }
 
+    /// The trigger and query as they stand in the text, to measure them.
+    pub fn typed(&self) -> Option<&str> {
+        self.text.get(self.active()?.range.clone())
+    }
+
     /// Whether the last [`Input::Text`] said the same.
     pub fn is_at(&self, text: &str, caret: Option<usize>) -> bool {
         self.text == text && self.caret == caret

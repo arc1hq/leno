@@ -37,6 +37,8 @@ pub mod table;
 pub mod tabs;
 pub mod toast;
 pub mod toggle;
+pub mod token_input;
 pub mod toolbar;
 pub mod tooltip;
 pub mod tree;
+pub mod trigger_menu;
