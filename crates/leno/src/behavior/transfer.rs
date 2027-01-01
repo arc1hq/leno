@@ -47,6 +47,8 @@ pub struct Board<K, L, F> {
     pub disabled: Vec<K>,
     pub group: Vec<K>,
     pub accepts: F,
+    /// Where the held items came from. They may always go back there.
+    home: Vec<Moved<K, L>>,
 }
 
 fn list_with<K: PartialEq, L>(lists: &[(L, Vec<K>)], key: &K) -> Option<usize> {
@@ -91,17 +93,26 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Board<K,
             .all(|key| list.1.contains(key) || (self.accepts)(key, &list.0))
     }
 
+    /// Like `takes`, for items that are held.
+    fn welcomes(&self, list: &(L, Vec<K>), keys: &[K]) -> bool {
+        let home = |key: &K| {
+            let mut home = self.home.iter();
+            home.any(|moved| moved.key == *key && moved.from == list.0)
+        };
+        keys.iter()
+            .all(|key| list.1.contains(key) || home(key) || (self.accepts)(key, &list.0))
+    }
+
     fn send(
         &self,
         lists: &[(L, Vec<K>)],
         keys: &[K],
         list: &L,
         index: usize,
+        takes: impl Fn(&Self, &(L, Vec<K>), &[K]) -> bool,
     ) -> Option<Lists<K, L>> {
         if let Some(to) = list_at(lists, list) {
-            return self
-                .takes(&lists[to], keys)
-                .then(|| transferred(lists, keys, to, index));
+            return takes(self, &lists[to], keys).then(|| transferred(lists, keys, to, index));
         }
         if !keys.iter().all(|key| (self.accepts)(key, list)) {
             return None;
@@ -132,7 +143,7 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Board<K,
         while let Some(i) = next.checked_add_signed(step).filter(|i| *i < names.len()) {
             next = i;
             if names[i] != &lists[list].0
-                && let Some(value) = self.send(lists, &draft.keys, names[i], index)
+                && let Some(value) = self.send(lists, &draft.keys, names[i], index, Self::welcomes)
             {
                 return Some(value);
             }
@@ -164,6 +175,16 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Layout<K
             .cloned()
             .collect();
         let next = gathered(lists, &keys, from, key);
+        self.home = lists
+            .iter()
+            .flat_map(|(list, items)| {
+                let held = items.iter().filter(|key| keys.contains(key));
+                held.map(|key| Moved {
+                    key: key.clone(),
+                    from: list.clone(),
+                })
+            })
+            .collect();
         Some((keys, next))
     }
 
@@ -182,7 +203,7 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Layout<K
         let next = if draft.moved {
             let (name, items) = &draft.value[list_with(&draft.value, &draft.key)?];
             let to = list_at(lists, name)?;
-            if !self.takes(&lists[to], &keys) {
+            if !self.welcomes(&lists[to], &keys) {
                 return None;
             }
             let index = anchor(items, &draft.keys, &lists[to].1);
@@ -268,8 +289,20 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Transfer
                 disabled: Vec::new(),
                 group: Vec::new(),
                 accepts,
+                home: Vec::new(),
             },
         )
+    }
+
+    /// Whether a list would take what is held. Always `true` while nothing is.
+    pub fn takes(&self, list: &L) -> bool {
+        let Some(draft) = self.draft() else {
+            return true;
+        };
+        match list_at(&draft.value, list) {
+            Some(at) => self.options.welcomes(&draft.value[at], &draft.keys),
+            None => draft.keys.iter().all(|k| (self.options.accepts)(k, list)),
+        }
     }
 
     pub fn lists(&self) -> &[(L, Vec<K>)] {
@@ -280,7 +313,9 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Transfer
         let Some(draft) = self.draft() else {
             return Outcome::default();
         };
-        let Some(value) = self.options.send(&draft.value, &draft.keys, list, index) else {
+        let options = &self.options;
+        let value = options.send(&draft.value, &draft.keys, list, index, Board::welcomes);
+        let Some(value) = value else {
             return Outcome::default();
         };
         self.update(value)
@@ -291,10 +326,8 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Transfer
         if list_with(lists, key).is_none() {
             return Outcome::default();
         }
-        let Some(value) = self
-            .options
-            .send(lists, std::slice::from_ref(key), list, index)
-        else {
+        let keys = std::slice::from_ref(key);
+        let Some(value) = self.options.send(lists, keys, list, index, Board::takes) else {
             return Outcome::default();
         };
         self.imperative(key, value)
@@ -324,7 +357,7 @@ impl<K: Clone + PartialEq, L: Clone + PartialEq, F: Fn(&K, &L) -> bool> Transfer
             return Outcome::default();
         };
         let list = &draft.value[to];
-        if !self.options.takes(list, &draft.keys) {
+        if !self.options.welcomes(list, &draft.keys) {
             return Outcome::default();
         }
         let mut next = f32::INFINITY;

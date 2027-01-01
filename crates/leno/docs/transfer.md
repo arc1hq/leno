@@ -34,7 +34,7 @@ Up and Down change the insertion position within a column. Left and Right move a
 
 ## Check the destination
 
-Disabled items cannot be picked up. Check incoming items against the destination policy. Horizontal keyboard navigation skips blocked columns.
+Disabled items cannot be picked up. Check incoming items against the destination policy. Horizontal keyboard navigation skips blocked columns. A held item may always return to the list it came from, so a policy can count what is saved. `takes` tells which lists to offer while something is held.
 
 ```rust
 use leno::behavior::transfer::Transfer;

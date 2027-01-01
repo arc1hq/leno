@@ -158,3 +158,28 @@ fn cancelled_pointer_transfer_restores_the_entire_group() {
     assert_eq!(out.message.unwrap().phase, Phase::Cancel);
     assert_eq!(moves.lists(), board());
 }
+
+#[test]
+fn a_full_list_takes_its_own_items_back() {
+    // The host counts what it has saved, where the item never left.
+    let mut moves = Transfer::with_accepts(board(), |_, list| *list != "doing");
+    moves.pick_up(&4, Source::Pointer { focused: false });
+    moves.move_to(&"done", 0);
+    assert!(moves.takes(&"doing"));
+    moves.move_to(&"doing", 1);
+    assert_eq!(moves.lists()[1].1, [5, 4]);
+    moves.cancel();
+    moves.keydown(&4, Key::Space, Ms(0));
+    moves.keydown(&4, Key::Right, Ms(0));
+    moves.keydown(&4, Key::Left, Ms(0));
+    assert_eq!(moves.lists(), board());
+    moves.cancel();
+    // Only what is held may return, and only home.
+    moves.grab(&1);
+    assert!(!moves.takes(&"doing"));
+    assert!(moves.move_to(&"doing", 0).message.is_none());
+    moves.cancel();
+    let gone = vec![("todo", vec![4]), ("doing", vec![])];
+    moves.sync(gone, Ms(0));
+    assert!(moves.move_item(&4, &"doing", 0).proposal.is_none());
+}
