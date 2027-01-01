@@ -45,6 +45,8 @@ pub struct Names {
     pub heading: Text,
     /// Words that follow the date in a day's accessible name.
     pub today: Text,
+    /// Only for a host that cannot expose the state.
+    pub selected: Text,
     pub unavailable: Text,
     pub range_start: Text,
     pub range_end: Text,
@@ -98,6 +100,7 @@ pub static ENGLISH: Names = Names {
     medium: Cow::Borrowed("{month} {day}, {year}"),
     heading: Cow::Borrowed("{month} {year}"),
     today: Cow::Borrowed("today"),
+    selected: Cow::Borrowed("selected"),
     unavailable: Cow::Borrowed("unavailable"),
     range_start: Cow::Borrowed("start of range"),
     range_end: Cow::Borrowed("end of range"),

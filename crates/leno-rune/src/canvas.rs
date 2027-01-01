@@ -469,7 +469,7 @@ impl Area {
             .key(item_key(&self.id, &item.key))
             .role("option")
             .label(item.name.as_str())
-            .a11y_selected(model.core.is_selected(&item.key))
+            .checked(model.core.is_selected(&item.key))
             .position_in_set(place.0, place.1)
             .unmirrored()
             .pin(Some(x), Some(y), None, None)

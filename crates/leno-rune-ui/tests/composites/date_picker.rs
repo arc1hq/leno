@@ -1,4 +1,4 @@
-use crate::support::{click, focused, node, press, rect, space};
+use crate::support::{click, close, focused, node, press, rect, space};
 use leno_rune_ui::{
     DatePicker,
     date_picker::{Calendar, Date, DateRange, Event, Model, Options, Preset, Rules, Status, Value},
@@ -23,6 +23,9 @@ struct Form {
     disabled: bool,
     refuse: bool,
     shown: bool,
+    /// More presets, and the room around the field.
+    more: usize,
+    pad: f32,
     changes: usize,
 }
 
@@ -49,15 +52,17 @@ fn view(s: &Form, _: &mut Cx<Form>) -> El {
         Value::Multiple(_) => Value::Multiple(vec![october(16)]),
         Value::Range(_) => range(16, 16),
     };
+    let presets = [
+        Preset::new("Today", today),
+        Preset::new("Last 7 days", range(10, 16)),
+    ];
+    let more = (0..s.more).map(|_| Preset::new("Since last month", range(1, 16)));
     let picker = DatePicker::new(theme(false).with_motion_scale(0.0), "Due date", &options)
         .description("When it has to be done.")
         .error(s.error)
         .required(true)
         .disabled(s.disabled)
-        .presets([
-            Preset::new("Today", today),
-            Preset::new("Last 7 days", range(10, 16)),
-        ])
+        .presets(presets.into_iter().chain(more))
         .calendar(&numbered)
         .clear("Clear the date")
         .build(&s.model, |s: &mut Form| &mut s.model, Form::on);
@@ -67,7 +72,7 @@ fn view(s: &Form, _: &mut Cx<Form>) -> El {
             .dir(s.dir)
             .w_full()
             .h_full()
-            .padding(200.0)
+            .padding(s.pad)
             .child(field)
             .child(el().key("after").size(20.0, 20.0).focusable(true)),
     )
@@ -83,6 +88,8 @@ fn build(value: Value, setup: impl FnOnce(&mut Form)) -> Runtime<Form> {
         disabled: false,
         refuse: false,
         shown: true,
+        more: 0,
+        pad: 200.0,
         changes: 0,
     };
     setup(&mut form);
@@ -268,6 +275,39 @@ fn the_calendar_hangs_from_the_start_of_the_field() {
     let calendar = rect(&rt, "due-calendar");
     assert!(presets[0] + presets[2] < field[0] + field[2]);
     assert!(presets[0] > calendar[0] + calendar[2]);
+}
+
+#[test]
+fn presets_wrap_above_the_calendar_in_a_narrow_window() {
+    for dir in [Direction::Ltr, Direction::Rtl] {
+        let mut rt = build(Value::Range(None), |form| {
+            form.dir = dir;
+            form.more = 2;
+            form.pad = 20.0;
+        });
+        rt.set_viewport((320.0, 900.0), 1.0);
+        settle(&mut rt);
+        tap(&mut rt, "due");
+        let calendar = rect(&rt, "due-calendar");
+        assert!(calendar[0] >= 0.0 && calendar[0] + calendar[2] <= 320.0);
+        let presets = [0, 1, 2, 3].map(|at| rect(&rt, &format!("due-popup-preset-{at}")));
+        for [x, y, w, h] in presets {
+            assert!(y + h < calendar[1]);
+            assert!(x >= calendar[0] && x + w <= calendar[0] + calendar[2]);
+        }
+        let [first, second, .., last] = presets;
+        assert!(close(first[1], second[1]));
+        assert_eq!(first[0] > second[0], dir == Direction::Rtl);
+        assert!(last[1] >= first[1] + first[3], "it wraps");
+        tap(&mut rt, "due-popup-preset-3");
+        assert_eq!(*value(&rt), range(1, 16));
+
+        rt.set_viewport((1000.0, 900.0), 1.0);
+        settle(&mut rt);
+        tap(&mut rt, "due");
+        let (calendar, last) = (rect(&rt, "due-calendar"), rect(&rt, "due-popup-preset-3"));
+        assert!(last[1] > calendar[1], "beside it with more room");
+    }
 }
 
 #[test]

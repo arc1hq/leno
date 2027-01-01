@@ -189,8 +189,9 @@ fn surface(
     });
     let actions = panel
         .actions(popup)
+        .debug_selector(|| format!("{}-actions", popup.id()))
         .p(px(m.padding))
-        .when(upright, Styled::mt_auto);
+        .when(upright || snapping, Styled::mt_auto);
     let parts = |el: Stateful<Div>| {
         el.child(popup.drag_area(header))
             .children(content)

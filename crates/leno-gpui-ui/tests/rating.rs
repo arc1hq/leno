@@ -10,6 +10,7 @@ use leno_gpui_ui::{Rating, rating::Scale, theme};
 struct Review {
     score: Option<f32>,
     changes: Vec<Option<f32>>,
+    previews: Vec<Option<f32>>,
     scale: Scale,
     refuse: bool,
     rtl: bool,
@@ -27,12 +28,14 @@ impl Render for Review {
             }
             cx.notify();
         });
+        let preview = cx.listener(|this, score: &Option<f32>, _, _| this.previews.push(*score));
         let t = theme(false).with_motion_scale(0.);
         let rating = Rating::new(t, "rating", "Your rating")
             .scale(self.scale)
             .rtl(self.rtl)
             .disabled(self.disabled)
-            .compact(self.compact);
+            .compact(self.compact)
+            .on_preview(preview);
         let average = Rating::new(t, "average", "Average").display(3.7);
         let page = div().size_full().p(px(50.)).flex().flex_col();
         if self.gone {
@@ -57,6 +60,7 @@ impl<'a> Page<'a> {
             let mut review = Review {
                 score: Some(2.),
                 changes: Vec::new(),
+                previews: Vec::new(),
                 scale: Scale::new(5),
                 refuse: false,
                 rtl: false,
@@ -143,6 +147,12 @@ impl<'a> Page<'a> {
 
     fn changes(&self) -> Vec<Option<f32>> {
         self.view.read_with(self.cx, |view, _| view.changes.clone())
+    }
+
+    /// The previews since the last call.
+    fn previews(&mut self) -> Vec<Option<f32>> {
+        self.view
+            .update(self.cx, |view, _| std::mem::take(&mut view.previews))
     }
 
     /// How many stars are filled, from what is drawn.
@@ -374,4 +384,42 @@ fn no_outline_lies_below_the_filled_part(cx: &mut TestAppContext) {
             assert_eq!(left.right(), right.left());
         }
     }
+}
+
+#[gpui::test]
+fn the_app_hears_each_preview_once(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |_| {});
+    let (one, four, away) = (page.at(1.), page.at(4.), point(px(5.), px(5.)));
+    assert_eq!(page.previews(), []);
+    page.hover(four);
+    page.hover(four - point(px(2.), px(0.)));
+    assert_eq!(page.previews(), [Some(4.)], "the same star is no news");
+    page.hover(one);
+    page.hover(away);
+    assert_eq!(page.previews(), [Some(1.), None]);
+
+    page.down(one);
+    page.drag(four);
+    page.keys("escape");
+    assert_eq!(page.previews(), [Some(1.), Some(4.), None]);
+    page.up(four);
+    page.hover(away);
+    page.previews();
+
+    page.hover(four);
+    page.keys("right");
+    assert_eq!(page.previews(), [Some(4.), None], "a key shows its score");
+    assert_eq!(page.changes(), [Some(3.)]);
+}
+
+#[gpui::test]
+fn disabling_it_ends_the_preview_for_the_app(cx: &mut TestAppContext) {
+    let mut page = Page::new(cx, |_| {});
+    let four = page.at(4.);
+    page.hover(four);
+    assert_eq!(page.previews(), [Some(4.)]);
+    page.set(|view| view.disabled = true);
+    assert_eq!(page.previews(), [None]);
+    page.hover(four - point(px(2.), px(0.)));
+    assert_eq!(page.previews(), []);
 }

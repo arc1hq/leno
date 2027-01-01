@@ -18,6 +18,8 @@ struct Store {
     rating: pattern::Rating,
     focus: FocusHandle,
     row: Rc<Cell<Bounds<Pixels>>>,
+    /// The preview that the app knows of.
+    told: Option<f32>,
 }
 
 type Send = Rc<dyn Fn(&Option<f32>, &mut Window, &mut App)>;
@@ -33,6 +35,7 @@ pub struct Rating {
     disabled: bool,
     shown: f32,
     focus: FocusHandle,
+    preview: Option<Send>,
 }
 
 /// `value` is the saved score, and `None` is no score. `rtl` puts the first
@@ -50,6 +53,7 @@ pub fn bind(
         rating: pattern::Rating::new(scale),
         focus: cx.focus_handle(),
         row: Rc::default(),
+        told: None,
     });
     let (shown, focus) = store.update(cx, |store, _| {
         store.rating.set_scale(scale);
@@ -67,6 +71,7 @@ pub fn bind(
         disabled,
         shown,
         focus,
+        preview: None,
     }
 }
 
@@ -75,6 +80,16 @@ impl Rating {
     /// [`fill`] says how much of each star it covers.
     pub fn shown(&self) -> f32 {
         self.shown
+    }
+
+    /// Hear which score the pointer previews, and `None` once it previews none. Call
+    /// this before [`control`](Self::control).
+    pub fn on_preview(
+        mut self,
+        on_preview: impl Fn(&Option<f32>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.preview = Some(Rc::new(on_preview));
+        self
     }
 
     /// Whether it has focus and the keyboard was used last.
@@ -100,7 +115,7 @@ impl Rating {
             .aria_numeric_value_step(self.scale.step().into())
             .aria_value(words);
         if self.disabled {
-            return element.aria_description("Disabled");
+            return element.aria_description("Disabled").child(self.settle());
         }
         let send: Send = Rc::new(on_change);
         let act = |input: Input| {
@@ -117,6 +132,7 @@ impl Rating {
             window.insert_hitbox(bounds, HitboxBehavior::Normal)
         };
         element
+            .child(self.settle())
             .track_focus(&self.focus.clone().tab_stop(true))
             .on_key_down(move |event, window, cx| keyed.key(event, &on_key, window, cx))
             .on_a11y_action(AccessibleAction::Increment, act(Input::Key(Key::More)))
@@ -149,6 +165,36 @@ impl Rating {
         if let Some(change) = change {
             send(&change.score, window, cx);
         }
+        self.tell(window, cx);
+    }
+
+    fn tell(&self, window: &mut Window, cx: &mut App) {
+        let Some(preview) = &self.preview else {
+            return;
+        };
+        let news = self.store.update(cx, |store, _| {
+            let now = store.rating.previewing();
+            (std::mem::replace(&mut store.told, now) != now).then_some(now)
+        });
+        if let Some(now) = news {
+            preview(&now, window, cx);
+        }
+    }
+
+    /// A render can end a preview, such as one that disables the rating.
+    fn settle(&self) -> impl IntoElement + use<> {
+        let rating = self.clone();
+        canvas(
+            |_, _, _| {},
+            move |_, (), window, cx| {
+                let store = rating.store.read(cx);
+                if store.told != store.rating.previewing() {
+                    window.defer(cx, move |window, cx| rating.tell(window, cx));
+                }
+            },
+        )
+        .absolute()
+        .size_0()
     }
 
     fn row(&self, cx: &App) -> Row {

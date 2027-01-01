@@ -381,6 +381,27 @@ fn a_button_in_the_row_shows_each_side() {
 }
 
 #[test]
+fn the_button_in_the_row_focuses_the_row_on_the_way_down() {
+    let mut test = Test::new();
+    let (x, y) = test.rt.find(&more_key("inbox", "b")).unwrap_or_default();
+    test.rt.pointer_move(x, y);
+    test.rt.pointer_down(x, y);
+    test.wait(0.0);
+    assert_eq!(test.focused(), Some(row_key("inbox", "b")));
+    assert_eq!(test.shown(), None);
+    test.rt.pointer_up(x, y);
+    test.wait(0.0);
+    assert_eq!(test.shown(), Some(("b", Side::End)));
+    assert_eq!(test.focused(), Some(row_key("inbox", "b")));
+    test.keys([Key::Right]);
+    assert_eq!(
+        test.focused(),
+        Some(button_key("inbox", "b", Side::End, "delete"))
+    );
+    assert_eq!(test.rt.state.pressed.len(), 0);
+}
+
+#[test]
 fn right_to_left_swaps_the_sides() {
     let mut test = Test::new();
     test.set(|s| s.rtl = true);

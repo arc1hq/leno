@@ -17,7 +17,7 @@ use rune::{Direction, El, Key, KeyEvent, LiveRegion, Tx};
 
 use crate::{
     button,
-    listbox::{modifiers, plain, selected},
+    listbox::{marked, modifiers, plain, selected},
 };
 
 /// The calendar for one render or one input.
@@ -324,10 +324,12 @@ impl Parts<'_> {
     ) -> El {
         let Options { id, names, .. } = self.options;
         let date = day.date;
+        // The ends of a range have words already.
+        let silent = matches!(day.mark, Mark::Selected | Mark::Middle);
         let element = element
             .key(day_key(id, date))
             .role("gridcell")
-            .label(day.label(names))
+            .label(marked(day.label(names), silent, &names.selected))
             .focusable(false);
         let element = selected(element, day.selected());
         if matches!(day.access, Access::OutOfBounds | Access::Disabled) {

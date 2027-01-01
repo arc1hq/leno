@@ -28,6 +28,9 @@ struct Form {
     refuse: bool,
     rtl: bool,
     shown: bool,
+    /// More presets, and the room around the field.
+    more: usize,
+    pad: f32,
     asked: usize,
 }
 
@@ -43,6 +46,7 @@ impl Render for Form {
             Preset::new("Today", today),
             Preset::new("Last 7 days", Value::Range(Some(week))),
         ];
+        let more = (0..self.more).map(|_| Preset::new("Since last month", range(1, 16)));
         let picker = DatePicker::new(
             theme(false).with_motion_scale(0.),
             "due",
@@ -54,7 +58,7 @@ impl Render for Form {
         .required(true)
         .disabled(self.disabled)
         .rtl(self.rtl)
-        .presets(presets)
+        .presets(presets.into_iter().chain(more))
         .calendar(|calendar| calendar.week_numbers(true))
         .clear("Clear the date")
         .build(
@@ -71,7 +75,7 @@ impl Render for Form {
             cx,
         );
         let field = div().w(px(280.)).children(self.shown.then_some(picker));
-        div().size_full().p(px(200.)).child(field)
+        div().size_full().p(px(self.pad)).child(field)
     }
 }
 
@@ -87,6 +91,8 @@ fn open(cx: &mut TestAppContext, value: Value) -> (View, &mut VisualTestContext)
         refuse: false,
         rtl: false,
         shown: true,
+        more: 0,
+        pad: 200.,
         asked: 0,
     });
     cx.simulate_resize(size(px(1000.), px(900.)));
@@ -283,6 +289,50 @@ fn the_calendar_hangs_from_the_start_of_the_field(cx: &mut TestAppContext) {
     let presets = rect(cx, "due-popup-preset-0").unwrap();
     assert!(presets.right() < field.right());
     assert!(presets.left() > rect(cx, "due-calendar").unwrap().right());
+}
+
+#[gpui::test]
+fn presets_wrap_above_the_calendar_in_a_narrow_window(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, Value::Range(None));
+    set(&view, cx, |view| {
+        view.more = 2;
+        view.pad = 20.;
+    });
+    for rtl in [false, true] {
+        set(&view, cx, |view| view.rtl = rtl);
+        cx.simulate_resize(size(px(320.), px(900.)));
+        cx.run_until_parked();
+        click(cx, "due");
+        let calendar = rect(cx, "due-calendar").unwrap();
+        assert!(calendar.left() >= px(0.) && calendar.right() <= px(320.));
+        let presets = [
+            "due-popup-preset-0",
+            "due-popup-preset-1",
+            "due-popup-preset-2",
+            "due-popup-preset-3",
+        ]
+        .map(|key| rect(cx, key).unwrap());
+        for preset in presets {
+            assert!(preset.bottom() < calendar.top());
+            assert!(preset.left() >= calendar.left() && preset.right() <= calendar.right());
+        }
+        let [first, second, .., last] = presets;
+        assert_eq!(first.top(), second.top());
+        assert_eq!(first.left() > second.left(), rtl);
+        assert!(last.top() >= first.bottom(), "it wraps");
+        click(cx, "due-popup-preset-3");
+        assert_eq!(value(&view, cx), range(1, 16));
+
+        cx.simulate_resize(size(px(1000.), px(900.)));
+        cx.run_until_parked();
+        click(cx, "due");
+        let (calendar, last) = (
+            rect(cx, "due-calendar").unwrap(),
+            rect(cx, "due-popup-preset-3").unwrap(),
+        );
+        assert!(last.top() > calendar.top(), "beside it with more room");
+        press(cx, "escape");
+    }
 }
 
 #[gpui::test]

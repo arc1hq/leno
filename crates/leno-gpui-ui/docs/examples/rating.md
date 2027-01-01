@@ -26,4 +26,6 @@ fn average() -> impl IntoElement {
 }
 ```
 
+To name the score below the pointer, such as "Good", give `Rating` an `on_preview` handler. It receives each score that the stars preview, and `None` once they show the saved one again.
+
 `display` only shows a score, and takes any fraction of a star.

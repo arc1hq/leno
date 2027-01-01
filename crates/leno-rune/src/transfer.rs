@@ -22,7 +22,7 @@ use rune::{
 };
 
 use crate::drag::{self, Pull, escaped};
-use crate::listbox::{modifiers, selected};
+use crate::listbox::{marked, modifiers, selected};
 use crate::overlay;
 use crate::scroll_area::{Axis, ScrollArea, Side};
 
@@ -597,16 +597,18 @@ impl<S: 'static> Parts<S> {
         let mut cards = state.columns.iter().flat_map(|column| &column.cards);
         let face = cards.find(|each| each.key == card);
         let (model, key) = (bound.model.clone(), card.to_owned());
+        let picked = state.core.selected().iter().any(|key| key == card);
+        let name = face.map_or_else(|| card.to_owned(), |face| face.label.clone());
         let element = element
             .key(card_key(&bound.id, card))
             .role("listitem")
-            .label(face.map_or_else(|| card.to_owned(), |face| face.label.clone()))
+            .label(marked(name, picked, "selected"))
             .position_in_set(row.saturating_add(1), total)
             .on_layout_any(move |rect, tx| {
                 model.state.borrow_mut().places.insert(key.clone(), rect);
                 tx.live_only();
             });
-        let element = selected(element, state.core.selected().iter().any(|key| key == card));
+        let element = selected(element, picked);
         if bound.disabled || face.is_none_or(|face| face.disabled) {
             element.disabled(true)
         } else {

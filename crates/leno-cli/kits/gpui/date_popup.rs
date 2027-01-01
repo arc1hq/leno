@@ -4,7 +4,10 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{Anchor, App, Div, FocusHandle, Focusable, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    Anchor, App, Div, FocusHandle, Focusable, FontWeight, Pixels, SharedString, Window, div,
+    prelude::*, px,
+};
 use leno_gpui::{
     choices,
     date_field::Format,
@@ -158,20 +161,23 @@ impl DatePopup {
         let t = self.theme;
         let popup = &model.popup;
         let room = popup.available_size(window);
+        let days = px(self.calendar.full_width());
+        let above = self.presets_width(window) + days > room.width;
         let presets = (!self.presets.is_empty()).then(|| {
             div()
                 .flex()
-                .flex_col()
                 .flex_none()
                 .gap(px(SPACE.tight))
                 .p(px(SPACE.stack))
                 .border_color(t.border)
-                .map(|el| {
-                    if self.rtl {
-                        el.border_l_1()
-                    } else {
-                        el.border_r_1()
-                    }
+                .map(|el| match (above, self.rtl) {
+                    (true, rtl) => el
+                        .w(days)
+                        .flex_wrap()
+                        .border_b_1()
+                        .when(rtl, Styled::flex_row_reverse),
+                    (false, true) => el.flex_col().border_l_1(),
+                    (false, false) => el.flex_col().border_r_1(),
                 })
                 .children(
                     self.presets
@@ -193,7 +199,11 @@ impl DatePopup {
         let body = div()
             .id(format!("{}-body", popup.id()))
             .flex()
-            .when(self.rtl, Styled::flex_row_reverse)
+            .map(|el| match (above, self.rtl) {
+                (true, _) => el.flex_col(),
+                (false, true) => el.flex_row_reverse(),
+                (false, false) => el,
+            })
             .min_h_0()
             .overflow_scroll()
             .children(presets)
@@ -210,6 +220,20 @@ impl DatePopup {
             MOTION.overlay.seconds * t.motion_scale(),
             MOTION.exit.seconds * t.motion_scale(),
         )
+    }
+
+    /// The room that the presets need beside the calendar.
+    fn presets_width(&self, window: &Window) -> Pixels {
+        let size = ButtonSize::Sm.metrics(&self.theme);
+        let mut style = window.text_style();
+        style.font_weight = FontWeight(size.font.weight);
+        let widest = self.presets.iter().map(|preset| {
+            let run = style.to_run(preset.label.len());
+            let text = window.text_system();
+            let line = text.shape_line(preset.label.clone(), px(size.font.size), &[run], None);
+            line.width()
+        });
+        widest.fold(px(0.), Pixels::max) + px(2. * (size.padding + SPACE.stack) + 1.)
     }
 
     fn preset(
@@ -235,13 +259,14 @@ impl DatePopup {
             .aria_label(preset.label.clone())
             .flex()
             .items_center()
+            .max_w_full()
             .h(px(size.height))
             .px(px(size.padding))
             .rounded(px(size.radius))
             .whitespace_nowrap()
             .cursor_default()
             .when(self.rtl, Styled::flex_row_reverse)
-            .child(preset.label.clone());
+            .child(div().min_w_0().truncate().child(preset.label.clone()));
         let face = raised(typography(face, size.font), t, ButtonKind::Ghost, status)
             .when(current, |el| el.bg(t.item_highlight));
         let (next, close, on_change) = (preset.value.clone(), popup.clone(), on_change.clone());

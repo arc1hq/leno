@@ -2,6 +2,8 @@
 
 //! Stars that show a score and let people pick one. The app keeps the score.
 
+use std::rc::Rc;
+
 use gpui::{App, Div, SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px};
 pub use leno_gpui::rating::{Scale, value_text};
 use leno_gpui::{gauge, progress::Progress, rating};
@@ -12,6 +14,7 @@ use super::{
     theme::{DISABLED, Density},
 };
 
+type OnPreview = Rc<dyn Fn(&Option<f32>, &mut Window, &mut App)>;
 type Words = Box<dyn Fn(Option<f32>) -> String>;
 
 /// A row of stars, five unless you pass another scale.
@@ -24,6 +27,7 @@ pub struct Rating {
     rtl: bool,
     disabled: bool,
     words: Option<Words>,
+    on_preview: Option<OnPreview>,
     star_style: StyleRefinement,
 }
 
@@ -37,6 +41,7 @@ impl Rating {
             rtl: false,
             disabled: false,
             words: None,
+            on_preview: None,
             star_style: StyleRefinement::default(),
         }
     }
@@ -73,6 +78,16 @@ impl Rating {
         self
     }
 
+    /// Hear which score the pointer previews, such as to name it beside the stars.
+    /// `None` means that they show the saved score again.
+    pub fn on_preview(
+        mut self,
+        on_preview: impl Fn(&Option<f32>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_preview = Some(Rc::new(on_preview));
+        self
+    }
+
     /// Restyle the filled part of every star, such as its text color.
     pub fn style_star(mut self, style: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
         self.star_style = style(self.star_style);
@@ -90,6 +105,10 @@ impl Rating {
     ) -> Stateful<Div> {
         let id = self.key.clone();
         let bound = rating::bind(id, self.scale, value, self.rtl, self.disabled, window, cx);
+        let bound = match self.on_preview.clone() {
+            Some(hear) => bound.on_preview(move |score, window, cx| hear(score, window, cx)),
+            None => bound,
+        };
         let row = self
             .row(bound.shown())
             .when(self.disabled, |el| el.opacity(DISABLED))

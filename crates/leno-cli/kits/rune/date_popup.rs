@@ -9,11 +9,14 @@ use super::date_typed::Typed;
 use super::list_row::LIST_GAP;
 use super::popup::{anchored_on, surface};
 use super::segments::End;
-use super::style::{Theme, label};
+use super::style::{Theme, label, text_style};
 use super::theme::SPACE;
 use leno_rune::date_field::{self, Format};
 use leno_rune::{Reason, button, calendar::grid_key, popover, popup::Popup};
 use rune::{Align, El, ScrollSpec, Side, Tx, col, row};
+
+/// What Rune keeps free between a popup and the edge of the window.
+const MARGIN: f32 = 8.0;
 
 /// A date or a range that one press picks, such as the last seven days.
 #[derive(Clone, Debug)]
@@ -236,19 +239,29 @@ impl DatePopup<'_> {
             Some(adjust) => adjust(calendar),
             None => calendar,
         };
+        let days = calendar.full_width();
+        let room = rune::memo::window_width().map_or(f32::INFINITY, |width| width - 2.0 * MARGIN);
+        let above = self.presets_width() + days > room;
         let calendar = calendar.build(&model.calendar, {
             let send = send.clone();
             move |s: &mut S, event, tx: &mut Tx| send(s, Event::Calendar(event), tx)
         });
         let presets = (!self.presets.is_empty()).then(|| {
             let presets = self.presets.iter().enumerate();
-            col()
-                .gap(SPACE.tight)
+            let list = if above {
+                row()
+                    .w(days)
+                    .flex_wrap()
+                    .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+            } else {
+                col().border_sides([0.0, 1.0, 0.0, 0.0], t.border)
+            };
+            list.gap(SPACE.tight)
                 .padding(SPACE.stack)
-                .border_sides([0.0, 1.0, 0.0, 0.0], t.border)
                 .children(presets.map(|(at, preset)| self.preset(at, preset, model, &send)))
         });
-        let body = row()
+        let body = if above { col() } else { row() };
+        let body = body
             .key(format!("{}-body", model.popup.id()))
             .min_h(0.0)
             .shrink()
@@ -266,6 +279,16 @@ impl DatePopup<'_> {
         .child(body);
         let popup = &model.popup;
         Some(popup.surface(panel, move |s: &mut S| &mut bind(s).popup))
+    }
+
+    /// The room that the presets need beside the calendar.
+    fn presets_width(&self) -> f32 {
+        let size = ButtonSize::Sm.metrics(&self.theme);
+        let widest = self.presets.iter().map(|preset| {
+            let style = text_style(size.font);
+            rune::text::measure(&preset.label, &[], style, None).0
+        });
+        widest.fold(0.0, f32::max) + 2.0 * (size.padding + SPACE.stack) + 1.0
     }
 
     fn preset<S: 'static>(
@@ -287,10 +310,16 @@ impl DatePopup<'_> {
             .key(format!("{}-preset-{at}", model.popup.id()))
             .label(&preset.label)
             .center_y()
+            .max_w_frac(1.0)
             .h(size.height)
             .px(size.padding)
             .radius(size.radius)
-            .child(label(&preset.label, size.font, t.ink).a11y_hidden());
+            .child(
+                label(&preset.label, size.font, t.ink)
+                    .min_w(0.0)
+                    .truncate()
+                    .a11y_hidden(),
+            );
         let (value, send) = (preset.value.clone(), send.clone());
         let mut face = raised(face, t, ButtonKind::Ghost, status);
         if current {

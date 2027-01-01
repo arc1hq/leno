@@ -261,3 +261,34 @@ fn a_key_shows_its_score_below_a_resting_pointer() {
     point(&mut rt, four);
     assert!(near(drawn(&rt), 4.0));
 }
+
+#[test]
+fn the_app_can_read_the_preview() {
+    let mut rt = runtime(Scale::new(5), |_| {});
+    let (one, four) = (at(&rt, 1.0), at(&rt, 4.0));
+    let previewing = |rt: &Runtime<App>| rt.state.model.previewing();
+    assert_eq!(previewing(&rt), None);
+    point(&mut rt, four);
+    assert_eq!(previewing(&rt), Some(4.0));
+    point(&mut rt, AWAY);
+    assert_eq!(previewing(&rt), None);
+
+    point(&mut rt, one);
+    rt.pointer_down(one.0, one.1);
+    point(&mut rt, four);
+    assert_eq!(previewing(&rt), Some(4.0));
+    press(&mut rt, Key::Escape);
+    assert_eq!(previewing(&rt), None);
+    rt.pointer_up(four.0, four.1);
+    point(&mut rt, AWAY);
+
+    point(&mut rt, four);
+    press(&mut rt, Key::Tab);
+    press(&mut rt, Key::Right);
+    assert_eq!(previewing(&rt), None, "a key shows its score");
+
+    point(&mut rt, one);
+    assert_eq!(previewing(&rt), Some(1.0));
+    rt.update(|s, _| s.model.disabled = true);
+    assert_eq!(previewing(&rt), None);
+}

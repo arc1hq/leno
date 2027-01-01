@@ -283,6 +283,12 @@ impl Calendar {
         (7. + f32::from(u8::from(self.week_numbers))) * self.cell()
     }
 
+    /// How wide all of it is.
+    pub(crate) fn full_width(&self) -> f32 {
+        let months = f32::from(self.rules.months.max(1));
+        months * (self.width() + SPACE.card) - SPACE.card + 2. * SPACE.group
+    }
+
     fn day_height(&self) -> f32 {
         let slot = self.slot.as_ref().map_or(0., |_| TYPE.caption.line_height);
         self.cell() + slot
