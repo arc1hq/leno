@@ -159,3 +159,9 @@ pub(crate) static SPINNER: Icon = Icon {
     view: 16.0,
     body: r#"<g stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6" opacity=".2"/><path stroke-linecap="round" d="M8 2a6 6 0 1 1-6 6"/></g>"#,
 };
+
+pub static GRIP: Icon = Icon {
+    name: "ph-dots-six-vertical",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"/>"#,
+};

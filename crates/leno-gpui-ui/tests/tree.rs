@@ -8,7 +8,7 @@ use gpui::{
 };
 use leno_gpui_ui::{
     Tree, theme,
-    tree::{Item, Light, Model, files, tree_from_paths},
+    tree::{Handler, Item, Light, Model, Moved, Target, files, tree_from_paths},
 };
 
 const PATHS: [&str; 6] = [
@@ -329,4 +329,323 @@ fn only_a_pointer_that_moves_lights_a_row(cx: &mut TestAppContext) {
     to(cx, assets);
     to(cx, point(px(400.), px(400.)));
     assert_eq!(hot(), [] as [std::string::String; 0]);
+}
+
+/// A tree whose rows move.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "One switch for each option under test"
+)]
+struct Outline {
+    model: Model,
+    items: Vec<Item>,
+    rtl: bool,
+    disabled: bool,
+    accept: bool,
+    apply: bool,
+    deepest: usize,
+    moves: Vec<String>,
+    chosen: Vec<String>,
+}
+
+impl Render for Outline {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (view, chosen) = (cx.entity(), cx.entity());
+        let accept = self.accept;
+        let tree = Tree::new(theme(false).with_motion_scale(0.), "files", "Files")
+            .rtl(self.rtl)
+            .disabled(self.disabled)
+            .deepest(self.deepest)
+            .reorder(
+                Handler::new(move |change: &Moved, _, cx| {
+                    view.update(cx, |this, _| {
+                        let parent = change.parent.as_deref().unwrap_or("top");
+                        let place = format!("{} in {parent} at {}", change.key, change.index);
+                        this.moves.push(place);
+                        if this.apply {
+                            this.items.clone_from(&change.items);
+                        }
+                    });
+                })
+                .accept(move |_, _| accept),
+            )
+            .build(
+                &self.items,
+                &self.model.clone(),
+                move |key, _, cx| chosen.update(cx, |this, _| this.chosen.push(key.to_owned())),
+                window,
+                cx,
+            );
+        div()
+            .size_full()
+            .child(div().w(px(240.)).h(px(400.)).child(tree))
+    }
+}
+
+/// Rows of 28 pixels: assets, assets/fonts, assets/logo.svg, docs, src, README.md.
+fn outline(cx: &mut TestAppContext) -> (Entity<Outline>, &mut VisualTestContext) {
+    let (view, cx) = cx.add_window_view(|_, cx| Outline {
+        model: Model::new(cx).opened(["assets"]),
+        items: tree_from_paths(&PATHS),
+        rtl: false,
+        disabled: false,
+        accept: true,
+        apply: true,
+        deepest: 9,
+        moves: Vec::new(),
+        chosen: Vec::new(),
+    });
+    cx.simulate_resize(size(px(500.), px(500.)));
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    (view, cx)
+}
+
+impl Outline {
+    fn text(&self) -> String {
+        fn write(items: &[Item], out: &mut Vec<String>) {
+            for item in items {
+                out.push(item.label.clone());
+                if let Some(children) = &item.children {
+                    out.push("(".into());
+                    write(children, out);
+                    out.push(")".into());
+                }
+            }
+        }
+        let mut out = Vec::new();
+        write(&self.items, &mut out);
+        out.join(" ")
+    }
+}
+
+const START: &str = "assets ( fonts ( inter.ttf ) logo.svg ) docs ( guide.md ) \
+                     src ( main.rs theme.rs ) README.md";
+
+fn text(view: &Entity<Outline>, cx: &VisualTestContext) -> String {
+    view.read_with(cx, |v, _| v.text())
+}
+
+fn change(view: &Entity<Outline>, cx: &mut VisualTestContext, change: impl FnOnce(&mut Outline)) {
+    view.update(cx, |v, cx| {
+        change(v);
+        cx.notify();
+    });
+    cx.run_until_parked();
+}
+
+fn focus_outline(view: &Entity<Outline>, cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes("f13");
+    cx.update(|window, cx| view.read(cx).model.focus_handle(cx).focus(window, cx));
+    cx.run_until_parked();
+}
+
+fn target(view: &Entity<Outline>, cx: &VisualTestContext) -> Option<Target<String>> {
+    view.read_with(cx, |v, _| v.model.target())
+}
+
+fn press(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+}
+
+fn drag(cx: &mut VisualTestContext, to: Point<Pixels>) {
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn release(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_row_drops_between_rows_at_the_level_of_the_pointer(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    let readme = row(cx, "README.md").unwrap();
+    let logo = row(cx, "assets/logo.svg").unwrap();
+    press(cx, readme.center());
+    // The edge between logo.svg and docs takes either level.
+    let edge = point(readme.center().x, logo.bottom());
+    drag(cx, edge);
+    let after = |level| Some(Target::After("assets/logo.svg".to_owned(), level));
+    assert_eq!(target(&view, cx), after(1));
+    assert!(cx.debug_bounds("dragged").is_some(), "its name follows");
+    drag(cx, edge + point(px(20.), px(0.)));
+    assert_eq!(target(&view, cx), after(2));
+    drag(cx, edge + point(px(200.), px(0.)));
+    assert_eq!(target(&view, cx), after(2), "a file holds nothing");
+    assert_eq!(text(&view, cx), START);
+    release(cx, edge + point(px(20.), px(0.)));
+    assert_eq!(
+        view.read_with(cx, |v, _| v.moves.clone()),
+        ["README.md in assets at 2"]
+    );
+    assert_eq!(
+        text(&view, cx),
+        "assets ( fonts ( inter.ttf ) logo.svg README.md ) docs ( guide.md ) \
+         src ( main.rs theme.rs )"
+    );
+    assert_eq!(target(&view, cx), None);
+    assert!(cx.debug_bounds("dragged").is_none());
+    assert!(view.read_with(cx, |v, _| v.chosen.is_empty()), "no click");
+    let lit = view.read_with(cx, |v, _| v.model.highlight());
+    assert_eq!(lit.as_deref(), Some("README.md"));
+}
+
+#[gpui::test]
+fn a_row_drops_into_a_closed_branch_which_opens(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    let (readme, src) = (row(cx, "README.md").unwrap(), row(cx, "src").unwrap());
+    press(cx, readme.center());
+    drag(cx, src.center());
+    assert_eq!(target(&view, cx), Some(Target::Into("src".into())));
+    release(cx, src.center());
+    assert_eq!(
+        view.read_with(cx, |v, _| v.moves.clone()),
+        ["README.md in src at 2"]
+    );
+    assert!(row(cx, "src/main.rs").is_some(), "people see where it went");
+
+    // A branch also opens under a pointer that rests on it.
+    let docs = row(cx, "docs").unwrap();
+    let fonts = row(cx, "assets/fonts").unwrap();
+    press(cx, docs.center());
+    drag(cx, fonts.center());
+    assert!(row(cx, "assets/fonts/inter.ttf").is_none());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(700));
+    cx.run_until_parked();
+    assert!(row(cx, "assets/fonts/inter.ttf").is_some());
+    cx.simulate_keystrokes("escape");
+    assert_eq!(target(&view, cx), None);
+    release(cx, fonts.center());
+    assert_eq!(view.read_with(cx, |v, _| v.moves.len()), 1);
+}
+
+#[gpui::test]
+fn a_branch_never_drops_into_itself(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    let assets = row(cx, "assets").unwrap();
+    let fonts = row(cx, "assets/fonts").unwrap();
+    press(cx, assets.center());
+    drag(cx, fonts.center());
+    assert!(view.read_with(cx, |v, _| {
+        v.model.is_moving("assets") && v.model.is_moving("assets/logo.svg")
+    }));
+    assert_eq!(target(&view, cx), None);
+    release(cx, fonts.center());
+    assert_eq!(text(&view, cx), START);
+}
+
+#[gpui::test]
+fn keys_move_a_row_and_change_its_level(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    focus_outline(&view, cx);
+    cx.simulate_keystrokes("end space up up");
+    let at = |key: &str, level| Some(Target::After(key.to_owned(), level));
+    assert_eq!(target(&view, cx), at("assets/logo.svg", 1));
+    cx.simulate_keystrokes("right");
+    assert_eq!(target(&view, cx), at("assets/logo.svg", 2));
+    cx.simulate_keystrokes("space");
+    assert_eq!(
+        view.read_with(cx, |v, _| v.moves.clone()),
+        ["README.md in assets at 2"]
+    );
+    assert!(view.read_with(cx, |v, _| v.chosen.is_empty()));
+    let lit = |view: &Entity<Outline>, cx: &VisualTestContext| {
+        view.read_with(cx, |v, _| v.model.highlight().unwrap())
+    };
+    assert_eq!(lit(&view, cx), "README.md");
+    // The tree goes on as before.
+    cx.simulate_keystrokes("up enter");
+    assert_eq!(
+        view.read_with(cx, |v, _| v.chosen.clone()),
+        ["assets/logo.svg"]
+    );
+    cx.simulate_keystrokes("space up escape");
+    assert_eq!(target(&view, cx), None);
+    assert_eq!(view.read_with(cx, |v, _| v.moves.len()), 1);
+    cx.simulate_keystrokes("space home");
+    cx.update(Window::blur);
+    cx.run_until_parked();
+    assert!(!view.read_with(cx, |v, _| v.model.is_moving("assets/logo.svg")));
+}
+
+#[gpui::test]
+fn a_move_is_announced_with_its_branch(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    focus_outline(&view, cx);
+    let heard = |cx: &mut VisualTestContext| {
+        cx.simulate_accessibility_activation();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.update(|window, _| window.debug_a11y_tree_json())
+            .unwrap_or_default()
+    };
+    cx.simulate_keystrokes("end space");
+    assert!(heard(cx).contains("Picked up README.md, level 1, position 4 of 4."));
+    cx.simulate_keystrokes("up up right");
+    assert!(heard(cx).contains("README.md, level 2 in assets, position 3 of 3."));
+    cx.simulate_keystrokes("enter");
+    assert!(heard(cx).contains("Dropped README.md at level 2 in assets, position 3 of 3."));
+}
+
+#[gpui::test]
+fn a_tree_refuses_moves(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    focus_outline(&view, cx);
+    change(&view, cx, |v| v.accept = false);
+    cx.simulate_keystrokes("end space up enter");
+    assert!(view.read_with(cx, |v, _| v.moves.is_empty()));
+    change(&view, cx, |v| (v.accept, v.apply) = (true, false));
+    cx.simulate_keystrokes("end space up enter");
+    assert_eq!(text(&view, cx), START);
+    assert_eq!(target(&view, cx), None);
+    // Nothing lands below the deepest level.
+    change(&view, cx, |v| v.deepest = 1);
+    cx.simulate_keystrokes("end space up up right");
+    let logo = Target::After("assets/logo.svg".to_owned(), 1);
+    assert_eq!(target(&view, cx), Some(logo));
+    change(&view, cx, |v| v.disabled = true);
+    assert!(!view.read_with(cx, |v, _| v.model.is_moving("README.md")));
+    let (readme, docs) = (row(cx, "README.md").unwrap(), row(cx, "docs").unwrap());
+    press(cx, readme.center());
+    drag(cx, docs.center());
+    assert_eq!(target(&view, cx), None);
+    release(cx, docs.center());
+}
+
+#[gpui::test]
+fn a_moving_row_can_go_away(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    let (readme, docs) = (row(cx, "README.md").unwrap(), row(cx, "docs").unwrap());
+    press(cx, readme.center());
+    drag(cx, docs.center());
+    change(&view, cx, |v| drop(v.items.pop()));
+    assert!(cx.debug_bounds("dragged").is_none());
+    release(cx, docs.center());
+    assert!(view.read_with(cx, |v, _| v.moves.is_empty()));
+    focus_outline(&view, cx);
+    cx.simulate_keystrokes("space up");
+    assert!(view.read_with(cx, |v, _| v.model.is_moving("src")));
+}
+
+#[gpui::test]
+fn a_drag_reads_levels_from_the_right(cx: &mut TestAppContext) {
+    let (view, cx) = outline(cx);
+    change(&view, cx, |v| v.rtl = true);
+    let readme = row(cx, "README.md").unwrap();
+    let logo = row(cx, "assets/logo.svg").unwrap();
+    press(cx, readme.center());
+    let edge = point(readme.center().x - px(20.), logo.bottom());
+    drag(cx, edge);
+    let after = Target::After("assets/logo.svg".to_owned(), 2);
+    assert_eq!(target(&view, cx), Some(after));
+    cx.simulate_keystrokes("escape");
+    release(cx, edge);
+    focus_outline(&view, cx);
+    cx.simulate_keystrokes("end space up up left");
+    let after = Target::After("assets/logo.svg".to_owned(), 2);
+    assert_eq!(target(&view, cx), Some(after));
 }

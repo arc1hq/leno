@@ -4,16 +4,20 @@
 //! Store a [`Model`] in the view.
 
 use gpui::{
-    AnimationExt, AnyElement, App, Div, SharedString, Stateful, StyleRefinement, Window, div,
-    prelude::*, px,
+    AnimationExt, AnyElement, App, Div, SharedString, Stateful, StyleRefinement, Window, anchored,
+    deferred, div, point, prelude::*, px,
 };
-use leno_gpui::tree::Options;
-pub use leno_gpui::tree::{Item, Light, Row, Tree as Model, tree_from_paths};
+pub use leno_gpui::tree::{
+    Handler, Item, Light, Moved, Row, Target, Tree as Model, tree_from_paths,
+};
+use leno_gpui::tree::{Options, Reorder};
 
 use super::{
-    icons, scroll_area,
+    icons,
+    popup::elevation,
+    scroll_area,
     style::{Theme, restyle, spring, typography},
-    theme::{DISABLED, FOCUS},
+    theme::{DISABLED, FOCUS, SHADOW, SPACE},
 };
 
 type Glyph = Box<dyn Fn(&Row<'_>) -> Option<AnyElement>>;
@@ -31,6 +35,8 @@ pub struct Tree {
     disabled: bool,
     icon: Option<Glyph>,
     row_style: StyleRefinement,
+    reorder: Option<Handler<Moved>>,
+    deepest: Option<usize>,
 }
 
 impl Tree {
@@ -43,6 +49,8 @@ impl Tree {
             disabled: false,
             icon: None,
             row_style: StyleRefinement::default(),
+            reorder: None,
+            deepest: None,
         }
     }
 
@@ -61,6 +69,20 @@ impl Tree {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Let people move the rows between and into branches. They drag a row with
+    /// a mouse, or pick it up with Space. Apply each [`Moved`] to your own data
+    /// in the handler.
+    pub fn reorder(mut self, on_move: Handler<Moved>) -> Self {
+        self.reorder = Some(on_move);
+        self
+    }
+
+    /// The deepest level that a row may move to, counted from 1.
+    pub fn deepest(mut self, level: usize) -> Self {
+        self.deepest = Some(level);
         self
     }
 
@@ -98,14 +120,86 @@ impl Tree {
             rtl: self.rtl,
             disabled: self.disabled,
         };
-        let face = |row: Row<'_>, chevron| self.row(&row, chevron);
-        let (tree, view) = model.bind(tree, options, face, on_select, window, cx);
-        tree.child(view.min_h_0()).child(scroll_area::bars(
-            t,
-            model.area(),
-            self.rtl,
-            StyleRefinement::default(),
-        ))
+        let (tree, view) = if let Some(handler) = &self.reorder {
+            let reorder = Reorder {
+                indent: t.metrics.tree.indent,
+                deepest: self.deepest,
+                ..Reorder::new(handler.clone())
+            };
+            let target = model.target();
+            let face = |row: Row<'_>, chevron| {
+                let moving = model.is_moving(&row.item.value);
+                self.row(&row, chevron)
+                    .when(moving, |el| el.opacity(DISABLED))
+                    .children(target.as_ref().and_then(|at| self.mark(at, &row)))
+            };
+            model.bind_reorder(tree, options, reorder, face, on_select, window, cx)
+        } else {
+            let face = |row: Row<'_>, chevron| self.row(&row, chevron);
+            model.bind(tree, options, face, on_select, window, cx)
+        };
+        tree.child(view.min_h_0())
+            .child(scroll_area::bars(
+                t,
+                model.area(),
+                self.rtl,
+                StyleRefinement::default(),
+            ))
+            .children(self.ghost(items, model))
+    }
+
+    /// The place of a moving row, if this row shows it.
+    fn mark(&self, target: &Target<String>, row: &Row<'_>) -> Option<Div> {
+        let t = &self.theme;
+        let m = t.metrics.tree;
+        let key = &row.item.value;
+        let line = |level: usize| {
+            let depth = level.saturating_sub(1);
+            let start = px(m.padding + (1..=depth).map(|_| m.indent).sum::<f32>());
+            let line = div()
+                .absolute()
+                .h(px(FOCUS.width))
+                .rounded(px(FOCUS.width))
+                .bg(t.focus);
+            if self.rtl {
+                line.left(px(m.padding)).right(start)
+            } else {
+                line.left(start).right(px(m.padding))
+            }
+        };
+        match target {
+            Target::Before(at, level) if at == key => Some(line(*level).top_0()),
+            Target::After(at, level) if at == key => Some(line(*level).bottom_0()),
+            Target::Into(at) if at == key => Some(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(t.radii.md))
+                    .border(px(FOCUS.width))
+                    .border_color(t.focus),
+            ),
+            Target::Before(..) | Target::After(..) | Target::Into(_) => None,
+        }
+    }
+
+    /// The name of a dragged row, beside the pointer.
+    fn ghost(&self, items: &[Item], model: &Model) -> Option<impl IntoElement + use<>> {
+        let (key, at) = model.dragged()?;
+        let t = &self.theme;
+        let m = t.metrics.tree;
+        let chip = typography(div(), m.font)
+            .debug_selector(|| "dragged".into())
+            .flex()
+            .items_center()
+            .h(px(m.row))
+            .px(px(m.padding))
+            .rounded(px(t.radii.md))
+            .bg(t.surface)
+            .text_color(t.ink)
+            .shadow(elevation(t, SHADOW.popup_near, SHADOW.popup_far))
+            .child(name(items, &key)?.to_owned());
+        let beside = at + point(px(SPACE.group), px(SPACE.group));
+        Some(deferred(anchored().position(beside).child(chip)))
     }
 
     fn row(&self, line: &Row<'_>, chevron: Div) -> Div {
@@ -195,6 +289,15 @@ impl Tree {
             el.child(icons::CARET_DOWN.turned(side, closed * (1. - open)))
         })
     }
+}
+
+fn name<'a>(items: &'a [Item], key: &str) -> Option<&'a str> {
+    items.iter().find_map(|item| {
+        if item.value == key {
+            return Some(item.label.as_str());
+        }
+        name(item.children.as_deref()?, key)
+    })
 }
 
 /// Folders for branches and files for the rest.

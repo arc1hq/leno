@@ -313,6 +313,31 @@ pub(crate) const STAR_FILL: Icon = Icon {
     ],
 };
 
+pub(crate) const GRIP: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((88., 60.)),
+        Step::Arc(4., true, (96., 60.)),
+        Step::Arc(4., true, (88., 60.)),
+        Step::From((160., 60.)),
+        Step::Arc(4., true, (168., 60.)),
+        Step::Arc(4., true, (160., 60.)),
+        Step::From((88., 128.)),
+        Step::Arc(4., true, (96., 128.)),
+        Step::Arc(4., true, (88., 128.)),
+        Step::From((160., 128.)),
+        Step::Arc(4., true, (168., 128.)),
+        Step::Arc(4., true, (160., 128.)),
+        Step::From((88., 196.)),
+        Step::Arc(4., true, (96., 196.)),
+        Step::Arc(4., true, (88., 196.)),
+        Step::From((160., 196.)),
+        Step::Arc(4., true, (168., 196.)),
+        Step::Arc(4., true, (160., 196.)),
+    ],
+};
+
 impl Icon {
     pub fn draw(&'static self, side: f32, ink: Hsla) -> impl IntoElement {
         canvas(
