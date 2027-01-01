@@ -9,6 +9,7 @@ mod tests;
 
 use std::cmp::Ordering;
 use std::fmt;
+use std::rc::Rc;
 
 use crate::Status;
 use crate::behavior::roving::{Arrow, Key, KeyEvent};
@@ -73,6 +74,16 @@ impl Value {
         }
     }
 
+    /// The later of two lower limits, such as `min` and the start of a range.
+    #[must_use]
+    fn later(self, other: Value) -> Value {
+        if self.against(other) == Ordering::Less {
+            other
+        } else {
+            self
+        }
+    }
+
     /// The order of what both have. A limit that is a date takes its whole day,
     /// and one that is a time holds on every day.
     fn against(self, limit: Value) -> Ordering {
@@ -91,32 +102,90 @@ impl Value {
     }
 }
 
-/// What the app allows and the words of its language.
-#[derive(Clone, Copy)]
-pub struct Rules<'a> {
+/// What the app allows and the words of its language. Cheap to clone, for the
+/// handlers of a renderer.
+#[derive(Clone)]
+pub struct Rules {
     /// Where an empty part starts, and the century of a year with two digits.
     pub today: Date,
-    pub names: &'a Names,
+    /// English without any.
+    pub names: Option<Rc<Names>>,
     /// Only [`Status::Enabled`] takes edits. Only [`Status::Disabled`] also
     /// keeps focus from moving.
     pub status: Status,
     /// People can type a value past the limits. [`DateField::problem`] tells.
     pub min: Option<Value>,
     pub max: Option<Value>,
-    pub unavailable: &'a dyn Fn(Date) -> bool,
+    /// Days in between that cannot be chosen.
+    pub unavailable: Option<Rc<dyn Fn(Date) -> bool>>,
 }
 
-impl Rules<'_> {
+impl Rules {
     /// Every value allowed, with English names.
     pub fn new(today: Date) -> Self {
         Self {
             today,
-            names: &ENGLISH,
+            names: None,
             status: Status::Enabled,
             min: None,
             max: None,
-            unavailable: &|_| false,
+            unavailable: None,
         }
+    }
+
+    /// The names that count: the app's or the English ones.
+    pub fn words(&self) -> &Names {
+        self.names.as_deref().unwrap_or(&ENGLISH)
+    }
+
+    /// The rules of the end of a range: the same, and not before `start`. A range
+    /// of times may pass midnight, so its end stays free.
+    #[must_use]
+    pub fn starting(mut self, start: Option<Value>) -> Self {
+        if let Some(start) = start.filter(|start| start.date().is_some()) {
+            self.min = Some(self.min.map_or(start, |min| min.later(start)));
+        }
+        self
+    }
+
+    /// The limit that a problem is about, for its message. It reads as the
+    /// field does, except that a date alone never gets a time.
+    pub fn limit(&self, problem: Problem, format: &Format) -> Option<String> {
+        let limit = match problem {
+            Problem::BeforeMin => self.min,
+            Problem::AfterMax => self.max,
+            Problem::Partial | Problem::Unavailable => None,
+        }?;
+        let both = format.has(Part::Day) && format.has(Part::Hour);
+        match limit {
+            Value::Date(date) if both => Some(self.words().medium(date)),
+            Value::Time(time) if both => {
+                let clock = if format.twelve() {
+                    Format::time()
+                } else {
+                    Format::time_24()
+                };
+                clock.write(time.into(), self.words())
+            }
+            Value::Date(_) | Value::Time(_) | Value::DateTime(_) => {
+                format.write(limit, self.words())
+            }
+        }
+    }
+
+    fn blocks(&self, date: Date) -> bool {
+        self.unavailable.as_ref().is_some_and(|blocks| blocks(date))
+    }
+}
+
+impl fmt::Debug for Rules {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rules")
+            .field("today", &self.today)
+            .field("status", &self.status)
+            .field("min", &self.min)
+            .field("max", &self.max)
+            .finish_non_exhaustive()
     }
 }
 
@@ -131,12 +200,20 @@ pub enum Problem {
     Unavailable,
 }
 
+/// Out of a field at one of its ends, or into the one that reads on from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Back,
+    Ahead,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input<'a> {
     /// A key without text. Left and Right change parts. Up, Down, Page Up, Page
     /// Down, Home and End change the active one.
     Key(KeyEvent),
-    /// Typed or dictated text, after an input method is done with it.
+    /// Typed or dictated text, after an input method is done with it. A whole
+    /// value in one piece, as autofill sends it, replaces every part.
     Type(&'a str),
     /// Erase the last digit, then the part, then go back a part.
     Backspace,
@@ -147,6 +224,9 @@ pub enum Input<'a> {
     Paste(&'a str),
     /// Focus landed on a part by a press or Tab.
     Focus(Part),
+    /// Focus came over from a field that set [`Outcome::leave`]. Ahead lands on
+    /// the first part and back on the last one.
+    Enter(Way),
     /// Focus left the field.
     Blur,
     /// Return. Settle what is typed before a form reads the value.
@@ -163,6 +243,9 @@ pub struct Outcome {
     pub refused: bool,
     /// Move keyboard focus to this part.
     pub focus: Option<Part>,
+    /// The input went past the first or last part. The end of a range can take
+    /// focus then, with [`Input::Enter`]. A field on its own ignores it.
+    pub leave: Option<Way>,
 }
 
 /// One part to draw.
@@ -180,6 +263,22 @@ pub struct Segment {
     pub min: u16,
     pub max: u16,
     pub value_text: String,
+}
+
+impl Segment {
+    /// The widest texts this part shows, with a zero for any digit. Reserve room
+    /// for each of them and use tabular digits, so that typing moves nothing.
+    pub fn widest(&self, names: &Names) -> Vec<String> {
+        let mut texts = vec![names.placeholder(self.part).to_owned()];
+        match self.part {
+            Part::Period => texts.extend(names.periods.iter().map(ToString::to_string)),
+            Part::Year => texts.push("0000".to_owned()),
+            Part::Month | Part::Day | Part::Hour | Part::Minute | Part::Second => {
+                texts.push("00".to_owned());
+            }
+        }
+        texts
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,7 +299,12 @@ pub struct DateField {
     /// A part just filled up and passed focus on. The separator people type
     /// out of habit then does not skip another.
     advanced: bool,
+    /// The input being handled went past an end.
+    leave: Option<Way>,
 }
+
+/// Text from here on may be a whole value and not only what fits a part or two.
+const WHOLE: usize = 8;
 
 impl DateField {
     pub fn new(format: Format, value: Option<Value>) -> Self {
@@ -212,6 +316,7 @@ impl DateField {
             format,
             typing: None,
             advanced: false,
+            leave: None,
         }
     }
 
@@ -260,7 +365,7 @@ impl DateField {
     }
 
     /// Show it once focus leaves, as a field being typed is often not valid yet.
-    pub fn problem(&self, rules: &Rules<'_>) -> Option<Problem> {
+    pub fn problem(&self, rules: &Rules) -> Option<Problem> {
         let Some(value) = self.value else {
             return (!self.is_empty()).then_some(Problem::Partial);
         };
@@ -270,7 +375,7 @@ impl DateField {
             Some(Problem::BeforeMin)
         } else if past(rules.max, Ordering::Greater) {
             Some(Problem::AfterMax)
-        } else if value.date().is_some_and(rules.unavailable) {
+        } else if value.date().is_some_and(|date| rules.blocks(date)) {
             Some(Problem::Unavailable)
         } else {
             None
@@ -327,7 +432,7 @@ impl DateField {
         (!self.is_empty()).then(|| self.pieces(names).into_iter().map(text).collect())
     }
 
-    pub fn on(&mut self, input: Input<'_>, rules: &Rules<'_>) -> Outcome {
+    pub fn on(&mut self, input: Input<'_>, rules: &Rules) -> Outcome {
         self.on_if(input, rules, |_| true)
     }
 
@@ -336,7 +441,7 @@ impl DateField {
     pub fn on_if(
         &mut self,
         input: Input<'_>,
-        rules: &Rules<'_>,
+        rules: &Rules,
         accept: impl FnOnce(Option<Value>) -> bool,
     ) -> Outcome {
         if rules.status == Status::Disabled {
@@ -357,26 +462,48 @@ impl DateField {
                 self.finish(rules);
                 self.activate(part);
             }
+            Input::Enter(way) => {
+                self.finish(rules);
+                self.active = match way {
+                    Way::Ahead => self.format.first(),
+                    Way::Back => self.format.last(),
+                };
+                self.advanced = way == Way::Ahead;
+            }
             Input::Blur | Input::Commit => self.finish(rules),
             _ if !edits => {}
-            Input::Type(text) => self.insert(text, advanced, rules),
+            Input::Type(text) => {
+                let whole = text.chars().nth(WHOLE - 1).is_some();
+                let whole = whole.then(|| self.format.read(text, rules.words(), rules.today));
+                if let Some(value) = whole.flatten() {
+                    self.fill(value);
+                    // Typing it would end here too.
+                    self.active = self.format.last();
+                    self.leave = Some(Way::Ahead);
+                } else {
+                    self.insert(text, advanced, rules);
+                }
+            }
             Input::Backspace => self.erase(rules),
             Input::Delete => self.empty(),
             Input::Clear => {
                 self.parts = Parts::default();
                 self.typing = None;
             }
-            Input::Paste(text) => match self.format.read(text, rules.names, rules.today) {
-                Some(value) => {
-                    self.parts = Parts::of(Some(value), &self.format);
-                    self.typing = None;
-                }
+            Input::Paste(text) => match self.format.read(text, rules.words(), rules.today) {
+                Some(value) => self.fill(value),
                 None => outcome.refused = true,
             },
         }
         self.settle(&before, accept, &mut outcome);
         outcome.focus = (self.active != before.active).then_some(self.active);
+        outcome.leave = self.leave.take();
         outcome
+    }
+
+    fn fill(&mut self, value: Value) {
+        self.parts = Parts::of(Some(value), &self.format);
+        self.typing = None;
     }
 
     /// Make the parts into the value, unless one may take another digit.
@@ -413,23 +540,36 @@ impl DateField {
     }
 
     /// Go to the next part, or the one before. False at the ends.
-    fn go(&mut self, ahead: bool) -> bool {
+    fn go(&mut self, way: Way) -> bool {
         let parts: Vec<Part> = self.format.parts().collect();
         let at = parts.iter().position(|part| *part == self.active);
-        let to = at.and_then(|at| at.checked_add_signed(if ahead { 1 } else { -1 }));
-        let part = to.and_then(|to| parts.get(to));
-        part.map(|part| self.active = *part).is_some()
+        let to = at.and_then(|at| {
+            at.checked_add_signed(match way {
+                Way::Ahead => 1,
+                Way::Back => -1,
+            })
+        });
+        if let Some(part) = to.and_then(|to| parts.get(to)) {
+            self.active = *part;
+            return true;
+        }
+        self.leave = Some(way);
+        false
     }
 
-    fn key(&mut self, event: KeyEvent, edits: bool, rules: &Rules<'_>) -> bool {
+    fn key(&mut self, event: KeyEvent, edits: bool, rules: &Rules) -> bool {
         if event.ignored() || event.modifiers.command {
             return false;
         }
         let by = match event.key {
             Key::Arrow(arrow) => match arrow.inline(event.rtl) {
-                Arrow::Left | Arrow::Right => {
+                side @ (Arrow::Left | Arrow::Right) => {
                     self.finish(rules);
-                    self.go(arrow.inline(event.rtl) == Arrow::Right);
+                    self.go(if side == Arrow::Right {
+                        Way::Ahead
+                    } else {
+                        Way::Back
+                    });
                     return true;
                 }
                 Arrow::Up => 1,
@@ -460,7 +600,7 @@ impl DateField {
     }
 
     /// Settle a part that could have taken another digit.
-    fn finish(&mut self, rules: &Rules<'_>) {
+    fn finish(&mut self, rules: &Rules) {
         let Some(typing) = self.typing.take() else {
             return;
         };
@@ -471,29 +611,31 @@ impl DateField {
         self.parts.clamp_day();
     }
 
-    fn insert(&mut self, text: &str, mut advanced: bool, rules: &Rules<'_>) {
+    fn insert(&mut self, text: &str, mut advanced: bool, rules: &Rules) {
         for c in text.chars() {
             let passed = std::mem::take(&mut advanced);
             if let Some(digit) = digit(c).filter(|_| self.active != Part::Period) {
                 if self.digit(digit) {
-                    advanced = self.go(true);
+                    advanced = self.go(Way::Ahead);
                     if !advanced {
                         break;
                     }
                 }
-            } else if let Some(period) = self.period(c, rules.names) {
+            } else if let Some(period) = self.period(c, rules.words()) {
                 self.finish(rules);
                 self.parts[Part::Period] = Some(period);
                 if self.active == Part::Period {
-                    advanced = self.go(true);
+                    advanced = self.go(Way::Ahead);
                 }
             } else if self.format.separates(c) {
                 // Nothing to leave behind, as after a part that moved on by itself.
                 if passed || (self.typing.is_none() && self.parts[self.active].is_none()) {
+                    // So that " - " between two dates is one separator.
+                    advanced = passed;
                     continue;
                 }
                 self.finish(rules);
-                if !self.go(true) {
+                if !self.go(Way::Ahead) {
                     break;
                 }
             }
@@ -549,7 +691,7 @@ impl DateField {
         }
     }
 
-    fn erase(&mut self, rules: &Rules<'_>) {
+    fn erase(&mut self, rules: &Rules) {
         let part = self.active;
         if let Some(mut typing) = self.typing.take_if(|typing| typing.text.len() > 1) {
             typing.text.pop();
@@ -559,7 +701,7 @@ impl DateField {
             self.empty();
         } else {
             self.finish(rules);
-            self.go(false);
+            self.go(Way::Back);
         }
     }
 
