@@ -86,6 +86,15 @@ fn colors_convert_to_the_values_css_gives() {
     near(hsv, [256.8595, 0.590_244, 0.803_922], 0.001);
     near(read("red").to_oklch(), [0.627_96, 0.257_68, 29.2339], 0.01);
     near(Color::WHITE.to_oklch(), [1.0, 0.0, 0.0], 0.001);
+    for (text, oklch) in [
+        ("lime", [0.866_44, 0.294_83, 142.495]),
+        ("blue", [0.452_01, 0.313_21, 264.052]),
+        ("yellow", [0.967_98, 0.211_01, 109.769]),
+        ("gray", [0.599_87, 0.0, 0.0]),
+        ("black", [0.0; 3]),
+    ] {
+        near(read(text).to_oklch(), oklch, 0.002);
+    }
 }
 
 #[test]
@@ -140,6 +149,37 @@ fn hue_survives_gray_and_black() {
     let typed = read("#000").keeping(blue);
     assert_eq!(typed.saturation(), blue.saturation());
     assert_eq!(read("red").keeping(blue), read("red"));
+}
+
+#[test]
+fn every_way_to_write_a_gray_keeps_the_hue() {
+    let blue = read("#3b82f6");
+    for text in [
+        "oklch(0.7 0 0)",
+        "oklch(1 0.2 30)",
+        "oklch(0 0.1 30)",
+        "oklch(0.5 0.00001 90)",
+        "hsl(10 0% 50%)",
+        "rgb(50% 50% 50%)",
+    ] {
+        let kept = read(text).keeping(blue);
+        assert_eq!(kept.hue().to_bits(), blue.hue().to_bits(), "{text}");
+        assert!(kept.looks_like(read(text)), "{text}");
+    }
+    let gray = read("oklch(0.7 0 0)");
+    assert_eq!([gray.hue(), gray.saturation()], [0.0; 2]);
+}
+
+#[test]
+fn saving_a_dark_color_in_8_bits_does_not_move_its_hue() {
+    for step in 0..=100_u8 {
+        let brightness = f32::from(step) / 100.0;
+        let last = Color::hsv(217.0, 0.76, brightness);
+        let saved = Color::packed(last.to_packed());
+        assert_eq!(saved.keeping(last), last);
+        let clear = saved.with_alpha(0.5).keeping(last);
+        assert_eq!(clear, last.with_alpha(0.5));
+    }
 }
 
 #[test]

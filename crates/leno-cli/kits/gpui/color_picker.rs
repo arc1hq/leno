@@ -323,6 +323,16 @@ impl ColorPicker {
         let hit = m.thumb + 2. * reach;
         let halo = FOCUS.width + FOCUS.offset;
         let id = area.id();
+        let knob = div()
+            .size(px(m.thumb))
+            .rounded_full()
+            .bg(ink(color.with_alpha(1.)))
+            .border(px(FOCUS.width))
+            .border_color(t.thumb)
+            .shadow(vec![
+                ring(t.thumb_edge_hover, 0.5),
+                BoxShadow::new(px(0.), px(1.), t.thumb_shadow).blur_radius(px(2.)),
+            ]);
         let thumb = div()
             .id("thumb")
             .debug_selector(|| format!("{id}-thumb"))
@@ -347,18 +357,7 @@ impl ColorPicker {
                         .bg(t.bg),
                 )
             })
-            .child(
-                div()
-                    .size(px(m.thumb))
-                    .rounded_full()
-                    .bg(ink(color.with_alpha(1.)))
-                    .border(px(FOCUS.width))
-                    .border_color(t.thumb)
-                    .shadow(vec![
-                        ring(t.thumb_edge_hover, 0.5),
-                        BoxShadow::new(px(0.), px(1.), t.thumb_shadow).blur_radius(px(2.)),
-                    ]),
-            );
+            .child(div().relative().child(knob).children(self.veil(m.thumb)));
         let surface = div()
             .id(area.id())
             .debug_selector(|| id.to_string())
@@ -367,9 +366,7 @@ impl ColorPicker {
             .flex_none()
             .w_full()
             .h(px(m.height))
-            .when(this.rules.disabled, |el| el.opacity(DISABLED))
-            .child(layer(ink(pure).into()))
-            .child(layer(fade(across, white, white.with_alpha(0.))))
+            .child(layer(fade(across, white, pure)))
             .child(layer(fade(180., black.with_alpha(0.), black)))
             .child(
                 div()
@@ -378,7 +375,8 @@ impl ColorPicker {
                     .rounded(px(t.radii.md))
                     .border_1()
                     .border_color(t.thumb_edge),
-            );
+            )
+            .children(self.veil(t.radii.md));
         let said = format!(
             "Saturation {}%, brightness {}%",
             (color.saturation() * 100.).round(),
@@ -441,10 +439,10 @@ impl ColorPicker {
         let colors = div()
             .absolute()
             .inset_0()
-            .when(self.rules.disabled, |el| el.opacity(DISABLED))
             .child(cap(first, Styled::left_0))
             .child(cap(last, Styled::right_0))
-            .child(middle);
+            .child(middle)
+            .children(self.veil(m.thumb));
         div().relative().flex_none().child(colors).child(slider)
     }
 
@@ -488,8 +486,15 @@ impl ColorPicker {
         let bound = model.read(cx).opacity.clone();
         let rail = self.rail(slider, &bound, strip, window, cx);
         let checks = self.checks().absolute().inset_0().rounded_full();
-        let checks = checks.when(self.rules.disabled, |el| el.opacity(DISABLED));
         div().relative().flex_none().child(checks).child(rail)
+    }
+
+    /// Dims the disabled colors below it. Opacity would apply to each of their
+    /// layers and let them show through each other.
+    fn veil(&self, radius: f32) -> Option<Div> {
+        let veil = div().absolute().inset_0().rounded(px(radius));
+        let veil = veil.bg(self.theme.bg.alpha(1. - DISABLED));
+        self.rules.disabled.then_some(veil)
     }
 
     /// The pattern that shows through a color with opacity.
@@ -640,7 +645,6 @@ impl ColorPicker {
                 el.debug_selector(move || shown.to_string())
                     .size(px(side))
                     .rounded(px(t.radii.sm))
-                    .when(self.rules.disabled, |el| el.opacity(DISABLED))
                     .focus_visible(|s| {
                         // A gap of the background keeps the ring apart from the color.
                         s.shadow(vec![
@@ -649,6 +653,7 @@ impl ColorPicker {
                         ])
                     })
                     .child(chip)
+                    .children(self.veil(t.radii.sm))
             },
             move |key, window, cx| {
                 if let Some(color) = color(key) {

@@ -303,3 +303,20 @@ fn space_belongs_to_the_content_that_has_focus(cx: &mut TestAppContext) {
     app.cx.simulate_keystrokes("pagedown");
     assert!(app.offset() > 0., "other keys still scroll around it");
 }
+
+#[gpui::test]
+fn right_to_left_starts_at_the_right_end(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, Axis::Horizontal, (VIEW, VIEW));
+    app.set(|this| this.rtl = true);
+    let across = |app: &App| app.model.offset(Orientation::Horizontal);
+    assert!(across(&app).abs() < f32::EPSILON);
+    for width in [300., 400.] {
+        app.set(|this| this.content.0 = width);
+        assert!((across(&app) - (width - VIEW)).abs() < 0.1, "{width}");
+    }
+    app.model.set_offset(Orientation::Horizontal, 120.);
+    for width in [400., 500.] {
+        app.set(|this| this.content.0 = width);
+        assert!((across(&app) - 120.).abs() < 0.1, "scrolled away from it");
+    }
+}

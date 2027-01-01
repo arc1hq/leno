@@ -246,3 +246,18 @@ fn density_sets_the_size_of_the_stars() {
     let [_, _, w, h] = rect(&rt, "rating");
     assert!(close(w, 90.0) && close(h, 16.0), "{w} {h}");
 }
+
+#[test]
+fn a_key_shows_its_score_below_a_resting_pointer() {
+    let mut rt = runtime(Scale::new(5), |_| {});
+    let (one, four) = (at(&rt, 1.0), at(&rt, 4.0));
+    point(&mut rt, four);
+    press(&mut rt, Key::Tab);
+    press(&mut rt, Key::Right);
+    assert_eq!(rt.state.score, Some(3.0));
+    assert!(near(drawn(&rt), 3.0), "{}", drawn(&rt));
+    point(&mut rt, one);
+    assert!(near(drawn(&rt), 1.0), "another star previews");
+    point(&mut rt, four);
+    assert!(near(drawn(&rt), 4.0));
+}

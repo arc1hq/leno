@@ -1,7 +1,11 @@
 //! Events in order, in one Tab stop. [`bind`] gives each event its focus handle
 //! for this render. Controls inside an event keep their own Tab stops and keys.
 
-use gpui::{App, Div, ElementId, Role, SharedString, Stateful, Window, prelude::*};
+use std::any::Any;
+
+use gpui::{
+    AnyElement, App, Div, ElementId, Role, SharedString, Stateful, Text, Window, prelude::*,
+};
 use leno::behavior::roving::Orientation;
 pub use leno::pattern::timeline::{Line, Place, places};
 
@@ -59,6 +63,21 @@ impl Events {
     /// Whether the event has focus and the keyboard was used last.
     pub fn is_focus_visible(&self, at: usize, window: &Window) -> bool {
         self.stops.is_focus_visible(at, window)
+    }
+}
+
+/// Prepare what an event shows below its title. Plain text gets this id, without
+/// which a screen reader does not find it. Other elements keep their own.
+pub fn content(id: impl Into<ElementId>, content: impl IntoElement) -> AnyElement {
+    let element = content.into_element();
+    let any: &dyn Any = &element;
+    let text = match any.downcast_ref::<&'static str>() {
+        Some(text) => Some(SharedString::from(*text)),
+        None => any.downcast_ref::<SharedString>().cloned(),
+    };
+    match text {
+        Some(text) => Text::new(id.into(), text).into_any_element(),
+        None => element.into_any_element(),
     }
 }
 

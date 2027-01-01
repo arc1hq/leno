@@ -600,3 +600,35 @@ fn the_board_says_what_it_is_and_what_happened(cx: &mut TestAppContext) {
         assert!(said.contains(words), "{key}: {said} in {parts}");
     }
 }
+
+#[gpui::test]
+fn a_narrow_board_from_right_to_left_starts_at_its_first_column(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    set(&view, cx, |v| {
+        v.rtl = true;
+        v.size.0 = 400.;
+    });
+    let (todo, done) = (column(cx, "todo"), column(cx, "done"));
+    assert_eq!(todo.right(), px(400.));
+    assert!(done.left() < px(0.));
+    view.update(cx, |v, cx| {
+        let area = v.model.area();
+        area.set_offset(leno_gpui::scroll_area::Orientation::Horizontal, 0.);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        column(cx, "done").left(),
+        px(0.),
+        "the last column can be reached"
+    );
+}
+
+#[gpui::test]
+fn a_wide_board_from_right_to_left_packs_its_columns_at_the_right(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    set(&view, cx, |v| v.rtl = true);
+    let (todo, doing) = (column(cx, "todo"), column(cx, "doing"));
+    assert_eq!(todo.right(), px(800.));
+    assert_eq!(todo.left() - doing.right(), px(8.));
+}

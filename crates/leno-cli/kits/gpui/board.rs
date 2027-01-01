@@ -151,7 +151,9 @@ impl Board {
         );
         let ringed = model.is_focus_visible(window);
         let mut columns = Vec::new();
-        for (key, cards) in parts.columns() {
+        let lists = parts.columns();
+        let count = lists.len();
+        for (at, (key, cards)) in lists.into_iter().enumerate() {
             let mut list = Vec::new();
             for card in &cards {
                 let content = draw(card, window, cx).into_any_element();
@@ -159,7 +161,10 @@ impl Board {
                 let slide = MOTION.control.seconds * t.motion_scale();
                 list.push(parts.card(face, card, slide));
             }
-            columns.push(self.column_of(&parts, model, &key, list));
+            let column = self.column_of(&parts, model, &key, list);
+            // Columns that fit stay at the right.
+            let pushes = self.rtl && at + 1 == count;
+            columns.push(column.when(pushes, Styled::ml_auto));
         }
         let preview = parts.preview(|card, count| {
             let content = draw(card, window, cx).into_any_element();
@@ -168,7 +173,9 @@ impl Board {
         let view = div()
             .id("columns")
             .flex()
-            .when(self.rtl, Styled::flex_row_reverse)
+            // Columns that do not fit go past the right edge, as past the left
+            // one they could not be scrolled to.
+            .when(self.rtl, |el| el.flex_row_reverse().justify_start())
             .gap(px(m.gap))
             .w_full()
             .min_h_0()

@@ -268,6 +268,9 @@ impl Reorder {
             state.items.replace(options.items.to_vec());
         }
         state.rtl.set(options.rtl);
+        if options.rtl {
+            state.area.hold_right();
+        }
         if *state.group.borrow() != options.group {
             state.group.replace(options.group.to_vec());
         }

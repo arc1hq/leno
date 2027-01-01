@@ -49,10 +49,10 @@ impl Event {
         self
     }
 
-    /// Show anything below the title. Text that a screen reader should read
-    /// needs its own id and role.
+    /// Show anything below the title. A screen reader reads plain text. Write
+    /// text inside another element with `gpui::text!`, so that it is read too.
     pub fn content(mut self, content: impl IntoElement) -> Self {
-        self.content = Some(content.into_any_element());
+        self.content = Some(timeline::content("content", content));
         self
     }
 }

@@ -554,3 +554,23 @@ fn a_screen_reader_gets_names_places_and_moves(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert!(heard(cx).contains("DroppedAdaatposition2of5."));
 }
+
+#[gpui::test]
+fn a_sideways_list_from_right_to_left_starts_at_its_first_item(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    set(&view, cx, |v| {
+        v.orientation = Orientation::Horizontal;
+        v.rtl = true;
+        v.items = (0..30)
+            .map(|i| Item::new(format!("t{i}"), format!("Task {i}")))
+            .collect();
+    });
+    assert!(row(cx, "t0").left() > px(0.) && row(cx, "t0").right() <= px(500.));
+    assert!(row(cx, "t29").right() < px(0.));
+    focus(&view, cx);
+    cx.simulate_keystrokes("end");
+    assert!(
+        row(cx, "t29").left() >= px(0.),
+        "the last item can be reached"
+    );
+}

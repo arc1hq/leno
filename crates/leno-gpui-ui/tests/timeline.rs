@@ -30,6 +30,8 @@ impl Render for History {
             let event = Event::new(key, title).time(time).heading(day);
             match open.take_if(|_| key == "sent") {
                 Some(open) => event.content(open.debug_selector(|| "track".into())),
+                None if key == "sorted" => event.content("In the night"),
+                None if key == "home" => event.content(String::from("By bicycle")),
                 None => event,
             }
         });
@@ -156,6 +158,9 @@ fn events_and_headings_have_names_and_times(cx: &mut TestAppContext) {
         "Tuesday",
         "Delivered",
         "Expected at 18:00",
+        // Plain text below a title.
+        "In the night",
+        "By bicycle",
     ] {
         assert!(heard.contains(part), "{part} {heard}");
     }

@@ -186,3 +186,37 @@ fn scores_read_as_words() {
     assert_eq!(value_text(Some(1.0), 1), "1 of 1 star");
     assert_eq!(value_text(None, 5), "No rating");
 }
+
+#[test]
+fn a_key_shows_the_saved_score_below_a_resting_pointer() {
+    let mut rating = Rating::new(Scale::new(5).clearable(true));
+    for input in [Input::Key(Key::More), Input::Set(1.0), Input::Clear] {
+        rating.on(Input::Leave, None);
+        rating.on(
+            Input::Hover {
+                at: at(80.0),
+                row: ROW,
+            },
+            Some(2.0),
+        );
+        assert_eq!(rating.previewing(), Some(4.0));
+        assert!(rating.on(input, Some(2.0)).is_some());
+        assert_eq!(rating.previewing(), None);
+        rating.on(
+            Input::Hover {
+                at: at(82.0),
+                row: ROW,
+            },
+            Some(2.0),
+        );
+        assert_eq!(rating.previewing(), None, "still on the same star");
+        rating.on(
+            Input::Hover {
+                at: at(15.0),
+                row: ROW,
+            },
+            Some(2.0),
+        );
+        assert_eq!(rating.previewing(), Some(1.0));
+    }
+}

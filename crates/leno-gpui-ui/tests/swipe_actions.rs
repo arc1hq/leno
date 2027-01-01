@@ -11,6 +11,7 @@ use leno_gpui_ui::{
     SwipeActions,
     swipe_actions::{Action, Item, Model, Side, Tone},
     theme,
+    theme::FOCUS,
 };
 
 struct Inbox {
@@ -426,4 +427,23 @@ fn focus_stays_in_the_list_when_its_button_or_rows_go(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| assert_eq!(v.pressed, ["a"]));
     set(&view, cx, |v| v.items.clear());
     assert_eq!(focused(cx), None);
+}
+
+#[gpui::test]
+fn the_ring_of_a_focused_button_shows_on_its_fill(cx: &mut TestAppContext) {
+    let (_, cx) = open(cx);
+    cx.update(Window::focus_next);
+    let t = theme(false);
+    // A square border is drawn through a thin mask for each side.
+    let ringed = |cx: &mut VisualTestContext, color: gpui::Hsla| {
+        let (quads, scale) = cx.update(|window, _| (window.painted_quads(), window.scale_factor()));
+        quads.iter().any(|quad| {
+            let thin = quad.content_mask.bounds.size.height.0 <= FOCUS.width * scale;
+            thin && quad.background == color.into()
+        })
+    };
+    press(cx, "right");
+    assert!(ringed(cx, t.on_accent) && !ringed(cx, t.focus));
+    press(cx, "escape left");
+    assert!(!ringed(cx, t.on_accent) && ringed(cx, t.focus));
 }

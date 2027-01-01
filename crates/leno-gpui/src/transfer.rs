@@ -132,8 +132,6 @@ struct State {
     columns: RefCell<Vec<Column>>,
     page: Cell<Option<EntityId>>,
     area: ScrollArea,
-    /// Whether the first frame was drawn.
-    shown: Cell<bool>,
     lanes: RefCell<HashMap<SharedString, Lane>>,
     places: RefCell<HashMap<SharedString, placed::Place>>,
     press: RefCell<Option<Press>>,
@@ -166,7 +164,6 @@ impl Board {
             columns: RefCell::default(),
             page: Cell::default(),
             area: ScrollArea::new("columns", cx),
-            shown: Cell::default(),
             lanes: RefCell::default(),
             places: RefCell::default(),
             press: RefCell::default(),
@@ -265,9 +262,9 @@ impl Board {
             window.blur(cx);
         }
         self.follow_focus(window);
-        if !state.shown.replace(true) && rtl {
+        if rtl {
             // The first column is at the right end.
-            state.area.handle().scroll_to_item(0);
+            state.area.hold_right();
         }
         self.pull(window);
         self.wait(window, cx);

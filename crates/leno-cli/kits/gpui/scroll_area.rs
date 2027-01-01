@@ -91,6 +91,9 @@ impl ScrollArea {
         _: &mut App,
     ) -> Stateful<Div> {
         let t = self.theme;
+        if self.rtl {
+            model.hold_right();
+        }
         // Only the view's own child counts as content, so it takes the size
         // of what it holds.
         let content = div().flex_none().child(content);

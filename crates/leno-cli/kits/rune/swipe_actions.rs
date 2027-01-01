@@ -287,7 +287,13 @@ impl<'a, S: 'static> SwipeActions<'a, S> {
             };
             actions.get(button.at)
         });
-        let (ink, fill) = action.map_or_default(|action| action.tone).colors(t);
+        let tone = action.map_or_default(|action| action.tone);
+        let (ink, fill) = tone.colors(t);
+        let edge = match tone {
+            // The focus color does not show on the accent.
+            Tone::Accent => ink,
+            Tone::Neutral | Tone::Success | Tone::Warning | Tone::Danger => t.focus,
+        };
         let glyph = action.and_then(|action| action.icon);
         let name = label(button.action.label.as_str(), t.metrics.chip.font, ink)
             .truncate()
@@ -297,7 +303,7 @@ impl<'a, S: 'static> SwipeActions<'a, S> {
             .gap(SPACE.tight)
             .px(SPACE.inline)
             .fill(fill)
-            .focus_ring(FOCUS.width, -FOCUS.width, t.focus);
+            .focus_ring(FOCUS.width, -FOCUS.width, edge);
         restyle(face, self.action_style)
             .children(glyph.map(|glyph| icon(glyph, size.icon).color(ink).a11y_hidden()))
             .child(name)

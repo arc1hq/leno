@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Div, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, SharedString, Stateful, Window, div, prelude::*, px, relative};
 use leno_gpui::stepper::{self, Steps};
 pub use leno_gpui::stepper::{Mark, Orientation, State, Status, state_text};
 
@@ -91,7 +91,7 @@ impl Stepper {
         }
     }
 
-    /// Stack the steps. Up and Down then move focus.
+    /// Stack the steps, which suits a narrow place. Up and Down then move focus.
     pub fn vertical(mut self) -> Self {
         self.orientation = Orientation::Vertical;
         self
@@ -143,8 +143,8 @@ impl Stepper {
             .w_full()
             .map(|el| match self.orientation {
                 Orientation::Vertical => el.flex_col(),
-                Orientation::Horizontal if self.rtl => el.flex_row_reverse(),
-                Orientation::Horizontal => el,
+                Orientation::Horizontal if self.rtl => el.flex_row_reverse().items_start(),
+                Orientation::Horizontal => el.items_start(),
             })
             .children(self.steps.iter().enumerate().filter_map(|(at, step)| {
                 let state = bound.stepper().state(at)?;
@@ -182,7 +182,9 @@ impl Stepper {
         );
         let item = div().id(("step", at)).relative().flex().min_w_0();
         let item = match (vertical, last) {
-            (_, true) => item.child(button),
+            (true, true) => item.child(button),
+            // Without a limit its text would take the room of the other steps.
+            (false, true) => item.max_w(relative(self.share())).child(button),
             (true, false) => item
                 .pb(px(m.space))
                 .child(self.line_below(state))
@@ -191,6 +193,11 @@ impl Stepper {
         };
         let item = item.when(self.rtl, Styled::flex_row_reverse);
         bound.item(at, item)
+    }
+
+    /// The part of the width that is each step's.
+    fn share(&self) -> f32 {
+        1. / f32::from(u16::try_from(self.steps.len()).unwrap_or(u16::MAX))
     }
 
     fn line(&self, state: State) -> Div {

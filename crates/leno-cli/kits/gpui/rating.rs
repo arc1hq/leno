@@ -132,26 +132,32 @@ impl Rating {
     fn star(&self, at: u16, fill: f32) -> Div {
         let m = self.theme.sizes().stars;
         let key = format!("{}-fill-{at}", self.key);
-        let filled = div()
-            .debug_selector(move || key)
-            .absolute()
-            .top_0()
-            .h_full()
-            .w(px(m.size * fill))
-            .overflow_hidden()
-            .text_color(self.theme.accent);
-        let glyph = div().absolute().top_0();
-        let (filled, glyph) = if self.rtl {
-            (filled.right_0(), glyph.right_0())
-        } else {
-            (filled.left_0(), glyph.left_0())
+        let rest_key = format!("{}-rest-{at}", self.key);
+        // Each part shows its own share of the star. An outline below the filled
+        // part would show through it while the rating is disabled.
+        let part = |share: f32, right: bool| {
+            let part = div().absolute().top_0().h_full().overflow_hidden();
+            let part = part.w(px(m.size * share));
+            if right { part.right_0() } else { part.left_0() }
         };
-        let filled = restyle(filled, &self.star_style);
-        let star = div()
-            .relative()
-            .size(px(m.size))
-            .child(icons::STAR.draw(m.size, self.theme.choice_edge))
-            .child(filled.child(glyph.child(icons::STAR_FILL.solid(m.size))));
+        let inside = |right: bool| {
+            let glyph = div().absolute().top_0();
+            if right {
+                glyph.right_0()
+            } else {
+                glyph.left_0()
+            }
+        };
+        let filled = part(fill, self.rtl)
+            .debug_selector(move || key)
+            .text_color(self.theme.accent);
+        let filled = restyle(filled, &self.star_style)
+            .child(inside(self.rtl).child(icons::STAR_FILL.solid(m.size)));
+        let edge = icons::STAR.draw(m.size, self.theme.choice_edge);
+        let rest = part(1. - fill, !self.rtl)
+            .debug_selector(move || rest_key)
+            .child(inside(!self.rtl).child(edge));
+        let star = div().relative().size(px(m.size)).child(rest).child(filled);
         div().flex_none().px(px(m.gap / 2.)).child(star)
     }
 }
