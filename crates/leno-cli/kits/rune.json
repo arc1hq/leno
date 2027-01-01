@@ -993,6 +993,39 @@
       ]
     },
     {
+      "name": "image-cropper",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "image_cropper.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "ImageCropper"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "slider",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "input",
       "kind": "component",
       "license": "MIT-0",
