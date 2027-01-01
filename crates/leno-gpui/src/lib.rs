@@ -27,6 +27,7 @@ pub mod tabs;
 pub mod toast;
 pub mod toolbar;
 pub mod tooltip;
+pub mod transfer;
 pub mod tree;
 
 mod cover;
