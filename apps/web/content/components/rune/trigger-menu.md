@@ -10,6 +10,8 @@
 | [`Item::new`](./api/leno_rune_ui/trigger_menu/struct.Item.html#method.new) | Takes a key and the text of a suggestion. |
 | [`Item::keywords`](./api/leno_rune_ui/trigger_menu/struct.Item.html#method.keywords) | Adds words that match without being shown. |
 | [`Item::description`](./api/leno_rune_ui/trigger_menu/struct.Item.html#method.description) | Shows short text at the end of the row. |
+| [`Item::icon`](./api/leno_rune_ui/trigger_menu/struct.Item.html#method.icon) | Draws a symbol before the text. |
+| [`Item::enabled`](./api/leno_rune_ui/trigger_menu/struct.Item.html#method.enabled) | Shows the row without letting people pick it, when `false`. |
 | [`TriggerMenu::groups`](./api/leno_rune_ui/trigger_menu/struct.TriggerMenu.html#method.groups) | Names the groups that items refer to by number. |
 | [`TriggerMenu::empty`](./api/leno_rune_ui/trigger_menu/struct.TriggerMenu.html#method.empty) | Sets the text shown when nothing matches. With an empty text the list hides. |
 | [`TriggerMenu::field`](./api/leno_rune_ui/trigger_menu/struct.TriggerMenu.html#method.field) | Returns what to pass to `bind` of an Input, a Textarea, a Token Input or a Composer. |
