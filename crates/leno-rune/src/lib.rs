@@ -3,9 +3,11 @@
 
 pub use leno::behavior::choice;
 pub use leno::pattern::{avatar, field, progress};
+pub use leno::util::color;
 pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
+pub mod area;
 pub mod button;
 pub mod checkbox;
 pub mod combobox;
@@ -15,6 +17,7 @@ pub mod disclosure;
 pub mod drawer;
 pub mod dropdown;
 pub mod hover_card;
+pub mod inline_edit;
 pub mod input;
 pub mod label;
 pub mod listbox;
