@@ -210,6 +210,8 @@ jobs:
           - { name: home, tests: home gpui-focus }
           - { name: controls, tests: controls gpui }
           - { name: pages, tests: guides navigation site }
+          - { name: values, tests: dates fields moving values }
+          - { name: crashes, tests: crashes }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
