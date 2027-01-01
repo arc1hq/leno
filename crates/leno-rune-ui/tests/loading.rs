@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use leno_rune::async_options::{AsyncOptions, Notice, Options, Page, Status};
+use leno_rune::async_options::{AsyncOptions, Notice, Options, Page, Reply, Status};
 use leno_rune_ui::{
     Autocomplete, Combobox, Command, CommandDialog, autocomplete, combobox,
     command::{self, Palette},
@@ -532,4 +532,54 @@ fn closing_stops_what_is_loading() {
         app.wait(0.0);
         assert_eq!(app.rt.state.found.state().items.len(), 0);
     }
+}
+
+#[test]
+fn a_source_can_answer_later_by_itself() {
+    type Waiting = Arc<Mutex<Vec<(String, Reply<String, &'static str>)>>>;
+    let (waiting, woken) = (Waiting::default(), Arc::new(Mutex::new(0)));
+    let (asks, wakes) = (waiting.clone(), woken.clone());
+    let mut test = Test::new(Kind::Combobox);
+    let mut found = AsyncOptions::with_reply(Options::default(), move |query, page, reply| {
+        asks.lock()
+            .unwrap()
+            .push((format!("{query}#{page}"), reply));
+    });
+    found.set_waker(Arc::new(move || *wakes.lock().unwrap() += 1));
+    test.rt.state.found = found;
+    let next = || waiting.lock().unwrap().remove(0);
+    let page = |name: &str| {
+        Ok(Page {
+            items: vec![name.to_owned()],
+            has_more: false,
+        })
+    };
+
+    test.key(Key::Down);
+    let (asked, slow) = next();
+    assert_eq!(asked, "#0");
+    test.wait(1.0);
+    assert_eq!(test.notice(), Notice::Loading);
+
+    // Another thread may answer, and too late is as good as never.
+    test.write("b");
+    test.wait(1.0);
+    let (asked, reply) = next();
+    assert_eq!(asked, "b#0");
+    slow.send(page("Late"));
+    test.wait(0.0);
+    assert!(!test.option("Late"));
+    std::thread::spawn(move || reply.send(page("Bea")))
+        .join()
+        .unwrap();
+    assert_eq!(*woken.lock().unwrap(), 2);
+    test.wait(0.0);
+    assert!(test.option("Bea"));
+
+    // A request that gives up counts as failed, and can be asked again.
+    test.write("c");
+    test.wait(1.0);
+    drop(next());
+    test.wait(0.0);
+    assert_eq!(test.rt.state.found.state().status, Status::Error);
 }

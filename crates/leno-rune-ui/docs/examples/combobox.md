@@ -106,7 +106,7 @@ fn poll(issue: &mut Issue, _: f64, tx: &mut Tx) -> bool {
 # let _ = (issue, view, poll);
 ```
 
-`loading` appears only when an answer takes a while.
+`loading` appears only when an answer takes a while. In a browser nothing may wait, so start the request in `AsyncOptions::with_reply` and send the answer when it comes.
 
 ### Rows that you load yourself
 

@@ -47,13 +47,16 @@
 //!     changed
 //! }
 //! ```
+//!
+//! A browser has no second thread to wait on, so an app on the web starts its
+//! requests with [`AsyncOptions::with_reply`].
 
 use std::{
     cell::Cell,
-    fmt,
+    fmt, mem,
     panic::{AssertUnwindSafe, catch_unwind},
     rc::Rc,
-    sync::Arc,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use crate::scroll_area::ScrollArea;
@@ -65,13 +68,70 @@ pub use leno::behavior::async_options::{News, Notice, Options, Page, RETRY, Stat
 
 type Answer<T, E> = Result<Page<T>, E>;
 type Load<T, E> = Arc<dyn Fn(&str, usize) -> Answer<T, E> + Send + Sync>;
+type Ask<T, E> = Rc<dyn Fn(&str, usize, Reply<T, E>)>;
+/// Without an answer, the request failed without an error.
+type Landed<T, E> = (Request, Option<Answer<T, E>>);
+
+enum Source<T: Send + 'static, E: Send + 'static> {
+    Work(Load<T, E>, Latest<Landed<T, E>>),
+    Ask(Ask<T, E>, Arc<Inbox<T, E>>),
+}
+
+struct Inbox<T, E>(Mutex<Mail<T, E>>);
+
+struct Mail<T, E> {
+    landed: Vec<Landed<T, E>>,
+    waker: Option<Waker>,
+}
+
+impl<T, E> Inbox<T, E> {
+    fn get(&self) -> MutexGuard<'_, Mail<T, E>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wake(&self) {
+        let mail = self.get();
+        let waker = mail.waker.clone().filter(|_| !mail.landed.is_empty());
+        drop(mail);
+        if let Some(waker) = waker {
+            waker();
+        }
+    }
+}
+
+/// Where the answer to one request goes. It may go to another thread, and dropping it
+/// without an answer counts as a failure.
+pub struct Reply<T, E> {
+    id: Request,
+    answer: Option<Answer<T, E>>,
+    inbox: Arc<Inbox<T, E>>,
+}
+
+impl<T, E> Reply<T, E> {
+    /// Nobody hears of an answer that came too late.
+    pub fn send(mut self, answer: Result<Page<T>, E>) {
+        self.answer = Some(answer);
+    }
+}
+
+impl<T, E> Drop for Reply<T, E> {
+    fn drop(&mut self) {
+        let landed = (self.id, self.answer.take());
+        self.inbox.get().landed.push(landed);
+        self.inbox.wake();
+    }
+}
+
+impl<T, E> fmt::Debug for Reply<T, E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Reply").finish_non_exhaustive()
+    }
+}
 
 /// The options of one field.
 pub struct AsyncOptions<T: Send + 'static, E: Send + 'static> {
     core: Core<T, E>,
-    load: Load<T, E>,
-    /// Without an answer, the loader panicked.
-    answers: Latest<(Request, Option<Answer<T, E>>)>,
+    source: Source<T, E>,
     changed: bool,
 }
 
@@ -92,11 +152,26 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
         options: Options,
         load: impl Fn(&str, usize) -> Result<Page<T>, E> + Send + Sync + 'static,
     ) -> Self {
+        Self::from(options, Source::Work(Arc::new(load), Latest::default()))
+    }
+
+    /// For a source that answers by itself later, such as a request in a browser. `ask`
+    /// gets the query, the page and where to send the answer. It runs on the main thread,
+    /// so it must not wait.
+    pub fn with_reply(options: Options, ask: impl Fn(&str, usize, Reply<T, E>) + 'static) -> Self {
+        let mail = Mail {
+            landed: Vec::new(),
+            waker: None,
+        };
+        let inbox = Arc::new(Inbox(Mutex::new(mail)));
+        Self::from(options, Source::Ask(Rc::new(ask), inbox))
+    }
+
+    fn from(options: Options, source: Source<T, E>) -> Self {
         let (core, effects) = Core::new(options);
         let mut this = Self {
             core,
-            load: Arc::new(load),
-            answers: Latest::default(),
+            source,
             changed: false,
         };
         this.run(effects);
@@ -105,7 +180,13 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
 
     /// Pass the waker from `AppSpec::setup`, so that an answer draws a frame.
     pub fn set_waker(&mut self, waker: Waker) {
-        self.answers.set_waker(waker);
+        match &self.source {
+            Source::Work(_, answers) => answers.set_waker(waker),
+            Source::Ask(_, inbox) => {
+                inbox.get().waker = Some(waker);
+                inbox.wake();
+            }
+        }
     }
 
     /// The options so far, and the error of a failed request.
@@ -153,7 +234,11 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
     /// Call this from the app's poll hook, unless the model of a field does.
     /// Returns whether the options or the notice changed.
     pub fn poll(&mut self, tx: &mut Tx) -> bool {
-        if let Some((id, answer)) = self.answers.take() {
+        let landed = match &self.source {
+            Source::Work(_, answers) => answers.take().into_iter().collect(),
+            Source::Ask(_, inbox) => mem::take(&mut inbox.get().landed),
+        };
+        for (id, answer) in landed {
             let input = match answer {
                 Some(answer) => Input::Complete(id, answer),
                 None => Input::Fail(id),
@@ -164,7 +249,7 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
             self.on(Input::Wake, tx);
         }
         self.schedule(tx);
-        let changed = std::mem::take(&mut self.changed);
+        let changed = mem::take(&mut self.changed);
         if changed {
             // Rows that fade and slide in after each pause in typing would flicker.
             tx.instant();
@@ -182,15 +267,30 @@ impl<T: Send + 'static, E: Send + 'static> AsyncOptions<T, E> {
         for effect in effects {
             match effect {
                 Effect::Changed => self.changed = true,
-                Effect::Abort(_) => self.answers.cancel(),
-                Effect::Load { id, query, page } => {
-                    let load = self.load.clone();
-                    self.answers.request(query, move |query| {
-                        // Rune would drop a request that panics without a word.
-                        let answer = catch_unwind(AssertUnwindSafe(|| load(&query, page)));
-                        (id, answer.ok())
-                    });
+                Effect::Abort(_) => {
+                    if let Source::Work(_, answers) = &self.source {
+                        answers.cancel();
+                    }
                 }
+                Effect::Load { id, query, page } => match &self.source {
+                    Source::Work(load, answers) => {
+                        let load = load.clone();
+                        answers.request(query, move |query| {
+                            // Rune would drop a request that panics without a word.
+                            let answer = catch_unwind(AssertUnwindSafe(|| load(&query, page)));
+                            (id, answer.ok())
+                        });
+                    }
+                    Source::Ask(ask, inbox) => ask(
+                        &query,
+                        page,
+                        Reply {
+                            id,
+                            answer: None,
+                            inbox: inbox.clone(),
+                        },
+                    ),
+                },
             }
         }
     }
@@ -231,12 +331,12 @@ impl Link {
     ) -> bool {
         self.loads = true;
         source.follow(open, query, tx);
-        if std::mem::take(&mut self.retry) {
+        if mem::take(&mut self.retry) {
             source.retry(tx);
         }
         let end = self.tail.take().zip(area.bottom());
         let seen = end.is_some_and(|(end, bottom)| end - bottom <= NEAR_PIXELS);
-        if (std::mem::take(&mut self.near) || seen) && open {
+        if (mem::take(&mut self.near) || seen) && open {
             source.near_end(tx);
         }
         let changed = source.poll(tx);
