@@ -1,7 +1,7 @@
 use super::{Access, Editor, document::Document, pointer};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, ElementInputHandler, Entity, Hsla,
-    IntoElement, Pixels, Point, SharedString, Size, Styled, TextAlign, TextRun, Window,
+    IntoElement, Pixels, Point, SharedString, Size, Styled, TextAlign, TextRun, TextStyle, Window,
     WrappedLine, fill, point, px, size,
 };
 use leno::behavior::token_text::{OBJECT, Token};
@@ -164,6 +164,7 @@ struct Chip {
 type Icon = (Range<usize>, Pixels, Pixels, AnyElement);
 
 /// How a field presents its text.
+#[derive(Clone)]
 pub(super) struct Look {
     pub hint: SharedString,
     pub placeholder: Option<Hsla>,
@@ -212,9 +213,9 @@ fn rows(paragraphs: &[WrappedLine], height: Pixels) -> Vec<Row> {
 }
 
 /// The width of the space that pads a token.
-fn space(window: &Window, font_size: Pixels) -> Pixels {
+fn space(window: &Window, style: &TextStyle, font_size: Pixels) -> Pixels {
     let text = window.text_system();
-    let font = text.resolve_font(&window.text_style().font());
+    let font = text.resolve_font(&style.font());
     let width = text.advance(font, font_size, SPACE).map(|size| size.width);
     width
         .ok()
@@ -232,7 +233,13 @@ struct Dress {
 }
 
 impl Dress {
-    fn of(editor: &Editor, look: &Look, font_size: Pixels, window: &Window) -> Self {
+    fn of(
+        editor: &Editor,
+        look: &Look,
+        style: &TextStyle,
+        font_size: Pixels,
+        window: &Window,
+    ) -> Self {
         let value = &editor.document;
         let mut dress = Self::default();
         if editor.is_masked() {
@@ -242,7 +249,7 @@ impl Dress {
         if value.tokens().next().is_none() {
             return dress;
         }
-        let space = space(window, font_size);
+        let space = space(window, style, font_size);
         let spaces = |width: Pixels| {
             let wide = std::iter::successors(Some(px(0.)), |wide| Some(*wide + space));
             wide.take(99)
@@ -283,9 +290,9 @@ impl Layout {
         editor: &Editor,
         bounds: Bounds<Pixels>,
         look: &Look,
+        style: &TextStyle,
         window: &Window,
     ) -> (Self, Vec<Icon>) {
-        let style = window.text_style();
         let value = &editor.document;
         let multiline = value.is_multiline();
         let font_size = style.font_size.to_pixels(window.rem_size());
@@ -294,7 +301,7 @@ impl Layout {
             inks,
             chips,
             icons,
-        } = Dress::of(editor, look, font_size, window);
+        } = Dress::of(editor, look, style, font_size, window);
         let (text, color) = if value.text().is_empty() {
             (
                 look.hint.clone(),
@@ -328,7 +335,7 @@ impl Layout {
             .shape_text(text, font_size, &runs, multiline.then_some(width), None)
             .map_or_else(|_| Vec::new(), |lines| lines.into_iter().collect());
         let row_height = if multiline {
-            window.line_height()
+            style.line_height_in_pixels(window.rem_size())
         } else {
             bounds.size.height
         };
@@ -408,6 +415,18 @@ impl Layout {
         let moved = y != self.scroll.y;
         self.scroll.y = y;
         moved
+    }
+
+    /// The height of text that is `width` wide.
+    pub fn measure(
+        editor: &Editor,
+        width: Pixels,
+        look: &Look,
+        style: &TextStyle,
+        window: &Window,
+    ) -> Pixels {
+        let bounds = Bounds::new(Point::default(), size(width, px(0.)));
+        Self::shape(editor, bounds, look, style, window).0.height()
     }
 
     fn height(&self) -> Pixels {
@@ -651,7 +670,8 @@ pub(super) fn canvas(editor: Entity<Editor>, look: Look) -> impl IntoElement {
     let selection = look.selection;
     gpui::canvas(
         move |bounds, window, cx| {
-            let (layout, icons) = Layout::shape(model.read(cx), bounds, &look, window);
+            let (layout, icons) =
+                Layout::shape(model.read(cx), bounds, &look, &window.text_style(), window);
             let mut drawn = Vec::new();
             for (real, inset, side, mut icon) in icons {
                 let Some(row) = layout.fragments(&real, false).next() else {

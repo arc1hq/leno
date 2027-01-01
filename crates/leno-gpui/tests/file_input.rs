@@ -42,6 +42,7 @@ impl Render for Fixture {
             rules: self.rules.clone(),
             files: &self.files,
             disabled: self.disabled,
+            home: None,
         };
         let take = cx.listener(|this, chosen: &Chosen, _, cx| {
             this.take(chosen);

@@ -11,8 +11,9 @@ use std::{
 };
 
 use gpui::{
-    App, ClipboardEntry, Div, DragMoveEvent, ExternalPaths, FocusHandle, Image, KeyDownEvent,
-    PathPromptOptions, Role, SharedString, Stateful, Window, accesskit::Live, div, prelude::*,
+    App, ClickEvent, ClipboardEntry, Div, DragMoveEvent, ExternalPaths, FocusHandle, Image,
+    KeyDownEvent, PathPromptOptions, Role, SharedString, Stateful, Window, accesskit::Live, div,
+    prelude::*,
 };
 pub use leno::pattern::files::{File, Fit, Reason, Rules, format_size};
 
@@ -60,6 +61,10 @@ pub struct Options<'a> {
     /// One key for each file the app holds, in order. Keys are unique.
     pub files: &'a [SharedString],
     pub disabled: bool,
+    /// Gets focus when the last file is removed, and when a pointer presses a button of
+    /// a file. The default is the button that opens the dialog after the last file, and
+    /// the pressed button or the next file otherwise.
+    pub home: Option<FocusHandle>,
 }
 
 #[derive(Clone)]
@@ -73,6 +78,7 @@ struct Row {
 struct State {
     rules: RefCell<Rules>,
     rows: RefCell<Vec<Row>>,
+    home: RefCell<Option<FocusHandle>>,
     disabled: Cell<bool>,
     choose: FocusHandle,
     /// Whether the files over the area fit.
@@ -135,6 +141,7 @@ impl FileInput {
             rules: RefCell::default(),
             rows: RefCell::default(),
             disabled: Cell::default(),
+            home: RefCell::default(),
             choose: cx.focus_handle(),
             over: Cell::default(),
             offered: RefCell::default(),
@@ -168,7 +175,9 @@ impl FileInput {
         if options.disabled || !cx.has_active_drag() {
             state.over.take();
         }
-        self.keep_rows(options.files, window, cx);
+        let home = options.home.as_ref().unwrap_or(&state.choose);
+        self.keep_rows(options.files, home, window, cx);
+        state.home.replace(options.home);
         Shown {
             input: self.clone(),
             send: Rc::new(on_choose),
@@ -176,7 +185,13 @@ impl FileInput {
     }
 
     /// Keep each file's focus by its key. Focus in a removed row goes to its neighbor.
-    fn keep_rows(&self, files: &[SharedString], window: &mut Window, cx: &mut App) {
+    fn keep_rows(
+        &self,
+        files: &[SharedString],
+        home: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let mut before: HashMap<_, _> = self
             .0
             .rows
@@ -203,11 +218,21 @@ impl FileInput {
             .map(|(at, _)| *at);
         if let Some(at) = lost {
             let next = rows.get(at).or(rows.last()).map(|row| &row.remove);
-            next.unwrap_or(&self.0.choose).focus(window, cx);
+            next.unwrap_or(home).focus(window, cx);
         }
         let took = rows.len() > held || !before.is_empty();
         self.announce(took);
         self.0.rows.replace(rows);
+    }
+
+    /// Someone who writes with files beside the text presses a button and writes on.
+    fn goes_home(&self, event: &ClickEvent, window: &mut Window, cx: &mut App) -> bool {
+        let home = self.0.home.borrow().clone();
+        let Some(home) = home.filter(|_| !event.is_keyboard()) else {
+            return false;
+        };
+        home.focus(window, cx);
+        true
     }
 
     fn announce(&self, took: bool) {
@@ -216,6 +241,11 @@ impl FileInput {
             files @ [_, _, ..] if took => format!("{} files added", files.len()),
             _ => return,
         };
+        self.say(words);
+    }
+
+    /// Speak at the next render.
+    pub(crate) fn say(&self, words: impl Into<SharedString>) {
         self.0
             .said
             .replace_with(|(at, _)| (*at + 1, Some(words.into())));
@@ -277,7 +307,7 @@ impl Shown {
         element
             .role(Role::Group)
             .children(self.voice())
-            .on_key_down(move |event, window, cx| keys.paste(event, window, cx))
+            .on_key_down(move |event, window, cx| keys.paste(event, false, window, cx))
     }
 
     /// Bind the element that takes drops. A click opens the dialog, as the button from
@@ -286,8 +316,18 @@ impl Shown {
         if self.input.0.disabled.get() {
             return element;
         }
-        let (drags, drops) = (self.clone(), self.clone());
-        let (leaves, clicks) = (self.clone(), self.clone());
+        let clicks = self.clone();
+        self.drops(element)
+            .on_click(move |_, window, cx| clicks.browse(window, cx))
+    }
+
+    /// Bind an element that takes drops and keeps its clicks, such as the box around a
+    /// text field.
+    pub fn drops(&self, element: Stateful<Div>) -> Stateful<Div> {
+        if self.input.0.disabled.get() {
+            return element;
+        }
+        let (drags, drops, leaves) = (self.clone(), self.clone(), self.clone());
         element
             .on_drag_move(move |event: &DragMoveEvent<ExternalPaths>, window, cx| {
                 drags.dragged(event, window, cx);
@@ -301,7 +341,16 @@ impl Shown {
                 let found = paths.paths().iter().map(|path| Found::path(path));
                 drops.offer(found.collect(), window, cx);
             })
-            .on_click(move |_, window, cx| clicks.browse(window, cx))
+    }
+
+    /// Bind an element around a text field inside [`Shown::field`]. Copied files come
+    /// here instead of into the text, and so does an image without text.
+    pub fn text(&self, element: Stateful<Div>) -> Stateful<Div> {
+        if self.input.0.disabled.get() {
+            return element;
+        }
+        let keys = self.clone();
+        element.capture_key_down(move |event, window, cx| keys.paste(event, true, window, cx))
     }
 
     /// Bind the button that opens the dialog. Give it an ID and an accessible name.
@@ -364,7 +413,11 @@ impl Shown {
         on_remove: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Stateful<Div> {
         let status = self.status();
-        let element = choices::button(element, status, move |_, window, cx| on_remove(window, cx));
+        let input = self.input.clone();
+        let element = choices::button(element, status, move |event, window, cx| {
+            input.goes_home(event, window, cx);
+            on_remove(window, cx);
+        });
         match self.input.row(key) {
             Some(row) if status == Status::Enabled => element.track_focus(&row.remove),
             Some(_) | None => element,
@@ -379,9 +432,10 @@ impl Shown {
         key: &str,
         on_retry: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Stateful<Div> {
-        let row = self.input.row(key);
-        choices::button(element, self.status(), move |_, window, cx| {
-            if let Some(row) = &row
+        let (row, input) = (self.input.row(key), self.input.clone());
+        choices::button(element, self.status(), move |event, window, cx| {
+            if !input.goes_home(event, window, cx)
+                && let Some(row) = &row
                 && row.scope.contains_focused(window, cx)
             {
                 row.remove.focus(window, cx);
@@ -429,7 +483,8 @@ impl Shown {
             .detach();
     }
 
-    fn paste(&self, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+    /// `yields` leaves an image to the text that is copied with it.
+    fn paste(&self, event: &KeyDownEvent, yields: bool, window: &mut Window, cx: &mut App) {
         let stroke = &event.keystroke;
         let paste = stroke.key == "v"
             && stroke.modifiers.secondary(cx)
@@ -440,14 +495,14 @@ impl Shown {
         let Some(item) = cx.read_from_clipboard() else {
             return;
         };
-        let mut found = Vec::new();
+        let (mut found, mut text) = (Vec::new(), false);
         for entry in item.entries() {
             match entry {
                 ClipboardEntry::ExternalPaths(paths) => {
                     found.extend(paths.paths().iter().map(|path| Found::path(path)));
                 }
                 ClipboardEntry::Image(image) => found.push(Found::image(image)),
-                ClipboardEntry::String(_) => {}
+                ClipboardEntry::String(_) => text = true,
             }
         }
         // A copied file often brings its icon along.
@@ -456,6 +511,8 @@ impl Shown {
             .any(|found| matches!(found.source, Source::Path(_)))
         {
             found.retain(|found| matches!(found.source, Source::Path(_)));
+        } else if yields && text {
+            return;
         }
         if !found.is_empty() {
             window.prevent_default();

@@ -6,15 +6,17 @@ use super::{
 use gpui::{Context, KeyDownEvent, Modifiers, Window};
 
 impl Editor {
+    /// Returns whether the key submits.
     pub(super) fn key_down(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         if self.access == Access::Disabled || event.prefer_character_input || self.is_composing() {
-            return;
+            return false;
         }
+        let mut submits = false;
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
         let mac = cx.platform_info().is_mac();
@@ -85,9 +87,7 @@ impl Editor {
                 });
             }
             "enter" if multiline && editable && self.submits(modifiers, command) => {
-                if !event.is_held {
-                    cx.emit(super::Event::Submit);
-                }
+                submits = !event.is_held;
             }
             "enter" if multiline && editable && !chord => {
                 self.edit(window, cx, |doc| {
@@ -95,19 +95,21 @@ impl Editor {
                 });
             }
             "enter" if !multiline && !modifiers.modified() && editable => {
-                if !event.is_held {
-                    cx.emit(super::Event::Submit);
-                }
+                submits = !event.is_held;
             }
             _ if modifiers.secondary(cx) && !modifiers.alt => {
                 if !self.command(key, modifiers, window, cx) {
-                    return;
+                    return false;
                 }
             }
-            _ => return,
+            _ => return false,
+        }
+        if submits {
+            cx.emit(super::Event::Submit);
         }
         window.prevent_default();
         cx.stop_propagation();
+        submits
     }
 
     /// Whether Enter with these modifiers submits a multiline editor.

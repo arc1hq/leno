@@ -8,6 +8,7 @@
 
 mod clipboard;
 mod document;
+mod grow;
 mod keyboard;
 mod layout;
 mod native;
@@ -51,6 +52,13 @@ struct Display {
     tokens: bool,
 }
 
+/// What makes a multiline field as tall as it is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Height {
+    Given,
+    Text,
+}
+
 /// What the last edit came from.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
@@ -67,6 +75,7 @@ enum Submit {
 }
 
 type Filter = Rc<dyn Fn(&str) -> bool>;
+type Action = Box<dyn Fn(&mut Window, &mut App)>;
 type KeyHandler = Box<dyn Fn(&KeyDownEvent, &mut Window, &mut App) -> bool>;
 
 /// Model for one text field in one window. The editor owns selection, composition,
@@ -188,6 +197,13 @@ impl Editor {
 
     pub fn is_composing(&self) -> bool {
         self.document.marked().is_some()
+    }
+
+    /// Take what an input method has written so far into the text.
+    pub(crate) fn finish(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.is_composing() {
+            self.edit(window, cx, Document::commit);
+        }
     }
 
     /// Undo edits that leave text `accepts` refuses. A composition is only
@@ -440,6 +456,8 @@ pub struct Input {
     display: Display,
     faces: Option<Faces>,
     on_key: Option<KeyHandler>,
+    on_submit: Option<Action>,
+    height: Height,
 }
 
 impl Input {
@@ -458,6 +476,8 @@ impl Input {
             display: Display::default(),
             faces: None,
             on_key: None,
+            on_submit: None,
+            height: Height::Given,
         }
     }
 
@@ -531,6 +551,19 @@ impl Input {
         self
     }
 
+    /// Act on the key that submits, before the subscribers of [`Event::Submit`].
+    pub fn on_submit(mut self, submit: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_submit = Some(Box::new(submit));
+        self
+    }
+
+    /// Make a multiline field as tall as its text. Give the returned div the least and
+    /// the most height. Longer text scrolls.
+    pub fn grows(mut self, grows: bool) -> Self {
+        self.height = if grows { Height::Text } else { Height::Given };
+        self
+    }
+
     pub(crate) fn is_fixed(&self) -> bool {
         self.disabled || self.read_only
     }
@@ -561,6 +594,13 @@ impl Input {
             (Role::TextInput, value.clone())
         };
         let wheel = editor.clone();
+        let look = Look {
+            hint: self.hint.clone(),
+            placeholder: self.placeholder,
+            selection: self.selection,
+            faces: self.faces,
+        };
+        let grows = self.height == Height::Text && multiline;
         let surface = div()
             .debug_selector(|| self.id.to_string())
             .id(self.id)
@@ -571,7 +611,7 @@ impl Input {
             })
             .aria_label(self.label)
             .aria_value(value)
-            .aria_placeholder(self.hint.clone())
+            .aria_placeholder(self.hint)
             .when(!description.is_empty(), |el| {
                 el.aria_description(description)
             })
@@ -581,22 +621,22 @@ impl Input {
                 })
             })
             .min_w(px(0.))
-            .h(window.line_height())
-            .child(layout::canvas(
-                editor.clone(),
-                Look {
-                    hint: self.hint,
-                    placeholder: self.placeholder,
-                    selection: self.selection,
-                    faces: self.faces,
-                },
-            ));
+            .map(|el| {
+                if grows {
+                    el.flex()
+                        .flex_col()
+                        .child(grow::grown(editor.clone(), look))
+                } else {
+                    el.h(window.line_height())
+                        .child(layout::canvas(editor.clone(), look))
+                }
+            });
         if self.disabled {
             return surface;
         }
         let pointer = editor.clone();
         let keyboard = editor.clone();
-        let on_key = self.on_key;
+        let (on_key, on_submit) = (self.on_key, self.on_submit);
         let menu = state.menu.as_ref().and_then(WeakEntity::upgrade);
         let surface = surface
             .track_focus(&state.focus)
@@ -625,7 +665,10 @@ impl Input {
                     cx.stop_propagation();
                     return;
                 }
-                keyboard.update(cx, |this, cx| this.key_down(event, window, cx));
+                let submits = keyboard.update(cx, |this, cx| this.key_down(event, window, cx));
+                if submits && let Some(submit) = &on_submit {
+                    submit(window, cx);
+                }
             });
         match menu {
             Some(menu) => menu.read(cx).describe(released(surface)),
