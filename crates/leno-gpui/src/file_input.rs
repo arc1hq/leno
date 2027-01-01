@@ -49,6 +49,7 @@ pub struct Refused {
 pub struct Chosen {
     /// Without [`Rules::multiple`] this is at most one file, which replaces the old one.
     pub files: Vec<Picked>,
+    /// Show why in an error or a toast, which also tells a screen reader.
     pub refused: Vec<Refused>,
 }
 
@@ -69,13 +70,6 @@ struct Row {
     remove: FocusHandle,
 }
 
-/// What to announce at the next render, which shows whether the app took the files.
-#[derive(Default)]
-struct Offered {
-    files: Vec<SharedString>,
-    refused: Option<String>,
-}
-
 struct State {
     rules: RefCell<Rules>,
     rows: RefCell<Vec<Row>>,
@@ -83,7 +77,8 @@ struct State {
     choose: FocusHandle,
     /// Whether the files over the area fit.
     over: Cell<Option<Fit>>,
-    offered: RefCell<Offered>,
+    /// Files to announce at the next render, which shows whether the app took them.
+    offered: RefCell<Vec<SharedString>>,
     said: RefCell<(usize, Option<SharedString>)>,
 }
 
@@ -91,7 +86,7 @@ struct State {
 #[derive(Clone)]
 pub struct FileInput(Rc<State>);
 
-type Send = Rc<dyn Fn(Chosen, &mut Window, &mut App)>;
+type Send = Rc<dyn Fn(&Chosen, &mut Window, &mut App)>;
 
 /// A file or a pasted image before the rules see it.
 struct Found {
@@ -162,7 +157,7 @@ impl FileInput {
     pub fn bind(
         &self,
         options: Options<'_>,
-        on_choose: impl Fn(Chosen, &mut Window, &mut App) + 'static,
+        on_choose: impl Fn(&Chosen, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut App,
     ) -> Shown {
@@ -216,17 +211,14 @@ impl FileInput {
     }
 
     fn announce(&self, took: bool) {
-        let Offered { files, refused } = self.0.offered.take();
-        let added = match files.as_slice() {
-            [name] if took => Some(format!("{name} added")),
-            [_, _, ..] if took => Some(format!("{} files added", files.len())),
-            _ => None,
+        let words = match self.0.offered.take().as_slice() {
+            [name] if took => format!("{name} added"),
+            files @ [_, _, ..] if took => format!("{} files added", files.len()),
+            _ => return,
         };
-        let words: Vec<String> = added.into_iter().chain(refused).collect();
-        if !words.is_empty() {
-            let words = words.join(". ").into();
-            self.0.said.replace_with(|(at, _)| (*at + 1, Some(words)));
-        }
+        self.0
+            .said
+            .replace_with(|(at, _)| (*at + 1, Some(words.into())));
     }
 
     fn row(&self, key: &str) -> Option<Row> {
@@ -478,16 +470,10 @@ impl Shown {
             return;
         }
         let chosen = self.input.sort(found);
-        self.input.0.offered.replace(Offered {
-            files: chosen.files.iter().map(|file| file.name.clone()).collect(),
-            refused: match chosen.refused.as_slice() {
-                [] => None,
-                [one] => Some(format!("{}: {}", one.name, one.words)),
-                more => Some(format!("{} files can’t be added", more.len())),
-            },
-        });
+        let names = chosen.files.iter().map(|file| file.name.clone());
+        self.input.0.offered.replace(names.collect());
         window.refresh();
-        (self.send)(chosen, window, cx);
+        (self.send)(&chosen, window, cx);
     }
 
     /// A node that a screen reader speaks when it appears.

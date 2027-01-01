@@ -32,6 +32,7 @@ pub struct Refused {
 pub struct Chosen {
     /// Without [`Rules::multiple`] this is at most one file, which replaces the old one.
     pub files: Vec<FileHandle>,
+    /// Show why in an error or a toast, which also tells a screen reader.
     pub refused: Vec<Refused>,
 }
 
@@ -42,13 +43,6 @@ pub struct Options<'a> {
     /// One key for each file the app holds, in order. Keys are unique.
     pub files: &'a [String],
     pub disabled: bool,
-}
-
-/// What to announce in the next view, which shows whether the app took the files.
-#[derive(Debug, Default)]
-struct Offered {
-    files: Vec<String>,
-    refused: Option<String>,
 }
 
 /// What the view found out and only a handler can do.
@@ -68,7 +62,8 @@ struct State {
     holding: RefCell<Option<String>>,
     /// Whether the files over the area fit.
     over: Cell<Option<Fit>>,
-    offered: RefCell<Offered>,
+    /// Files to announce in the next view, which shows whether the app took them.
+    offered: RefCell<Vec<String>>,
     errand: RefCell<Errand>,
     errands: Cell<usize>,
 }
@@ -117,6 +112,10 @@ impl FileInput {
     /// A browser tells the files only when they are dropped: until then they all fit.
     pub fn dragged(&self) -> Option<Fit> {
         self.0.over.get()
+    }
+
+    pub fn key(&self) -> &str {
+        &self.0.key
     }
 
     /// The key of the button that opens the dialog, to move focus to it.
@@ -169,14 +168,11 @@ impl FileInput {
     }
 
     fn words(&self, took: bool) -> Option<String> {
-        let Offered { files, refused } = self.0.offered.take();
-        let added = match files.as_slice() {
+        match self.0.offered.take().as_slice() {
             [name] if took => Some(format!("{name} added")),
-            [_, _, ..] if took => Some(format!("{} files added", files.len())),
+            files @ [_, _, ..] if took => Some(format!("{} files added", files.len())),
             _ => None,
-        };
-        let words: Vec<String> = added.into_iter().chain(refused).collect();
-        (!words.is_empty()).then(|| words.join(". "))
+        }
     }
 
     fn fit(&self, tx: &Tx) -> Fit {
@@ -407,14 +403,8 @@ impl<S: 'static> Shown<S> {
             return;
         }
         let chosen = self.input.sort(files);
-        self.input.0.offered.replace(Offered {
-            files: chosen.files.iter().map(|it| it.name().to_owned()).collect(),
-            refused: match chosen.refused.as_slice() {
-                [] => None,
-                [one] => Some(format!("{}: {}", one.name, one.words)),
-                more => Some(format!("{} files can’t be added", more.len())),
-            },
-        });
+        let names = chosen.files.iter().map(|file| file.name().to_owned());
+        self.input.0.offered.replace(names.collect());
         (self.send)(s, chosen, tx);
     }
 }

@@ -345,8 +345,7 @@ fn people_hear_what_happened_to_their_files() {
     let mut test = Test::new("voice", many());
     assert_eq!(test.said(), [""; 0]);
     test.drop_files(&["a.png", "b.txt"]);
-    let words = "a.png added. b.txt: This file type isn’t accepted";
-    assert_eq!(test.said(), [words]);
+    assert_eq!(test.said(), ["a.png added"]);
     let tree = test.rt.accessibility_tree();
     let labels = |role| {
         let nodes = tree

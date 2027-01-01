@@ -92,7 +92,7 @@ struct State {
 #[derive(Clone)]
 pub struct Carousel(Rc<State>);
 
-type Send = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type Send = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
 impl Carousel {
     pub fn new(cx: &App) -> Self {
@@ -132,7 +132,7 @@ impl Carousel {
     pub fn bind(
         &self,
         options: Options,
-        on_turn: impl Fn(usize, &mut Window, &mut App) + 'static,
+        on_turn: impl Fn(&usize, &mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut App,
     ) -> Shown {
@@ -461,7 +461,7 @@ impl Shown {
         }
         state.asked.set((by == By::Person).then_some(page));
         window.refresh();
-        (self.send)(page, window, cx);
+        (self.send)(&page, window, cx);
     }
 
     fn key(&self, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {

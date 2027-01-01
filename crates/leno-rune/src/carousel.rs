@@ -132,7 +132,12 @@ impl Carousel {
         autoplay.as_ref().is_some_and(|(_, it)| it.is_playing())
     }
 
-    /// The key of the element around a slide.
+    pub fn key(&self) -> &str {
+        &self.0.key
+    }
+
+    /// The key of the element around a slide. It takes focus when the slide that had it
+    /// leaves: draw a ring for it with [`El::focus_ring_for`] in the slide.
     pub fn slide_key(&self, slide: usize) -> String {
         format!("{}-slide-{slide}", self.0.key)
     }
@@ -426,11 +431,11 @@ impl<S: 'static> Shown<S> {
             .child(self.carousel.runner())
     }
 
-    /// Bind the column that clips the slides and draw them with `slide`. A vertical
-    /// carousel needs a height.
+    /// Bind the element that clips the slides and draw them with `slide`: a row, or a
+    /// column with a height in a vertical carousel.
     ///
-    /// The slides fill the viewport, and all of them are laid out, so the tallest one
-    /// sets its height.
+    /// Each slide sits in a row, so let it grow to fill its place. All of them are laid
+    /// out, so the tallest one sets the height.
     pub fn viewport(&self, element: El, slide: impl FnMut(usize) -> El) -> El {
         let vertical = self.vertical();
         // Half a gap goes around each slide, and as much is cut off at both ends.
@@ -438,7 +443,7 @@ impl<S: 'static> Shown<S> {
         let share = self.options.pages.slide_length(1.0, 0.0);
         let carousel = self.carousel.clone();
         let track = if vertical {
-            col().my(half)
+            col().my(half).min_h(0.0)
         } else {
             let way = if self.options.rtl {
                 Direction::Rtl
@@ -450,7 +455,6 @@ impl<S: 'static> Shown<S> {
         let track = track
             .grow(1.0)
             .min_w(0.0)
-            .min_h(0.0)
             .items_stretch()
             .on_layout_any(move |[_, _, width, height], tx| {
                 let length = if vertical { height } else { width };
@@ -558,7 +562,8 @@ impl<S: 'static> Shown<S> {
                 let element = if self.vertical() {
                     col().w_full().h_frac(share).py(half)
                 } else {
-                    col().w_frac(share).px(half)
+                    // A row, so that a slide can grow without losing its own height.
+                    row().w_frac(share).px(half).items_stretch()
                 };
                 let (within, itself) = (self.carousel.clone(), self.carousel.clone());
                 let element = element
@@ -568,6 +573,7 @@ impl<S: 'static> Shown<S> {
                     .label(format!("{} of {count}", at + 1))
                     .live_offset(offset)
                     .focusable(landing == Some(at))
+                    .no_focus_ring()
                     .on_focus_within_change(move |_: &mut S, inside, tx| {
                         within.focused(at, inside, tx);
                     })

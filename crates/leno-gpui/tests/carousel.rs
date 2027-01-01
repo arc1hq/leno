@@ -37,8 +37,6 @@ impl Render for Fixture {
             }
         });
         let carousel = self.carousel.clone();
-        let on_turn =
-            move |page, window: &mut Window, cx: &mut gpui::App| on_turn(&page, window, cx);
         let shown = carousel.bind(self.options, on_turn, window, cx);
         let pressed = self.pressed.clone();
         let viewport = div().id("viewport").w(px(WIDTH)).h(px(200.));
