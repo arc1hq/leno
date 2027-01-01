@@ -14,6 +14,7 @@
 //! | Lay out a calendar | [week] |
 //! | Resize or order content | [board], [panes], [table] |
 //! | Arrange and link items on an infinite surface | [canvas] |
+//! | Choose a part of an image | [image_cropper] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -52,6 +53,7 @@ pub mod command;
 pub mod date_field;
 pub mod dialog;
 pub mod field;
+pub mod image_cropper;
 pub mod menu;
 pub mod menubar;
 pub mod number;
