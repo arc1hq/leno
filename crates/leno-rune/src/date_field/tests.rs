@@ -61,7 +61,8 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 }
 
 fn field_clear(field: &DateField<State>) -> El {
-    field.clear(el().key("clear").size(20.0, 20.0).label("Clear"))
+    let face = el().key("clear").size(20.0, 20.0).label("Clear");
+    DateField::clear(&[field], face)
 }
 
 fn app() -> Runtime<State> {
@@ -142,6 +143,21 @@ fn typing_fills_the_parts_and_goes_on_into_the_end() {
     rt.frame(0.0);
     press(&mut rt, Key::Right);
     assert_eq!(shown(&rt.state.start), "01/05/[2026]");
+}
+
+#[test]
+fn a_digit_typed_twice_counts_twice() {
+    let mut rt = app();
+    focus(&mut rt, "end");
+    typed(&mut rt, "11112222");
+    assert_eq!(rt.state.end.value(), Some(day("2222-11-11")));
+    focus(&mut rt, "end");
+    for _ in 0..2 {
+        rt.ime(Ime::Commit("1".into()));
+        rt.frame(0.0);
+        rt.frame(0.0);
+    }
+    assert_eq!(shown(&rt.state.end), "11/[11]/2222");
 }
 
 #[test]

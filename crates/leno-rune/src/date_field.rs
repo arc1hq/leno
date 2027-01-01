@@ -22,6 +22,10 @@ use crate::listbox::{self, modifiers};
 #[cfg(test)]
 mod tests;
 
+/// Follows the text in every editor, unseen. Without it a 1 typed over a 1 would
+/// not count as a change, and 11 could not be typed.
+const MARK: char = '\u{200b}';
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     /// The new value. To refuse it, [`Model::set`] the old one.
@@ -145,13 +149,17 @@ impl Model {
             let Some(edit) = edit.filter(|edit| !edit.is_composing()) else {
                 continue;
             };
-            let text = if segment.empty { "" } else { &segment.text };
+            let text = if segment.empty {
+                String::new()
+            } else {
+                format!("{}{MARK}", segment.text)
+            };
             if edit.text != text {
-                edit.replace_text(text);
+                edit.replace_text(text.as_str());
             }
             // A screen reader takes the value of a text field from what it
             // displays, so "November" stands in for 11.
-            let spoken = (segment.value_text != text).then_some(segment.value_text);
+            let spoken = (!segment.empty).then_some(segment.value_text);
             edit.set_replacements(spoken.map(|spoken| (0..text.len(), spoken)));
             edit.set_selection(0, text.len());
         }
@@ -429,7 +437,7 @@ impl<S: 'static> DateField<S> {
         let Some(edit) = model.edit(part).filter(|edit| !edit.is_composing()) else {
             return;
         };
-        let text = edit.text.clone();
+        let text = edit.text.replace(MARK, "");
         let input = match tx.input_cause() {
             // The paste handler has read it.
             Some(InputCause::Paste) => return,
@@ -496,15 +504,20 @@ impl<S: 'static> DateField<S> {
             })
     }
 
-    /// A button that empties every part and gives focus to the first one.
-    /// Render it only for a filled field that takes edits.
-    pub fn clear(&self, element: El) -> El {
-        let this = self.clone();
+    /// A button that empties every part of one field, or of a start and an end,
+    /// and gives focus to the first one. Render it only for a filled field that
+    /// takes edits.
+    pub fn clear(fields: &[&Self], element: El) -> El {
+        let fields: Vec<Self> = fields.iter().copied().cloned().collect();
         crate::button::button(
             element.preserve_focus_on_press(true),
             move |s: &mut S, tx| {
-                this.act(s, Input::Clear, tx);
-                this.clone().enters(Way::Ahead)(s, tx);
+                for field in &fields {
+                    field.run(s, Input::Clear, tx);
+                }
+                if let Some(first) = fields.first() {
+                    first.clone().enters(Way::Ahead)(s, tx);
+                }
             },
         )
     }

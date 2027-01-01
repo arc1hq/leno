@@ -33,6 +33,20 @@ const PARTS: [Part; 7] = [
 
 type Places = Rc<RefCell<[Option<Bounds<Pixels>>; 7]>>;
 
+/// An ID for one part, such as `due-month`.
+pub fn key(id: &str, part: Part) -> String {
+    let part = match part {
+        Part::Year => "year",
+        Part::Month => "month",
+        Part::Day => "day",
+        Part::Hour => "hour",
+        Part::Minute => "minute",
+        Part::Second => "second",
+        Part::Period => "period",
+    };
+    format!("{id}-{part}")
+}
+
 /// What a field reports. Read the value from [`DateField::value`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -194,10 +208,15 @@ impl DateField {
         end.update(cx, |this, _| this.before = Some(before));
     }
 
+    /// The names of this render's rules.
+    pub fn names(&self) -> &Names {
+        self.rules.as_ref().map_or(&ENGLISH, Rules::words)
+    }
+
     /// The parts and the text between them, to draw in this order. A part is
     /// active only while it has focus.
     pub fn pieces(&self, window: &Window) -> Vec<Piece> {
-        let names = self.rules.as_ref().map_or(&ENGLISH, Rules::words);
+        let names = self.names();
         let mut pieces = self.field.pieces(names);
         for piece in &mut pieces {
             if let Piece::Segment(segment) = piece {
@@ -361,7 +380,7 @@ impl DateField {
     fn command(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match key {
             "c" | "x" => {
-                let names = self.rules.as_ref().map_or(&ENGLISH, Rules::words);
+                let names = self.names();
                 if let Some(text) = self.field.text(names) {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                     if key == "x" {
@@ -512,7 +531,7 @@ impl DateField {
         if !self.marked.is_empty() {
             return self.marked.clone();
         }
-        let names = self.rules.as_ref().map_or(&ENGLISH, Rules::words);
+        let names = self.names();
         let pieces = self.field.pieces(names).into_iter();
         let text = pieces.filter_map(|piece| match piece {
             Piece::Segment(segment) if segment.active && !segment.empty => Some(segment.text),
