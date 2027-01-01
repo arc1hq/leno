@@ -264,6 +264,39 @@
       ]
     },
     {
+      "name": "calendar",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "calendar.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Calendar"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "select",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "canvas",
       "kind": "component",
       "license": "MIT-0",
@@ -569,6 +602,71 @@
           "name": "leno-rune",
           "git": "https://github.com/arc1hq/leno",
           "tag": "v{version}"
+        }
+      ]
+    },
+    {
+      "name": "date-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "date_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "DatePicker"
+        ]
+      },
+      "needs": [
+        "calendar",
+        "date-popup",
+        "field",
+        "field-box",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
+      "name": "date-popup",
+      "kind": "helper",
+      "license": "MIT-0",
+      "file": "date_popup.rs",
+      "module": {
+        "public": false
+      },
+      "needs": [
+        "button",
+        "calendar",
+        "controls",
+        "list-row",
+        "popup",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
         }
       ]
     },

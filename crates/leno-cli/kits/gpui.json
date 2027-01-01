@@ -229,6 +229,37 @@
       ]
     },
     {
+      "name": "calendar",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "calendar.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Calendar"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "select",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "canvas",
       "kind": "component",
       "license": "MIT-0",
@@ -528,6 +559,66 @@
       "needs": [
         "field",
         "segments"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "date-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "date_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "DatePicker"
+        ]
+      },
+      "needs": [
+        "calendar",
+        "date-popup",
+        "field",
+        "field-box",
+        "icons",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "date-popup",
+      "kind": "helper",
+      "license": "MIT-0",
+      "file": "date_popup.rs",
+      "module": {
+        "public": false
+      },
+      "needs": [
+        "button",
+        "calendar",
+        "controls",
+        "popup",
+        "style",
+        "theme"
       ],
       "crates": [
         {
