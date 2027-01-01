@@ -44,7 +44,7 @@ impl Render for Fixture {
         });
         let slide = |at: usize, _: &mut Window, _: &mut gpui::App| {
             div()
-                .debug_selector(|| SLIDES[at].into())
+                .debug_selector(|| SLIDES.get(at).copied().unwrap_or_default().into())
                 .h(px(SLIDE))
                 .into_any_element()
         };
@@ -217,4 +217,21 @@ fn a_slide_that_takes_focus_shows_it(cx: &mut TestAppContext) {
     app.keys("end");
     assert_eq!(app.page(), 2);
     assert_eq!(app.rect("slide-ring"), app.rect("slide-2"));
+}
+
+#[gpui::test]
+fn many_dots_stay_inside_a_narrow_carousel(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, Pages::new(SLIDES.len()), |_| {});
+    let line = app.rect("photos-dots").size.height;
+    app.view.update(app.cx, |this, cx| {
+        this.pages = Pages::new(40);
+        cx.notify();
+    });
+    app.cx.run_until_parked();
+    let (dots, view) = (app.rect("photos-dots"), app.rect("photos-view"));
+    assert!(
+        dots.left() >= px(0.) && dots.right() <= px(WIDTH),
+        "{dots:?}"
+    );
+    assert!(dots.top() > view.bottom() && dots.size.height > line);
 }

@@ -117,7 +117,8 @@ impl Composer {
         self
     }
 
-    /// Add a control of your own to the start of the row below the text.
+    /// Add a control of your own to the start of the row below the text. Disable it
+    /// yourself when you disable the composer.
     pub fn start(mut self, control: impl IntoElement) -> Self {
         self.start.push(control.into_any_element());
         self
@@ -329,7 +330,8 @@ impl Composer {
             .min_w_0()
             .gap(px(SPACE.tight))
             .children(attach)
-            .children(std::mem::take(&mut self.start));
+            // A button keeps to the top of a row, so each gets a box to center.
+            .children((self.start.drain(..)).map(|control| div().min_w_0().child(control)));
         div()
             .flex()
             .items_end()

@@ -1,5 +1,5 @@
 use leno_rune_ui::{
-    Composer, FileItem, TriggerMenu,
+    ButtonKind, Composer, Controls, FileItem, TriggerMenu,
     composer::Model,
     file_input::Rules,
     icons, theme,
@@ -20,6 +20,8 @@ struct App {
     compact: bool,
     enter_adds_line: bool,
     rows: Option<u16>,
+    picks: bool,
+    own: usize,
     sent: Vec<String>,
     retried: Vec<String>,
 }
@@ -71,6 +73,13 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     if let Some(rows) = s.rows {
         composer = composer.max_rows(rows);
     }
+    if s.picks {
+        let controls = Controls::new(t);
+        let pick = controls.button("pick", "Pick", ButtonKind::Ghost, |s: &mut App, _| {
+            s.own += 1;
+        });
+        composer = composer.start(pick);
+    }
     if s.takes_files {
         let rules = Rules::new().accept("image/png").multiple();
         composer = composer.files(rules, s.files.iter().cloned(), |s, chosen, _| {
@@ -118,6 +127,8 @@ fn open(change: impl FnOnce(&mut App)) -> Rt {
         compact: false,
         enter_adds_line: false,
         rows: None,
+        picks: false,
+        own: 0,
         sent: Vec::new(),
         retried: Vec::new(),
     };
@@ -345,6 +356,13 @@ fn a_disabled_composer_does_nothing() {
     key(&mut rt, Key::Enter);
     assert_eq!(rt.state.sent.len(), 0);
     assert_eq!(rt.state.files.len(), 1);
+}
+
+#[test]
+fn your_own_controls_stay_yours_in_a_disabled_composer() {
+    let mut rt = open(|s| (s.picks, s.disabled) = (true, true));
+    click(&mut rt, "pick");
+    assert_eq!(rt.state.own, 1);
 }
 
 #[test]
