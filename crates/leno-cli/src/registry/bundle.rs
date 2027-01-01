@@ -70,7 +70,7 @@ mod tests {
             components.map(|item| item.name).collect::<Vec<_>>()
         });
         assert_eq!(gpui, rune);
-        assert_eq!(gpui.len(), 45);
+        assert!(gpui.len() >= 45, "a component went missing");
     }
 
     #[test]

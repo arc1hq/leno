@@ -41,8 +41,8 @@
 //! and each child’s state to [checkbox::Group::is_checked].
 
 pub mod avatar;
-pub mod calendar;
 pub mod board;
+pub mod calendar;
 pub mod card;
 pub mod checkbox;
 pub mod combobox;

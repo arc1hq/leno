@@ -143,6 +143,37 @@
       ]
     },
     {
+      "name": "board",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "board.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Board"
+        ]
+      },
+      "needs": [
+        "badge",
+        "bar",
+        "popup",
+        "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "button",
       "kind": "component",
       "license": "MIT-0",
@@ -316,6 +347,7 @@
         "icons",
         "menu-row",
         "options",
+        "spinner",
         "style",
         "theme"
       ],
@@ -349,6 +381,7 @@
         "list-row",
         "options",
         "popup",
+        "spinner",
         "style",
         "theme"
       ],
@@ -874,6 +907,7 @@
       "needs": [
         "list-row",
         "scroll-area",
+        "spinner",
         "style",
         "theme"
       ],
@@ -1401,6 +1435,33 @@
       ]
     },
     {
+      "name": "swipe-actions",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "swipe_actions.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "SwipeActions"
+        ]
+      },
+      "needs": [
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "switch",
       "kind": "component",
       "license": "MIT-0",
@@ -1500,6 +1561,7 @@
       "needs": [
         "field",
         "field-box",
+        "input",
         "style"
       ],
       "crates": [
@@ -1626,6 +1688,38 @@
       ]
     },
     {
+      "name": "token-input",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "token_input.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "TokenInput"
+        ]
+      },
+      "needs": [
+        "field",
+        "input",
+        "style",
+        "textarea"
+      ],
+      "example": [
+        "trigger-menu"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "toolbar",
       "kind": "component",
       "license": "MIT-0",
@@ -1700,6 +1794,69 @@
       },
       "needs": [
         "icons",
+        "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "trigger-menu",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "trigger_menu.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "TriggerMenu"
+        ]
+      },
+      "needs": [
+        "list-row",
+        "menu-row",
+        "options",
+        "popup",
+        "style",
+        "theme"
+      ],
+      "example": [
+        "textarea"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "week-view",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "week_view.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "WeekView"
+        ]
+      },
+      "needs": [
+        "bar",
         "scroll-area",
         "style",
         "theme"

@@ -400,6 +400,56 @@
       ]
     },
     {
+      "name": "trigger-menu",
+      "title": "Trigger Menu",
+      "category": "Forms",
+      "icon": "at",
+      "description": "Suggest people, files or commands at the caret after @, / or another trigger.",
+      "keys": [
+        [
+          "↑ / ↓",
+          "Move between suggestions"
+        ],
+        [
+          "Enter / Tab",
+          "Insert the highlighted suggestion"
+        ],
+        [
+          "Esc",
+          "Close the suggestions and keep the text"
+        ],
+        [
+          "Ctrl+Space",
+          "Open the suggestions again after a trigger"
+        ]
+      ]
+    },
+    {
+      "name": "token-input",
+      "title": "Token Input",
+      "category": "Forms",
+      "icon": "user-circle",
+      "description": "Text with people, files or tags that behave as one piece.",
+      "keys": [
+        [
+          "← / →",
+          "Pass a token in one step"
+        ],
+        [
+          "Shift+← / Shift+→",
+          "Select a token with the text"
+        ],
+        [
+          "Backspace / Delete",
+          "Remove a token"
+        ],
+        [
+          "⌘ Z / Ctrl Z",
+          "Undo a change to the text or its tokens"
+        ]
+      ]
+    },
+    {
       "name": "listbox",
       "title": "Listbox",
       "category": "Forms",
@@ -741,6 +791,121 @@
         [
           "Home / End",
           "Go to the first or last event"
+        ]
+      ]
+    },
+    {
+      "name": "week-view",
+      "title": "Week View",
+      "category": "Display",
+      "icon": "calendar-dots",
+      "description": "Plan events on the days of a week, with the pointer or the keyboard.",
+      "keys": [
+        [
+          "↑ / ↓ / ← / →",
+          "Go to the next event in that direction"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last event"
+        ],
+        [
+          "Enter",
+          "Open the event"
+        ],
+        [
+          "Space",
+          "Pick up the event, and drop it again"
+        ],
+        [
+          "↑ / ↓ / ← / → after Space",
+          "Move the event by a step or a day"
+        ],
+        [
+          "Shift+↑ / Shift+↓ after Space",
+          "Change how long the event is"
+        ],
+        [
+          "Esc",
+          "Put the event back"
+        ],
+        [
+          "N",
+          "Add an event, which the arrows place and Enter drops"
+        ],
+        [
+          "Delete / Backspace",
+          "Remove the event"
+        ],
+        [
+          "Page Up / Page Down",
+          "Scroll the hours"
+        ]
+      ]
+    },
+    {
+      "name": "board",
+      "title": "Board",
+      "category": "Display",
+      "icon": "kanban",
+      "description": "Move cards between columns by pointer or keyboard.",
+      "keys": [
+        [
+          "↑ / ↓ / ← / →",
+          "Move between cards and columns"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last card of a column"
+        ],
+        [
+          "Enter",
+          "Open a card"
+        ],
+        [
+          "Space",
+          "Pick up a card, and drop it"
+        ],
+        [
+          "↑ / ↓ / ← / → with a card",
+          "Move it"
+        ],
+        [
+          "Esc",
+          "Put a held card back, or clear the selection"
+        ],
+        [
+          "Shift+Space",
+          "Select a card, to move several together"
+        ]
+      ]
+    },
+    {
+      "name": "swipe-actions",
+      "title": "Swipe Actions",
+      "category": "Display",
+      "icon": "hand-swipe-left",
+      "description": "Slide a row aside to act on it, such as to archive a message.",
+      "keys": [
+        [
+          "↑ / ↓",
+          "Move between rows"
+        ],
+        [
+          "← / →",
+          "Show the actions on that side and move between them"
+        ],
+        [
+          "Enter / Space",
+          "Run the focused action, or press the row"
+        ],
+        [
+          "Esc",
+          "Hide the actions, or put back a dragged row"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last row"
         ]
       ]
     },
