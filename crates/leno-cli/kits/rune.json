@@ -264,6 +264,39 @@
       ]
     },
     {
+      "name": "canvas",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "canvas.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Canvas"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "popup",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "checkbox",
       "kind": "component",
       "license": "MIT-0",
@@ -2161,6 +2194,36 @@
       "needs": [
         "bar",
         "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
+      "name": "wheel-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "wheel_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "WheelGroup",
+          "WheelPicker"
+        ]
+      },
+      "needs": [
         "style",
         "theme"
       ],

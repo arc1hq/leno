@@ -23,6 +23,7 @@ pub const KITS: &[Kit] = &[
             ("board.rs", include_str!("gpui/board.rs")),
             ("button.rs", include_str!("gpui/button.rs")),
             ("button_group.rs", include_str!("gpui/button_group.rs")),
+            ("canvas.rs", include_str!("gpui/canvas.rs")),
             ("checkbox.rs", include_str!("gpui/checkbox.rs")),
             ("choice.rs", include_str!("gpui/choice.rs")),
             ("clock.rs", include_str!("gpui/clock.rs")),
@@ -92,6 +93,7 @@ pub const KITS: &[Kit] = &[
             ("tree.rs", include_str!("gpui/tree.rs")),
             ("trigger_menu.rs", include_str!("gpui/trigger_menu.rs")),
             ("week_view.rs", include_str!("gpui/week_view.rs")),
+            ("wheel_picker.rs", include_str!("gpui/wheel_picker.rs")),
         ],
     ),
     (
@@ -107,6 +109,7 @@ pub const KITS: &[Kit] = &[
             ("board.rs", include_str!("rune/board.rs")),
             ("button.rs", include_str!("rune/button.rs")),
             ("button_group.rs", include_str!("rune/button_group.rs")),
+            ("canvas.rs", include_str!("rune/canvas.rs")),
             ("checkbox.rs", include_str!("rune/checkbox.rs")),
             ("choice.rs", include_str!("rune/choice.rs")),
             ("collapsible.rs", include_str!("rune/collapsible.rs")),
@@ -174,6 +177,7 @@ pub const KITS: &[Kit] = &[
             ("tree.rs", include_str!("rune/tree.rs")),
             ("trigger_menu.rs", include_str!("rune/trigger_menu.rs")),
             ("week_view.rs", include_str!("rune/week_view.rs")),
+            ("wheel_picker.rs", include_str!("rune/wheel_picker.rs")),
         ],
     ),
 ];

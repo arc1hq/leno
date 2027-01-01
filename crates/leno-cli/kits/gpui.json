@@ -229,6 +229,37 @@
       ]
     },
     {
+      "name": "canvas",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "canvas.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Canvas"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "icons",
+        "popup",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "checkbox",
       "kind": "component",
       "license": "MIT-0",
@@ -2028,6 +2059,34 @@
       "needs": [
         "bar",
         "scroll-area",
+        "style",
+        "theme"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
+      "name": "wheel-picker",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "wheel_picker.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "WheelGroup",
+          "WheelPicker"
+        ]
+      },
+      "needs": [
         "style",
         "theme"
       ],

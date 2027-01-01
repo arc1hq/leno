@@ -473,6 +473,39 @@
       ]
     },
     {
+      "name": "wheel-picker",
+      "title": "Wheel Picker",
+      "category": "Forms",
+      "icon": "clock",
+      "description": "Turn wheels of options, such as hours and minutes.",
+      "keys": [
+        [
+          "↑ / ↓",
+          "Go to the previous or next option"
+        ],
+        [
+          "Page Up / Page Down",
+          "Move by almost as many options as are in view"
+        ],
+        [
+          "Home / End",
+          "Go to the first or last option"
+        ],
+        [
+          "Type",
+          "Go to an option by name or number"
+        ],
+        [
+          "← / →",
+          "Move between wheels side by side"
+        ],
+        [
+          "Esc",
+          "Undo a drag in progress"
+        ]
+      ]
+    },
+    {
       "name": "select",
       "title": "Select",
       "category": "Forms",
@@ -1187,6 +1220,71 @@
       ]
     },
     {
+      "name": "canvas",
+      "title": "Canvas",
+      "category": "Layout",
+      "icon": "bounding-box",
+      "description": "Pan and zoom a surface, and arrange and link its items.",
+      "keys": [
+        [
+          "← / → / ↑ / ↓",
+          "Select the nearest item that way"
+        ],
+        [
+          "Shift+arrow",
+          "Add that item to the selection"
+        ],
+        [
+          "Alt+arrow",
+          "Nudge the selection, further with Shift"
+        ],
+        [
+          "Enter",
+          "Move the selection with the arrow keys"
+        ],
+        [
+          "Shift+Enter",
+          "Resize the item with the arrow keys"
+        ],
+        [
+          "C",
+          "Link from the item, or from its next port"
+        ],
+        [
+          "F2",
+          "Enter the item's first control"
+        ],
+        [
+          "Delete",
+          "Delete the selection"
+        ],
+        [
+          "Ctrl+A / ⌘A",
+          "Select everything"
+        ],
+        [
+          "Escape",
+          "Put a change back, leave a control or clear the selection"
+        ],
+        [
+          "Space+drag / Space+arrow",
+          "Pan"
+        ],
+        [
+          "Page Up / Page Down",
+          "Pan by a page, sideways with Shift"
+        ],
+        [
+          "+ / −",
+          "Zoom in or out"
+        ],
+        [
+          "0 / 1",
+          "Zoom to 100%, or fit everything"
+        ]
+      ]
+    },
+    {
       "name": "separator",
       "title": "Separator",
       "category": "Layout",
@@ -1338,11 +1436,19 @@
       "keys": [
         [
           "Enter / Space",
-          "Activate the trigger or the focused action"
+          "Activate the trigger or the focused action. On the handle, go to the next size"
+        ],
+        [
+          "↑ / ↓ / ← / →",
+          "Resize a drawer with several sizes from its handle"
+        ],
+        [
+          "Home / End",
+          "Go to the smallest or largest size"
         ],
         [
           "Esc",
-          "Close and restore focus"
+          "Undo a drag in progress, or close and restore focus"
         ]
       ]
     },
