@@ -148,6 +148,19 @@ keys = [
 ]
 
 [[component]]
+name = "editable"
+title = "Editable"
+category = "Forms"
+icon = "pencil-simple"
+description = "Text that becomes a field where it stands."
+keys = [
+  ["Enter / F2", "Edit the text"],
+  ["Type", "Edit and replace the text"],
+  ["Enter / Tab", "Save the text"],
+  ["Esc", "Put the text back"],
+]
+
+[[component]]
 name = "field"
 title = "Field"
 category = "Forms"
@@ -210,6 +223,22 @@ keys = [
   ["Home / End", "Go to the lowest or highest value"],
   ["Tab / Shift+Tab", "Move between thumbs"],
   ["Esc", "Undo a drag in progress"],
+]
+
+[[component]]
+name = "color-picker"
+title = "Color Picker"
+category = "Forms"
+icon = "palette"
+description = "Pick a color by dragging, typing or choosing a preset."
+keys = [
+  ["← / →", "Change the saturation, a slider or the preset"],
+  ["↑ / ↓", "Change the brightness, a slider or the preset"],
+  ["Shift+arrow", "Take a larger step"],
+  ["Home / End", "Go to the lowest or highest saturation or slider value"],
+  ["Page Up / Page Down", "Take a larger step in brightness or on a slider"],
+  ["Enter", "Use the typed color"],
+  ["Esc", "Undo a drag or a typed color"],
 ]
 
 [[component]]
