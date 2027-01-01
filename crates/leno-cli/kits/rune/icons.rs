@@ -135,3 +135,39 @@ pub(crate) static SPINNER: Icon = Icon {
     view: 16.0,
     body: r#"<g stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6" opacity=".2"/><path stroke-linecap="round" d="M8 2a6 6 0 1 1-6 6"/></g>"#,
 };
+
+pub static CARET_LEFT: Icon = Icon {
+    name: "ph-caret-left",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/>"#,
+};
+
+pub static CARET_UP: Icon = Icon {
+    name: "ph-caret-up",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M213.66,165.66a8,8,0,0,1-11.32,0L128,91.31,53.66,165.66a8,8,0,0,1-11.32-11.32l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,213.66,165.66Z"/>"#,
+};
+
+pub static UPLOAD_SIMPLE: Icon = Icon {
+    name: "ph-upload-simple",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM93.66,77.66,120,51.31V144a8,8,0,0,0,16,0V51.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,77.66Z"/>"#,
+};
+
+pub static ARROW_CLOCKWISE: Icon = Icon {
+    name: "ph-arrow-clockwise",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/>"#,
+};
+
+pub static PLAY: Icon = Icon {
+    name: "ph-play",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/>"#,
+};
+
+pub static PAUSE: Icon = Icon {
+    name: "ph-pause",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z"/>"#,
+};

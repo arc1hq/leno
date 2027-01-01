@@ -231,6 +231,62 @@ pub(crate) const ARROW_UP: Icon = Icon {
     curves: &[],
 };
 
+pub(crate) const UPLOAD: Icon = Icon {
+    circle: None,
+    lines: &[
+        &[(128., 144.), (128., 32.)],
+        &[(88., 72.), (128., 32.), (168., 72.)],
+        &[(216., 144.), (216., 208.), (40., 208.), (40., 144.)],
+    ],
+    curves: &[],
+};
+
+pub(crate) const ARROW_CLOCKWISE: Icon = Icon {
+    circle: None,
+    lines: &[&[(184., 104.), (232., 104.), (232., 56.)]],
+    curves: &[
+        Step::From((188.4, 192.)),
+        Step::Arc(88., true, (40., 128.)),
+        Step::Arc(88., true, (190.23, 65.77)),
+        Step::Line((232., 104.)),
+    ],
+};
+
+pub(crate) const PLAY: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((72., 39.88)),
+        Step::Line((72., 216.12)),
+        Step::Arc(8., false, (84.15, 222.81)),
+        Step::Line((228.23, 134.69)),
+        Step::Arc(7.82, false, (228.23, 121.31)),
+        Step::Line((84.15, 33.19)),
+        Step::Arc(8., false, (72., 39.88)),
+    ],
+};
+
+pub(crate) const PAUSE: Icon = Icon {
+    circle: None,
+    lines: &[
+        &[
+            (152., 40.),
+            (208., 40.),
+            (208., 216.),
+            (152., 216.),
+            (152., 40.),
+        ],
+        &[
+            (48., 40.),
+            (104., 40.),
+            (104., 216.),
+            (48., 216.),
+            (48., 40.),
+        ],
+    ],
+    curves: &[],
+};
+
 impl Icon {
     pub fn draw(&'static self, side: f32, ink: Hsla) -> impl IntoElement {
         canvas(
