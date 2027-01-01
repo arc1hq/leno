@@ -7,10 +7,10 @@ use gpui::{
 };
 use leno_gpui_ui::{
     Accordion, Avatar, AvatarGroup, AvatarSize, Badge, BadgeKind, ButtonKind, ButtonSize,
-    CheckboxGroup, Collapsible, ContextMenu, Controls, Density, Drawer, Editor, Field, HoverCard,
-    Input, InputEvent, Kbd, Menubar, Meter, Orientation, Panel, Popup, Progress, RadioGroup,
-    Resizable, ScrollArea, SegmentedControl, Separator, Skeleton, Slider, Spinner, Status, Table,
-    Textarea, Theme, Toast, Toaster, Toasts, ToggleGroup, Toolbar, Tooltip, Tree, accordion,
+    CheckboxGroup, Collapsible, ContextMenu, Controls, Density, Editor, Field, HoverCard, Input,
+    InputEvent, Kbd, Menubar, Meter, Orientation, Panel, Popup, Progress, RadioGroup, Resizable,
+    ScrollArea, SegmentedControl, Separator, Skeleton, Slider, Spinner, Status, Table, Textarea,
+    Theme, Toast, Toaster, Toasts, ToggleGroup, Toolbar, Tooltip, Tree, accordion, calendar,
     dropdown::{Dropdown, Menu, Row, Selection},
     hover_card, menubar,
     primitives::Reason,
@@ -29,10 +29,16 @@ use leno_gpui_ui::{
 #[cfg(target_family = "wasm")]
 mod web;
 
+mod dates;
+use dates::{calendar, date_input, date_picker, time_input, wheel_picker};
+
 mod entry;
 use entry::{
     Entry, autocomplete, combobox, command, listbox, number_input, otp_input, password_input,
 };
+
+mod map;
+use map::drawer;
 
 #[path = "../../samples.rs"]
 mod samples;
@@ -85,6 +91,11 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("resizable", resizable),
     ("tree", tree),
     ("table", table),
+    ("calendar", calendar),
+    ("date-picker", date_picker),
+    ("date-input", date_input),
+    ("time-input", time_input),
+    ("wheel-picker", wheel_picker),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -120,6 +131,8 @@ pub struct Gallery {
     name: Entity<Editor>,
     comment: Entity<Editor>,
     entry: Entry,
+    dates: dates::Dates,
+    map: map::Map,
     card: hover_card::Model,
     clip: Dropdown,
     menus: menubar::Model,
@@ -216,6 +229,8 @@ impl Gallery {
             name,
             comment,
             entry: Entry::new(window, cx),
+            dates: dates::Dates::new(window, cx),
+            map: map::Map::new(cx),
             card: hover_card::Model::new("card", cx),
             clip: Dropdown::new("clip", samples::CLIP_ACTIONS.map(Row::item).into(), cx),
             menus: menubar::Model::new("menus"),
@@ -240,6 +255,10 @@ impl Gallery {
             if self.popup.is_open() {
                 self.popup.close(window, cx);
             }
+            if self.map.places.is_open() {
+                self.map.places.close(window, cx);
+            }
+            self.dates.close(window, cx);
             self.field.close();
             self.menu.close();
             self.clip.close();
@@ -252,6 +271,7 @@ impl Gallery {
             *self = Self::new(slug, window, cx);
         }
         self.disabled = settings.disabled;
+        self.dates.set_disabled(settings.disabled, cx);
         self.volume.set_disabled(settings.disabled);
         self.price.set_disabled(settings.disabled);
         self.options = Options::from_bits(settings.options);
@@ -1146,32 +1166,6 @@ pub fn hover_card(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -
     HoverCard::new(s.theme, "profile", name)
         .disabled(s.disabled)
         .build(link, card, &s.card, window, cx)
-        .into_any_element()
-}
-
-pub fn drawer(s: &Gallery, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
-    let (title, description) = samples::FILTERS;
-    let controls = s.controls();
-    let types = FILE_TYPES.map(|name| {
-        controls.checkbox(
-            name,
-            name,
-            s.file_types.is_checked(&name),
-            cx.listener(move |s, _, _, cx| {
-                s.file_types.press(&name);
-                cx.notify();
-            }),
-        )
-    });
-    let types = div()
-        .flex()
-        .flex_wrap()
-        .gap(px(SPACE.group))
-        .children(types);
-    Drawer::new(s.theme, title, title, description, "Done")
-        .disabled(s.disabled)
-        .content(types)
-        .build(&s.popup, window, cx)
         .into_any_element()
 }
 

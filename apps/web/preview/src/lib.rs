@@ -1,4 +1,5 @@
 mod choices;
+mod dates;
 mod disclosures;
 mod display;
 mod feedback;
@@ -12,11 +13,13 @@ mod samples;
 mod select;
 mod workspace;
 
-use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, theme};
+use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, calendar, theme};
 use rune::{Cx, El, col};
+use std::cell::Cell;
 
 enum Change {
     AutoSave(bool),
+    Mode(String),
     Question(String),
     Range(String),
     Recovery(bool),
@@ -40,6 +43,9 @@ pub struct State {
     pub lists: lists::Lists,
     pub overlays: overlays::Overlays,
     pub workspace: workspace::Workspace,
+    pub dates: dates::Dates,
+    /// The width and height of the stage, for demos that need to know.
+    pub stage: Cell<(f32, f32)>,
     pub theme: Theme,
     pub disabled: bool,
     options: samples::Options,
@@ -93,6 +99,11 @@ const DEMOS: &[Demo] = &[
     ("resizable", workspace::resizable),
     ("tree", workspace::tree),
     ("table", workspace::table),
+    ("calendar", dates::calendar),
+    ("date-picker", dates::date_picker),
+    ("date-input", dates::date_input),
+    ("time-input", dates::time_input),
+    ("wheel-picker", dates::wheel_picker),
 ];
 
 impl State {
@@ -113,6 +124,8 @@ impl State {
             lists: lists::Lists::default(),
             overlays: overlays::Overlays::default(),
             workspace: workspace::Workspace::default(),
+            dates: dates::Dates::default(),
+            stage: Cell::default(),
             theme: theme(false),
             disabled: false,
             options: samples::Options::default(),
@@ -145,6 +158,7 @@ impl State {
                 menu.close(leno_rune::Reason::Disabled);
             }
         }
+        self.dates.set_disabled(disabled, tx);
         self.theme = samples::preview_theme(dark, compact, options);
         self.disabled = disabled;
         self.options = samples::Options::from_bits(options);
@@ -158,13 +172,17 @@ impl Default for State {
 }
 
 pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
-    let changed = s.panels.hint.poll(tx) | s.overlays.card.poll(tx) | s.feedback.poll(now, tx);
+    let changed = s.panels.hint.poll(tx)
+        | s.overlays.card.poll(tx)
+        | s.feedback.poll(now, tx)
+        | s.dates.poll(tx);
     let Some((change, _)) = s.pending.take_if(|(_, queued)| now > *queued) else {
         return changed;
     };
     tx.animated();
     match change {
         Change::AutoSave(on) => s.choices.paused = !on,
+        Change::Mode(mode) => s.dates.set_mode(mode),
         Change::Question(key) => {
             s.disclosures.questions.on(&key, Input::Toggle);
         }
@@ -176,7 +194,8 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     true
 }
 
-pub fn view(s: &State, _: &mut Cx<State>) -> El {
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    s.stage.set(cx.window_size());
     leno_rune::overlay::root(
         col()
             .w_full()

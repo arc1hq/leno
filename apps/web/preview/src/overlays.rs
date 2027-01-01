@@ -1,16 +1,19 @@
 use crate::{
     State,
-    samples::{self, FILE_TYPES},
+    samples::{self, PLACE_KINDS, PLACES},
 };
+use leno_rune::checkbox::Group;
 use leno_rune_ui::{
-    Avatar, AvatarSize, ButtonKind, ContextMenu, Controls, Drawer, HoverCard, Menubar,
-    checkbox_group, drawer, dropdown,
+    Avatar, AvatarSize, ButtonKind, ButtonSize, ContextMenu, Controls, Drawer, HoverCard, Menubar,
+    checkbox_group,
+    drawer::{self, SnapPoint, Snaps},
+    dropdown,
     dropdown::Dropdown,
     hover_card, label,
     menubar::{self, Row},
     theme::{SPACE, TYPE},
 };
-use rune::{El, LiveRegion, col, row};
+use rune::{El, LiveRegion, col, el, row};
 
 #[cfg(test)]
 mod tests;
@@ -18,6 +21,9 @@ mod tests;
 pub struct Overlays {
     pub(super) card: hover_card::Model,
     pub(super) filters: drawer::Model,
+    pub(super) places: drawer::Model,
+    pub(super) kinds: Group<&'static str>,
+    pub(super) place: &'static str,
     pub(super) clip: Dropdown,
     pub(super) menus: menubar::Model,
     ran: &'static str,
@@ -29,6 +35,9 @@ impl Default for Overlays {
         Self {
             card: hover_card::Model::new("card"),
             filters: drawer::model("drawer"),
+            places: drawer::model("places"),
+            kinds: Group::new(PLACE_KINDS.to_vec()),
+            place: "",
             clip: dropdown("clip", samples::CLIP_ACTIONS.map(Row::item).into()),
             menus: menubar::Model::new("menus"),
             ran: "",
@@ -44,8 +53,10 @@ impl Overlays {
         self.card.close(Reason::Disabled, tx);
         self.clip.close(Reason::Disabled, tx);
         self.menus.close(Reason::Disabled, tx);
-        if self.filters.is_open() {
-            self.filters.close(Reason::Disabled, tx);
+        for drawer in [&mut self.filters, &mut self.places] {
+            if drawer.is_open() {
+                drawer.close(Reason::Disabled, tx);
+            }
         }
     }
 }
@@ -76,19 +87,89 @@ pub fn hover_card(s: &State) -> El {
 }
 
 pub fn drawer(s: &State) -> El {
-    let (title, description) = samples::FILTERS;
-    let controls = Controls::new(s.theme).disabled(s.disabled);
-    let types = FILE_TYPES.map(|name| {
-        let checked = s.choices.file_types.is_checked(&name);
-        controls.checkbox(name, name, checked, move |s: &mut State, _, _| {
-            s.choices.file_types.press(&name);
+    let t = s.theme;
+    let controls = Controls::new(t).disabled(s.disabled);
+    let kinds = PLACE_KINDS.map(|kind| {
+        let shown = s.overlays.kinds.is_checked(&kind);
+        controls.checkbox(kind, kind, shown, move |s: &mut State, _, _| {
+            s.overlays.kinds.press(&kind);
         })
     });
-    let types = row().flex_wrap().gap(SPACE.group).children(types);
-    Drawer::new(s.theme, title, title, description, "Done")
+    let kinds = row().flex_wrap().gap(SPACE.group).children(kinds);
+    let (title, description) = samples::FILTERS;
+    let filters = Drawer::new(t, title, title, description, "Done")
         .disabled(s.disabled)
-        .content(checkbox_group("File types", [types]))
-        .build(&s.overlays.filters, |s: &mut State| &mut s.overlays.filters)
+        .content(checkbox_group("Kinds", [kinds]))
+        .build(&s.overlays.filters, |s: &mut State| &mut s.overlays.filters);
+
+    let places = PLACES
+        .iter()
+        .filter(|place| s.overlays.kinds.is_checked(&place.kind));
+    let lines = places.clone().map(|place| {
+        let line = row()
+            .w_full()
+            .justify_between()
+            .padding(SPACE.stack)
+            .radius(t.radii.sm)
+            .child(label(place.name, TYPE.body, t.ink))
+            .child(label(place.away, TYPE.body, t.muted));
+        if place.name == s.overlays.place {
+            line.fill(t.item_highlight)
+        } else {
+            line
+        }
+    });
+    // The map stays usable while only the heading of the drawer shows.
+    let peek = SnapPoint::Points(samples::PEEK);
+    let snaps = Snaps::new([peek, SnapPoint::Fraction(0.6), SnapPoint::Fraction(1.0)]);
+    let (title, description) = samples::NEARBY;
+    let nearby = Drawer::new(t, "Places", title, description, "Done")
+        .snaps(snaps.modal_above(peek))
+        .disabled(s.disabled)
+        .content(col().children(lines))
+        .build(&s.overlays.places, |s: &mut State| &mut s.overlays.places);
+
+    let pins = places.map(|place| {
+        let kind = if place.name == s.overlays.place {
+            ButtonKind::Primary
+        } else {
+            ButtonKind::Outline
+        };
+        let pin = controls.button_size(ButtonSize::Xs).button(
+            place.name,
+            place.name,
+            kind,
+            |s: &mut State, _| {
+                s.overlays.place = place.name;
+            },
+        );
+        let (across, down) = place.at;
+        el().pin(Some(across * s.stage.get().0), Some(down), None, None)
+            .child(pin)
+    });
+    let triggers = row()
+        .pin(Some(SPACE.card), Some(SPACE.card), None, None)
+        .gap(SPACE.stack)
+        .child(nearby)
+        .child(filters);
+    map(s).child(triggers).children(pins)
+}
+
+/// Streets, a park and a lake.
+fn map(s: &State) -> El {
+    let t = s.theme;
+    let (width, height) = s.stage.get();
+    let area = |[x, y, w, h]: [f32; 4]| {
+        el().pin(Some(x * width), Some(y * height), None, None)
+            .size(w * width, h * height)
+    };
+    el().w_full()
+        .h_full()
+        .clip_rounded(0.0)
+        .fill(t.soft)
+        .child(area(samples::PARK).fill(t.success_soft))
+        .child(area(samples::LAKE).fill(t.info_soft))
+        .children(samples::STREETS.map(|street| area(street).fill(t.well)))
 }
 
 pub fn context_menu(s: &State) -> El {

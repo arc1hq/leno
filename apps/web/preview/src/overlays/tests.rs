@@ -22,34 +22,53 @@ fn inside(rt: &Runtime<State>, key: &str) {
 }
 
 #[test]
-fn the_middle_of_the_stage_opens_each_overlay() {
-    for slug in ["hover-card", "drawer"] {
-        let mut rt = runtime_at_width(slug, 264.0);
-        rt.pointer_move(132.0, 144.0);
-        if slug == "drawer" {
-            rt.pointer_down(132.0, 144.0);
-            rt.pointer_up(132.0, 144.0);
-        }
-        settle(&mut rt);
-        let open = match slug {
-            "drawer" => rt.state.overlays.filters.is_open(),
-            _ => rt.state.overlays.card.is_open(),
-        };
-        assert!(open, "{slug}");
-        assert_eq!(rt.portal_warnings(), Vec::<String>::new());
-    }
+fn the_middle_of_the_stage_opens_the_card() {
+    let mut rt = runtime_at_width("hover-card", 264.0);
+    rt.pointer_move(132.0, 144.0);
+    settle(&mut rt);
+    assert!(rt.state.overlays.card.is_open());
+    assert_eq!(rt.portal_warnings(), Vec::<String>::new());
+}
+
+fn map(width: f32) -> Runtime<State> {
+    let mut rt = runtime_at_width("drawer", width);
+    rt.set_viewport((width, 408.0), 1.0);
+    settle(&mut rt);
+    rt
 }
 
 #[test]
-fn the_drawer_keeps_the_chosen_types() {
-    let mut rt = runtime_at_width("drawer", 264.0);
+fn the_filters_hide_places_on_the_map() {
+    let mut rt = map(264.0);
+    assert!(rt.find("Elm Park").is_some());
     click(&mut rt, "drawer-trigger");
-    inside(&rt, "drawer");
-    click(&mut rt, "Images");
-    assert!(rt.state.choices.file_types.is_checked(&"Images"));
+    assert!(rt.presented("drawer").is_some());
+    click(&mut rt, "Parks");
     click(&mut rt, "drawer-close");
     assert!(!rt.state.overlays.filters.is_open());
     assert_eq!(rt.presented_focus_key(), Some("drawer-trigger"));
+    assert!(rt.find("Elm Park").is_none());
+}
+
+#[test]
+fn the_map_stays_usable_behind_the_smallest_drawer() {
+    for width in [264.0, 640.0] {
+        let mut rt = map(width);
+        click(&mut rt, "places-trigger");
+        assert!(rt.state.overlays.places.is_page_usable());
+        click(&mut rt, "Tide Museum");
+        assert_eq!(rt.state.overlays.place, "Tide Museum");
+        assert!(rt.state.overlays.places.is_open());
+        rt.update(|s, tx| tx.focus(s.overlays.places.handle_id(), true));
+        settle(&mut rt);
+        rt.key(Key::Up.into());
+        settle(&mut rt);
+        assert!(!rt.state.overlays.places.is_page_usable());
+        rt.key(Key::Escape.into());
+        settle(&mut rt);
+        assert!(!rt.state.overlays.places.is_open());
+        assert_eq!(rt.portal_warnings(), Vec::<String>::new());
+    }
 }
 
 #[test]

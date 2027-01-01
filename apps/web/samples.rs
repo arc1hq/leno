@@ -216,6 +216,74 @@ pub const PASSWORD: &str = "tulip-harbor-42";
 pub const GUESTS: (f64, f64, f64) = (2., 1., 12.);
 pub const BUDGET: (f64, f64) = (1250., 50.);
 pub const CODE_LENGTH: usize = 6;
+
+use crate::calendar::{Date, DateRange, Rules, Value};
+
+/// A fixed day, so that the previews look the same on every day.
+pub fn today() -> Date {
+    day(10, 16)
+}
+
+pub fn day(month: u8, day: u8) -> Date {
+    Date::new(2026, month, day).unwrap_or(Date::MIN)
+}
+
+pub fn range(from: Date, to: Date) -> Value {
+    Value::Range(Some(DateRange::new(from, to)))
+}
+
+pub const DAY_MODES: [(&str, &str); 3] = [
+    ("one", "One day"),
+    ("several", "Several"),
+    ("range", "Range"),
+];
+
+pub fn is_booked(date: Date) -> bool {
+    [(10, 22), (10, 23), (11, 11), (11, 12), (11, 13)].contains(&(date.month(), date.day()))
+}
+
+/// The picked days in another mode, or nothing if the rules do not allow them.
+pub fn recast(value: &Value, mode: &str, rules: &Rules<'_>) -> Value {
+    let cast = |dates: Vec<Date>| match mode {
+        "one" => Value::Single(dates.first().copied()),
+        "several" => Value::Multiple(dates),
+        _ => {
+            let ends = dates.first().zip(dates.last());
+            Value::Range(ends.map(|(from, to)| DateRange::new(*from, *to)))
+        }
+    };
+    let next = cast(value.dates());
+    if rules.allow(&next) {
+        next
+    } else {
+        cast(Vec::new())
+    }
+}
+
+/// The hour that the wheel skips, counted from 1 o'clock.
+pub const NOON: usize = 11;
+
+/// The labels of the wheels for hours, minutes, and morning or afternoon.
+pub fn pickup_times() -> [Vec<String>; 3] {
+    let two = |n: usize| format!("{n:02}");
+    [
+        (1..=12).map(|hour| hour.to_string()).collect(),
+        (0..60).step_by(5).map(two).collect(),
+        vec!["AM".into(), "PM".into()],
+    ]
+}
+
+/// Where the wheels start: 10:30 AM.
+pub const PICKUP: [usize; 3] = [9, 6, 0];
+
+pub fn pickup_text(wheels: [Option<usize>; 3]) -> String {
+    let labels = pickup_times();
+    let label = |at: usize| wheels[at].and_then(|index| labels[at].get(index));
+    match (label(0), label(1), label(2)) {
+        (Some(hour), Some(minute), Some(half)) => format!("Pickup at {hour}:{minute} {half}"),
+        _ => String::new(),
+    }
+}
 pub const LANGUAGES: [(&str, &str, bool); 7] = [
     ("bn", "Bengali", true),
     ("en", "English", true),
@@ -264,7 +332,48 @@ pub const COMMANDS: [Commands; 2] = [
 
 /// Name, role and location of the person on the hover card.
 pub const PROFILE: (&str, &str, &str) = ("Grace Hopper", "Compiler engineer", "New York");
-pub const FILTERS: (&str, &str) = ("Filters", "Choose which files to show.");
+pub const FILTERS: (&str, &str) = ("Filters", "Choose which places to show.");
+pub const NEARBY: (&str, &str) = ("Places nearby", "Press a name on the map.");
+pub const PLACE_KINDS: [&str; 3] = ["Cafés", "Parks", "Museums"];
+
+/// A place on the map: how far across it is, and how far down in pixels.
+pub struct Place {
+    pub name: &'static str,
+    pub kind: &'static str,
+    pub away: &'static str,
+    pub at: (f32, f32),
+}
+
+const fn place(name: &'static str, kind: usize, away: &'static str, at: (f32, f32)) -> Place {
+    let kind = PLACE_KINDS[kind];
+    Place {
+        name,
+        kind,
+        away,
+        at,
+    }
+}
+
+/// The height of the drawer that leaves the map usable.
+pub const PEEK: f32 = 88.;
+/// Sorted by distance.
+pub const PLACES: [Place; 5] = [
+    place("Harbor Café", 0, "200 m", (0.55, 168.)),
+    place("Mill Garden", 1, "450 m", (0.1, 128.)),
+    place("Tide Museum", 2, "600 m", (0.5, 84.)),
+    place("North Café", 0, "1.1 km", (0.14, 212.)),
+    place("Elm Park", 1, "1.4 km", (0.6, 252.)),
+];
+/// The parts of the map: left, top, width and height, as shares of it.
+pub const PARK: [f32; 4] = [0.02, 0.315, 0.4, 0.185];
+pub const LAKE: [f32; 4] = [0.82, 0.315, 0.18, 0.405];
+pub const STREETS: [[f32; 4]; 5] = [
+    [0., 0.28, 1., 0.035],
+    [0., 0.72, 1., 0.02],
+    [0.42, 0., 0.03, 1.],
+    [0.8, 0.28, 0.02, 0.72],
+    [0., 0.5, 0.42, 0.015],
+];
 pub const CLIP_ACTIONS: [&str; 4] = ["Cut", "Copy", "Paste", "Delete"];
 pub const PANES: [(&str, &str); 2] = [
     (

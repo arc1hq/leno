@@ -62,7 +62,7 @@ pub fn enter_preview() -> bool {
         if gallery.disabled {
             return false;
         }
-        if !gallery.popup.is_open() {
+        if !gallery.popup.is_open() && !gallery.map.holds_focus() {
             window.focus(&gallery.boundary, cx);
         }
         true
@@ -72,7 +72,8 @@ pub fn enter_preview() -> bool {
 #[wasm_bindgen]
 pub fn leave_preview() -> bool {
     with_gallery(|gallery, window, cx| {
-        if gallery.popup.is_open() && gallery.popup.is_modal() {
+        let modal = gallery.popup.is_open() && gallery.popup.is_modal();
+        if modal || gallery.map.holds_focus() {
             return false;
         }
         if gallery.boundary.is_focused(window) || window.focused(cx).is_none() {
