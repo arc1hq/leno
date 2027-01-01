@@ -22,7 +22,7 @@ impl Team {
                 let key = format!("event-{}", self.events.len());
                 self.events.push((key, "New event".into(), *slot));
             }
-            Change::Move(_, slot) if slot.start.minute < 480 => {
+            Change::Move(_, slot) if !slot.all_day && slot.start.minute < 480 => {
                 return Err("The office opens at 8:00.".into());
             }
             Change::Move(key, slot) => {
@@ -63,4 +63,4 @@ impl Render for Team {
 }
 ```
 
-Times are minutes since midnight. An event may end on a later day and stays one event. `Slot::days` makes one for whole days, which goes in the row above the hours. `step` sets what times snap to, and `time`, `label` and `words` put the texts in another language. `locked` keeps one event where it is. Call `Model::add` from a button to let the keyboard place a new event.
+Times are minutes since midnight. An event may end on a later day and stays one event. `Slot::days` makes one for whole days, which goes in the row above the hours. People can move an event between that row and the hours. `step` sets what times snap to, and `time`, `label` and `words` put the texts in another language. `locked` keeps one event where it is and draws a lock beside its title. Call `Model::add` from a button to let the keyboard place a new event.

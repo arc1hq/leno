@@ -18,7 +18,7 @@ fn view(release: &Release, _: &mut Cx<Release>) -> El {
     let board = board
         .on_open(|_: &mut Release, task, _| println!("Open {task}"))
         .on_move(|release, change, _| release.columns = change.value.clone())
-        .build(&release.board, |task| text(task));
+        .build(&release.board, |task| text(task).wrap());
     col().size(800.0, 400.0).child(board)
 }
 

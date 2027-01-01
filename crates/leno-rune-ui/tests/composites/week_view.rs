@@ -690,3 +690,109 @@ fn days_run_from_right_to_left() {
     swipe(&mut rt, from, to);
     assert_eq!(slot_of(&rt, "retro"), Some(slot(3, 600, 660)));
 }
+
+/// The point on a whole day.
+fn whole(rt: &Runtime<App>, day: f32) -> (f32, f32) {
+    let [x, y, ..] = rect(rt, "week-all-day");
+    (x + day * 100.0 + 50.0, y + 10.0)
+}
+
+fn on_whole_days(rt: &Runtime<App>, key: &str) -> bool {
+    let [_, y, _, h] = rect(rt, "week-all-day");
+    let [_, top, _, height] = piece(rt, key, 0);
+    top >= y - 0.5 && top + height <= y + h + 0.5
+}
+
+#[test]
+fn a_drag_moves_an_event_between_whole_days_and_hours() {
+    let mut rt = open(&[("review", slot(0, 600, 720))]);
+    let (hours, days) = (at(&rt, 0.0, 660.0), whole(&rt, 2.0));
+    down(&mut rt, hours);
+    drag(&mut rt, days);
+    assert!(on_whole_days(&rt, "review"), "it shows where it will land");
+    up(&mut rt, days);
+    assert_eq!(slot_of(&rt, "review"), Some(Slot::days(2, 2)));
+    assert_eq!(active(&rt).as_deref(), Some("review"));
+    assert_eq!(focused(&rt), "week");
+
+    changes(&mut rt);
+    let hours = at(&rt, 1.0, 660.0);
+    down(&mut rt, days);
+    drag(&mut rt, hours);
+    keys(&mut rt, "escape");
+    up(&mut rt, hours);
+    assert_eq!(changes(&mut rt), []);
+    set(&mut rt, |s| s.refusal = Some("Ada is busy then."));
+    down(&mut rt, days);
+    drag(&mut rt, hours);
+    assert!(!on_whole_days(&rt, "review"));
+    up(&mut rt, hours);
+    assert_eq!(changes(&mut rt).len(), 1);
+    assert!(on_whole_days(&rt, "review"), "a refusal puts it back");
+
+    set(&mut rt, |s| s.refusal = None);
+    down(&mut rt, days);
+    drag(&mut rt, hours);
+    up(&mut rt, hours);
+    let after = slot_of(&rt, "review");
+    assert!(after.is_some_and(|s| !s.all_day && (s.start.day, s.end.day) == (1, 1)));
+    assert_eq!(opened(&mut rt), [""; 0]);
+}
+
+#[test]
+fn the_keyboard_moves_an_event_between_whole_days_and_hours() {
+    let mut rt = open(&[("fair", Slot::days(0, 1))]);
+    focus(&mut rt);
+    keys(&mut rt, "space down right enter");
+    let fair = slot_of(&rt, "fair");
+    assert!(
+        fair.is_some_and(|s| !s.all_day && s.start == Moment::new(1, 540)),
+        "{fair:?}"
+    );
+    assert_eq!(active(&rt).as_deref(), Some("fair"));
+    keys(&mut rt, "space down escape");
+    assert_eq!(slot_of(&rt, "fair"), fair);
+    set(&mut rt, |s| s.events[0].1 = slot(1, 0, 60));
+    keys(&mut rt, "space up enter");
+    assert_eq!(slot_of(&rt, "fair"), Some(Slot::days(1, 1)));
+}
+
+#[test]
+fn a_title_stays_in_view_and_a_lock_follows_it() {
+    let night = Slot::new(Moment::new(1, 1380), Moment::new(2, 900));
+    let events = [("deploy", night), ("fair", Slot::days(0, 2))];
+    let mut rt = open_with(&events, |s| s.width = 364.0);
+    let [_, y, _, h] = rect(&rt, "week-all-day");
+    let top = rect(&rt, "week-title-deploy-1")[1];
+    assert!(top >= y + h && top < y + h + 20.0, "{top} {y} {h}");
+    assert!(rt.presented("week-lock-deploy-1").is_none());
+    set(&mut rt, |s| s.events[0].2 = true);
+    assert!(rt.presented("week-lock-deploy-1").is_some());
+
+    rt.wheel_xy(200.0, 300.0, -120.0, 0.0);
+    settle(&mut rt);
+    let hidden = rt.state.model.area().offset()[0];
+    assert!(hidden > 100.0, "{hidden}");
+    let title = rect(&rt, "week-title-fair-0")[0] - rect(&rt, "week-all-day")[0];
+    assert!(title >= hidden, "{title} {hidden}");
+}
+
+#[test]
+fn a_sideways_swipe_glides_on() {
+    let mut rt = open_with(&[("review", slot(0, 600, 660))], |s| s.width = 300.0);
+    let (x, y) = at(&rt, 1.0, 630.0);
+    rt.touch(1, TouchPhase::Started, x, y, 1.0);
+    for step in 1_u8..=4 {
+        let time = 1.0 + f64::from(step) * 0.016;
+        let to = x - f32::from(step) * 12.0;
+        rt.touch(1, TouchPhase::Moved, to, y, time);
+        rt.frame(0.016);
+    }
+    rt.touch(1, TouchPhase::Ended, x - 48.0, y, 1.07);
+    let lifted = rt.state.model.area().offset()[0];
+    for _ in 0..30 {
+        rt.frame(0.016);
+    }
+    let after = rt.state.model.area().offset()[0];
+    assert!(after > lifted + 20.0, "{lifted} {after}");
+}

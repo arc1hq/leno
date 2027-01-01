@@ -140,7 +140,7 @@ impl<'a> Sortable<'a> {
         if line.lit {
             face = face.focus_ring_for(list.view_key(), FOCUS.width, FOCUS.offset, t.focus);
         }
-        if line.item.disabled {
+        if line.item.disabled && !self.disabled {
             face = face.opacity(DISABLED);
         }
         let mut inside = row()

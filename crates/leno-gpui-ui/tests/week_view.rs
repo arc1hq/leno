@@ -719,3 +719,100 @@ fn days_run_from_right_to_left(cx: &mut TestAppContext) {
     keys(cx, "space left enter");
     assert_eq!(slot_of(&view, cx, "retro"), Some(slot(2, 600, 660)));
 }
+
+/// The point on a whole day.
+fn whole(cx: &mut VisualTestContext, day: f32) -> Point<Pixels> {
+    let row = bounds(cx, "week-all-day").unwrap();
+    point(row.left() + px(day * 100. + 50.), row.top() + px(10.))
+}
+
+#[gpui::test]
+fn a_drag_moves_an_event_between_whole_days_and_hours(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, &[("review", slot(0, 600, 720))]);
+    let (hours, days) = (at(cx, 0., 660.), whole(cx, 2.));
+    down(cx, hours);
+    drag(cx, days);
+    let row = bounds(cx, "week-all-day").unwrap();
+    let review = bounds(cx, "week-event-review-0").unwrap();
+    assert!(
+        row.contains(&review.center()),
+        "it shows where it will land"
+    );
+    up(cx, days);
+    assert_eq!(slot_of(&view, cx, "review"), Some(Slot::days(2, 2)));
+    assert_eq!(active(&view, cx).as_deref(), Some("review"));
+    assert!(has_focus(&view, cx));
+
+    changes(&view, cx);
+    let hours = at(cx, 1., 660.);
+    down(cx, days);
+    drag(cx, hours);
+    keys(cx, "escape");
+    up(cx, hours);
+    assert_eq!(changes(&view, cx), []);
+    set(&view, cx, |plan| plan.refusal = Some("Ada is busy then."));
+    down(cx, days);
+    drag(cx, hours);
+    up(cx, hours);
+    assert_eq!(changes(&view, cx).len(), 1);
+    let review = bounds(cx, "week-event-review-0").unwrap();
+    assert!(row.contains(&review.center()), "a refusal puts it back");
+
+    set(&view, cx, |plan| plan.refusal = None);
+    down(cx, days);
+    drag(cx, hours);
+    up(cx, hours);
+    let after = slot_of(&view, cx, "review").unwrap();
+    assert!(!after.all_day);
+    assert_eq!((after.start.day, after.end.day), (1, 1));
+    assert_eq!(opened(&view, cx), [""; 0]);
+}
+
+#[gpui::test]
+fn the_keyboard_moves_an_event_between_whole_days_and_hours(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, &[("fair", Slot::days(0, 1))]);
+    focus(&view, cx);
+    keys(cx, "space down right enter");
+    let fair = slot_of(&view, cx, "fair").unwrap();
+    assert!(!fair.all_day, "{fair:?}");
+    assert_eq!((fair.start.day, fair.start.minute), (1, 540));
+    assert_eq!(active(&view, cx).as_deref(), Some("fair"));
+    keys(cx, "space down escape");
+    assert_eq!(slot_of(&view, cx, "fair"), Some(fair));
+    set(&view, cx, |plan| plan.events[0].1 = slot(1, 0, 60));
+    keys(cx, "space up enter");
+    assert_eq!(slot_of(&view, cx, "fair"), Some(Slot::days(1, 1)));
+}
+
+#[gpui::test]
+fn a_title_stays_in_view_and_a_lock_follows_it(cx: &mut TestAppContext) {
+    let night = Slot::new(Moment::new(1, 1380), Moment::new(2, 900));
+    let (view, cx) = open(cx, &[("deploy", night), ("fair", Slot::days(0, 2))]);
+    set(&view, cx, |_| {});
+    let edge = bounds(cx, "week-all-day").unwrap().bottom();
+    let title = bounds(cx, "week-title-deploy-1").unwrap();
+    assert!(
+        title.top() >= edge && title.top() < edge + px(20.),
+        "{title:?}"
+    );
+    assert!(bounds(cx, "week-lock-deploy-1").is_none());
+    set(&view, cx, |plan| {
+        plan.events[0].2 = true;
+        plan.width = 364.;
+    });
+    assert!(bounds(cx, "week-lock-deploy-1").is_some());
+
+    let over = at(cx, 0., 700.);
+    cx.simulate_event(ScrollEvent {
+        position: over,
+        delta: ScrollDelta::Pixels(point(px(-120.), px(0.))),
+        ..Default::default()
+    });
+    set(&view, cx, |_| {});
+    let hidden = scrolled(&view, cx)[0];
+    assert!(hidden > 100., "{hidden}");
+    let row = bounds(cx, "week-all-day").unwrap();
+    let title = bounds(cx, "week-title-fair-0").unwrap();
+    let text = f32::from(title.right() - row.left());
+    assert!(text > hidden + 20., "{text} {hidden}");
+}

@@ -20,7 +20,7 @@ pub use leno_gpui::{
 };
 
 use super::{
-    bar, scroll_area,
+    bar, icons, scroll_area,
     style::{Theme, halo, restyle, typography},
     theme::{DISABLED, FOCUS, SPACE, inner_radius},
 };
@@ -304,6 +304,7 @@ impl WeekView {
             ringed: model.is_focus_visible(window),
             x: scrolled(model, Orientation::Horizontal),
             y: scrolled(model, Orientation::Vertical),
+            reach: model.area().bar(Orientation::Horizontal).reach(),
             wide: m.day * float(self.days.len()),
             set: self,
             week,
@@ -437,6 +438,8 @@ struct View {
     ringed: bool,
     x: f32,
     y: f32,
+    /// How far the days can scroll sideways.
+    reach: f32,
     /// The least width of all days.
     wide: f32,
 }
@@ -559,7 +562,9 @@ impl View {
         };
         // The one at the edge parts the days from the times.
         if self.set.rtl {
-            (1..=count).map(seam).collect()
+            // The last one is inside the edge, which clips.
+            let edge = seam(count).ml(px(-1.));
+            (1..count).map(seam).chain([edge]).collect()
         } else {
             (0..count).map(seam).collect()
         }
@@ -748,7 +753,8 @@ impl View {
             })
             .px(px(m.padding - 1.))
             .text_color(ink);
-        let tint = restyle(tint, &self.set.event_style).child(self.text(piece, event, height));
+        let tint =
+            restyle(tint, &self.set.event_style).child(self.text(sheet, piece, event, height));
         let ring = (self.ringed && self.parts.is_active(piece)).then(|| {
             round(div())
                 .absolute()
@@ -765,8 +771,21 @@ impl View {
         self.parts.span(element, sheet, piece)
     }
 
+    /// How much of an event lies before the view. Its title moves past that.
+    fn hidden(&self, sheet: usize, piece: &Piece) -> f32 {
+        let [x, y, wide, _] = piece.rect;
+        let hidden = if sheet == HOURS {
+            self.y - y * self.set.theme.metrics.week.hour * 24.
+        } else if self.set.rtl {
+            self.reach - self.x - (1. - x - wide) * self.wide
+        } else {
+            self.x - x * self.wide
+        };
+        hidden.max(0.)
+    }
+
     /// The title and the time, on one line when the event is short.
-    fn text(&self, piece: &Piece, event: Option<&Event>, height: f32) -> AnyElement {
+    fn text(&self, sheet: usize, piece: &Piece, event: Option<&Event>, height: f32) -> AnyElement {
         let m = self.set.theme.metrics.week;
         let title = event.map_or(&self.set.new_title, |event| &event.title);
         let title = div()
@@ -774,13 +793,31 @@ impl View {
             .truncate()
             .when(self.set.rtl, Styled::text_right)
             .child(title.clone());
+        let locked = event.is_some_and(|event| event.locked);
+        let part = |part: &str| {
+            let (key, name) = (&self.set.key, name(piece));
+            format!("{key}-{part}-{name}-{}", piece.index)
+        };
+        let (named, lock) = (part("title"), part("lock"));
+        let lock = locked.then(|| {
+            let lock = div().debug_selector(move || lock).flex_none();
+            lock.child(icons::LOCK.turned(m.time.size, 0.))
+        });
+        let title = div()
+            .debug_selector(move || named)
+            .flex()
+            .when(self.set.rtl, Styled::flex_row_reverse)
+            .min_w_0()
+            .items_center()
+            .gap(px(SPACE.tight))
+            .child(title)
+            .children(lock);
+        let hidden = px(self.hidden(sheet, piece));
         let slot = self.week.slot(&piece.span, event.map(|event| &event.slot));
         if slot.all_day {
             return title
                 .h_full()
-                .flex()
-                .items_center()
-                .when(self.set.rtl, Styled::justify_end)
+                .when_else(self.set.rtl, |el| el.pr(hidden), |el| el.pl(hidden))
                 .into_any_element();
         }
         let time = (self.set.time)(slot.start.minute);
@@ -799,7 +836,7 @@ impl View {
         let text = div().flex().size_full();
         if roomy {
             text.flex_col()
-                .pt(px(SPACE.tight))
+                .pt(px(SPACE.tight) + hidden.min(px(height - m.gap - 2. - two)))
                 .child(title)
                 .child(time.min_w_0())
                 .into_any_element()

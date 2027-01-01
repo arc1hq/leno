@@ -4,6 +4,7 @@
 //! holds what people do with the events, and the scrolling.
 
 use super::bar;
+use super::icons;
 use super::scroll_area::bars;
 use super::style::{Theme, disable_if, text_style};
 use super::theme::{self, FOCUS, SPACE, inner_radius};
@@ -12,7 +13,7 @@ use leno_rune::spans::{
     Handler, Inset, Label, Open, Parts, Piece, Span, Spans, Words, stack_spans, view_key,
 };
 use leno_rune::week::{DAYS, Week, describe};
-use rune::{Color, El, Shadow, Spring, Tx, col, el, row, text};
+use rune::{Color, El, Shadow, Spring, Tx, col, el, icon, row, text};
 use std::rc::Rc;
 
 pub use leno_rune::spans::{Model, Notice};
@@ -324,13 +325,14 @@ impl<S: 'static> WeekView<S> {
             .children(bars(&t, model.area(), &key, None, 0.0));
         let header = view.header(model);
         let tray = tray.child(header).child(panel.child(inside));
+        let tray = view.parts.root(tray);
         let tray = if model.active().is_none() {
             let key = view.set.key.as_str();
             tray.focus_ring_for(key, FOCUS.width, FOCUS.offset, t.focus)
         } else {
             tray
         };
-        disable_if(view.parts.root(tray), view.set.disabled)
+        disable_if(tray, view.set.disabled)
     }
 
     fn spans(&self, week: &Week, spans: Vec<Span>, lanes: u16, inset: Inset) -> Spans<S> {
@@ -690,7 +692,13 @@ impl<S: 'static> View<S> {
         let face = face.child(tint.child(self.text(piece, event, height, ink)));
         let face = if self.parts.is_active(piece) {
             let key = self.set.key.as_str();
-            face.focus_ring_for(key, FOCUS.width, -FOCUS.width, t.focus)
+            // The fill would cover a ring on the event itself.
+            let over = el()
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .corners(corners)
+                .motion(Spring::NONE)
+                .a11y_hidden();
+            face.child(over.focus_ring_for(key, FOCUS.width, -FOCUS.width, t.focus))
         } else {
             face
         };
@@ -702,18 +710,37 @@ impl<S: 'static> View<S> {
         let m = self.set.theme.metrics.week;
         let title = event.map_or(&self.set.new_title, |event| &event.title);
         let title = words(title.as_str(), m.title, ink);
+        let locked = event.is_some_and(|event| event.locked);
+        let part = |part: &str| {
+            let (key, id) = (&self.set.key, &piece.span.id);
+            format!("{key}-{part}-{id}-{}", piece.index)
+        };
+        let lock = locked.then(|| {
+            let lock = icon(&icons::LOCK, m.time.size).key(part("lock"));
+            lock.color(ink).a11y_hidden()
+        });
+        let title = row()
+            .key(part("title"))
+            .min_w(0.0)
+            .shrink()
+            .center_y()
+            .gap(SPACE.tight)
+            .child(title)
+            .children(lock);
         let slot = self.week.slot(&piece.span, event.map(|event| &event.slot));
         let line = row().w_full().h_full().min_w(0.0).center_y();
         if slot.all_day {
-            return line.child(title);
+            // The title stays in view while the days scroll under it.
+            return line.child(title.sticky_left(m.gutter + m.padding));
         }
         let time = (self.set.time)(slot.start.minute);
         let two = m.title.line_height + m.time.line_height + SPACE.tight * 2.0;
         if height - m.gap - LINE * 2.0 >= two {
             let time = format!("{time} – {}", (self.set.time)(slot.end.minute));
             col()
+                .sticky_top(self.high)
                 .w_full()
-                .pt(SPACE.tight)
+                .pt(SPACE.tight + LINE)
                 .child(title)
                 .child(words(time, m.time, ink))
         } else {

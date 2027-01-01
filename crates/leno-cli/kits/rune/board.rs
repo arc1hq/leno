@@ -153,6 +153,7 @@ impl<S: 'static> Board<S> {
             .children(bars(&t, &model.area(), &view_key(&self.key), None, 0.0))
             .children(preview);
         // Without a card to ring, the board has the ring itself.
+        let root = parts.root(root);
         let root = if model.current().is_none() {
             root.radius(t.radii.xl).focus_ring_for(
                 self.key.clone(),
@@ -163,7 +164,7 @@ impl<S: 'static> Board<S> {
         } else {
             root
         };
-        disable_if(parts.root(root), self.disabled)
+        disable_if(root, self.disabled)
     }
 
     fn column_of(&self, parts: &Parts<S>, model: &Model, key: &str, cards: Vec<El>) -> El {
@@ -266,7 +267,7 @@ impl<S: 'static> Board<S> {
         } else if held {
             face = raise(face, t, SHADOW.popup_near, SHADOW.popup_far);
         }
-        if disabled {
+        if disabled && !self.disabled {
             face = face.opacity(DISABLED);
         }
         let card = col()
