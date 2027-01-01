@@ -1,6 +1,8 @@
 # Canvas
 
-Arrange, resize and link items on an infinite surface. One state machine joins [`viewport`](crate::behavior::viewport), [`lasso`](crate::behavior::lasso), [`movement`](crate::behavior::movement), [`resize`](crate::behavior::resize) and [`connect`](crate::behavior::connect), and sends each press to exactly one of them.
+Arrange, resize and link items on an infinite surface.
+
+One state machine joins [`viewport`](crate::behavior::viewport), [`lasso`](crate::behavior::lasso), [`movement`](crate::behavior::movement), [`resize`](crate::behavior::resize) and [`connect`](crate::behavior::connect), and sends each press to exactly one of them.
 
 ## Describe the scene
 

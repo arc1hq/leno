@@ -2,6 +2,8 @@
 
 Days side by side, with events that can run over midnight.
 
+## Move an event past midnight
+
 The whole view is one long [track](crate::behavior::spans) of minutes that is folded into a column for each day, so an event from Monday night to Tuesday morning stays one event. Whole-day events lie on a track of their own. Both go on one [board](crate::behavior::spans::board).
 
 ```rust
@@ -29,5 +31,7 @@ let name = |day: i32| days.get(usize::try_from(day - 20_457).ok()?).map(ToString
 let time = |minute: u16| format!("{}:{:02}", minute / 60, minute % 60);
 assert_eq!(describe(&moved, name, time), "Tuesday 23:00 to Wednesday 1:00");
 ```
+
+## Leave days out
 
 A view can leave days out. An event that runs over them keeps its full length when it moves.
