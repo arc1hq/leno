@@ -7,6 +7,7 @@ pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
 pub mod button;
+pub mod calendar;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;

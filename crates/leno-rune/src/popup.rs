@@ -13,7 +13,9 @@ use rune::{Align, El, HasPopup, Side, Transition, Tx};
 #[derive(Clone, Debug)]
 pub struct Popup {
     id: String,
-    anchor: String,
+    trigger: String,
+    /// What the surface hangs from, if not the trigger.
+    anchor: Option<String>,
     initial: Option<String>,
     transition: Option<Transition>,
     controller: PopupController<()>,
@@ -41,7 +43,8 @@ impl Popup {
             disabled: false,
         });
         Self {
-            anchor: format!("{id}-trigger"),
+            trigger: format!("{id}-trigger"),
+            anchor: None,
             id,
             initial: None,
             transition: None,
@@ -61,7 +64,7 @@ impl Popup {
     }
 
     pub fn trigger_id(&self) -> &str {
-        &self.anchor
+        &self.trigger
     }
 
     pub fn is_open(&self) -> bool {
@@ -81,6 +84,21 @@ impl Popup {
     #[must_use]
     pub fn initial_focus(mut self, target: impl Into<String>) -> Self {
         self.initial = Some(target.into());
+        self
+    }
+
+    /// Key the trigger differently than `{id}-trigger`.
+    #[must_use]
+    pub fn triggered_by(mut self, key: impl Into<String>) -> Self {
+        self.trigger = key.into();
+        self
+    }
+
+    /// Hang the surface from a larger element around the trigger, such as a field.
+    /// Presses on it do not dismiss the surface.
+    #[must_use]
+    pub fn anchored_to(mut self, key: impl Into<String>) -> Self {
+        self.anchor = Some(key.into());
         self
     }
 
@@ -151,7 +169,7 @@ impl Popup {
                 Effect::ReturnFocus(..)
                     if !matches!(self.reason, Reason::OutsidePress | Reason::FocusOut) =>
                 {
-                    tx.return_focus(&self.anchor, tx.by_keys());
+                    tx.return_focus(&self.trigger, tx.by_keys());
                 }
                 Effect::Changed(_)
                 | Effect::Layer(_)
@@ -178,7 +196,7 @@ impl Popup {
         element: El,
         bind: impl Fn(&mut S) -> &mut Self + Clone + 'static,
     ) -> El {
-        let mut element = element.key(&self.anchor);
+        let mut element = element.key(&self.trigger);
         if self.hover {
             let hover = bind.clone();
             element = element.chain_on_hover_change_handler(rune::BoolHandler::new(

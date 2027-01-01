@@ -51,7 +51,7 @@ impl Popup {
         let alert = self.preset == Preset::AlertDialog;
         self.escapable(element, bind.clone())
             .role(if alert { "alertdialog" } else { "dialog" })
-            .focus_return(&self.anchor)
+            .focus_return(&self.trigger)
             .modal_tx(!alert, move |s: &mut S, tx| {
                 bind(s).close(Reason::OutsidePress, tx);
             })
@@ -91,8 +91,10 @@ impl Popup {
             };
         }
         let element = self.escapable(element, bind.clone());
+        let anchor = self.anchor.as_ref().unwrap_or(&self.trigger);
+        let beside = anchor.clone();
         let element = element
-            .anchored_fit(&self.anchor, self.side, self.align, self.gap)
+            .anchored_fit(anchor, self.side, self.align, self.gap)
             .on_any_press({
                 let outside = bind.clone();
                 let id = self.id.clone();
@@ -102,7 +104,7 @@ impl Popup {
                     if !overlay::inside(p)
                         && !listed
                         && !tx.is_hovered(&id)
-                        && !tx.is_hovered(outside(s).trigger_id())
+                        && !tx.is_hovered(&beside)
                     {
                         outside(s).close(Reason::OutsidePress, tx);
                     }
@@ -110,12 +112,12 @@ impl Popup {
             });
         let focus = bind.clone();
         let element = element
-            .focus_return(&self.anchor)
+            .focus_return(&self.trigger)
             .chain_on_focus_within_change(move |s: &mut S, inside, tx| {
                 let popup = focus(s);
                 let location = if inside {
                     FocusLocation::Content
-                } else if tx.focus_within(&popup.anchor) {
+                } else if tx.focus_within(&popup.trigger) {
                     FocusLocation::Trigger
                 } else {
                     FocusLocation::Outside
