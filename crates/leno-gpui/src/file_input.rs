@@ -78,6 +78,8 @@ struct Row {
 struct State {
     rules: RefCell<Rules>,
     rows: RefCell<Vec<Row>>,
+    /// The files with a button that removes them.
+    removable: RefCell<Vec<SharedString>>,
     home: RefCell<Option<FocusHandle>>,
     disabled: Cell<bool>,
     choose: FocusHandle,
@@ -140,6 +142,7 @@ impl FileInput {
         Self(Rc::new(State {
             rules: RefCell::default(),
             rows: RefCell::default(),
+            removable: RefCell::default(),
             disabled: Cell::default(),
             home: RefCell::default(),
             choose: cx.focus_handle(),
@@ -201,6 +204,7 @@ impl FileInput {
             .map(|(at, row)| (row.key.clone(), (at, row)))
             .collect();
         let held = before.len();
+        let removable = !self.0.removable.take().is_empty();
         let rows: Vec<Row> = files
             .iter()
             .map(|key| match before.remove(key) {
@@ -217,7 +221,8 @@ impl FileInput {
             .find(|(_, row)| row.scope.contains_focused(window, cx))
             .map(|(at, _)| *at);
         if let Some(at) = lost {
-            let next = rows.get(at).or(rows.last()).map(|row| &row.remove);
+            let next = rows.get(at).or(rows.last()).filter(|_| removable);
+            let next = next.map(|row| &row.remove);
             next.unwrap_or(home).focus(window, cx);
         }
         let took = rows.len() > held || !before.is_empty();
@@ -419,13 +424,17 @@ impl Shown {
             on_remove(window, cx);
         });
         match self.input.row(key) {
-            Some(row) if status == Status::Enabled => element.track_focus(&row.remove),
+            Some(row) if status == Status::Enabled => {
+                self.input.0.removable.borrow_mut().push(row.key);
+                element.track_focus(&row.remove)
+            }
             Some(_) | None => element,
         }
     }
 
     /// Bind the button that tries a failed file again. Name it after the file. It may go
-    /// away when pressed: focus moves to the button that removes the file.
+    /// away when pressed: focus moves to the button that removes the file, or
+    /// without one to where it goes after the last file.
     pub fn retry(
         &self,
         element: Stateful<Div>,
@@ -438,7 +447,13 @@ impl Shown {
                 && let Some(row) = &row
                 && row.scope.contains_focused(window, cx)
             {
-                row.remove.focus(window, cx);
+                let state = &input.0;
+                if state.removable.borrow().contains(&row.key) {
+                    row.remove.focus(window, cx);
+                } else {
+                    let home = state.home.borrow().clone();
+                    home.unwrap_or(state.choose.clone()).focus(window, cx);
+                }
             }
             on_retry(window, cx);
         })

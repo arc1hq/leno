@@ -19,6 +19,8 @@ struct Fixture {
     disabled: bool,
     /// Takes no new files.
     refuses: bool,
+    /// Shows no button that removes a file.
+    keeps: bool,
     retried: usize,
 }
 
@@ -70,7 +72,7 @@ impl Render for Fixture {
             shown
                 .item(item, key, gone(cx))
                 .child(shown.retry(button("Retry"), key, retry))
-                .child(shown.remove(button("Remove"), key, gone(cx)))
+                .children((!self.keeps).then(|| shown.remove(button("Remove"), key, gone(cx))))
         });
         let choose = div().id("choose").aria_label("Choose files").size(px(20.));
         let area = div().id("area").w(px(200.)).h(px(100.));
@@ -125,6 +127,7 @@ impl<'a> App<'a> {
                 chosen: Vec::new(),
                 disabled: false,
                 refuses: false,
+                keeps: false,
                 retried: 0,
             }
         });
@@ -359,6 +362,16 @@ fn focus_stays_in_the_file_after_a_retry(cx: &mut TestAppContext) {
     app.keys("tab tab enter");
     assert_eq!(app.read(|this| this.retried), 1);
     assert_eq!(app.focused(), "Removea.png");
+}
+
+#[gpui::test]
+fn focus_goes_to_the_field_after_a_retry_of_a_file_that_stays(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, "retry-keeps", many());
+    app.edit(|this| this.keeps = true);
+    app.drop_files(&["a.png"]);
+    app.keys("tab tab enter");
+    assert_eq!(app.read(|this| this.retried), 1);
+    assert_eq!(app.focused(), "Choosefiles");
 }
 
 #[gpui::test]
