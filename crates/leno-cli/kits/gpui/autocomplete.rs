@@ -43,6 +43,12 @@ impl Autocomplete {
         groups(names: &[&str]);
         /// Shown when no suggestion matches. Without it the list closes.
         empty(text: impl Into<SharedString>);
+        /// Shown and announced while suggestions take a while to load.
+        loading(text: impl Into<SharedString>);
+        /// Shown once suggestions could not load, and the words to load them again.
+        failed(text: impl Into<SharedString>, retry: impl Into<SharedString>);
+        /// Announces how many suggestions there are.
+        results(text: impl Fn(usize) -> SharedString + 'static);
         /// Show a button with this accessible name that empties the field.
         clear(name: impl Into<SharedString>);
         /// Restyle the label.

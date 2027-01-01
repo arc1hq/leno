@@ -7,14 +7,19 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 pub use leno_gpui::combobox::{Combobox as Model, Event, Item, Matching, Row};
-use leno_gpui::{combobox::Popup, input};
+use leno_gpui::{
+    async_options::{Notice, RETRY},
+    combobox::Popup,
+    input,
+};
 
 use super::{
     field::{Field, field_options},
     field_box::{Surface, field_button},
     icons::{CARET_DOWN, X},
     menu_row::panel,
-    options::{Options, choice, list_options},
+    options::{Below, Options, choice, list_options, loading_options},
+    spinner::Spinner,
     style::{Theme, restyle, ring, typography},
     theme::{FOCUS, SPACE},
 };
@@ -56,6 +61,7 @@ impl Combobox {
 
     field_options!();
     list_options!();
+    loading_options!();
 
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
         self.hint = text.into();
@@ -87,7 +93,10 @@ impl Combobox {
         let disabled = self.field.disabled;
         let bare = self.options.empty.is_empty();
         model.update(cx, |model, _| model.hide_when_empty(bare));
-        Model::sync(model, rows, disabled, window, cx);
+        let notice = model.read(cx).notice(cx);
+        let retry = self.options.retry();
+        let rows = notice.rows(rows.to_vec(), Item::new(RETRY.to_owned(), &retry));
+        Model::sync(model, &rows, disabled, window, cx);
         let multiple = model.read(cx).is_multiple();
         let control = t.control();
         let key = &self.field.key;
@@ -111,6 +120,10 @@ impl Combobox {
                 .pl(px(control.padding))
                 .child(editor)
         };
+        // Options of the last search stay in the list until the next ones come.
+        let stale = notice == Notice::Loading && !model.read(cx).is_empty();
+        let busy = stale.then(|| Spinner::new(t).build(format!("{key}-loading")));
+        let line = line.children(busy);
         let clear = self.clear.clone().filter(|_| model.read(cx).is_clearable());
         let clear = clear.map(|name| {
             let face = field_button(&t, format!("{key}-clear"), name);
@@ -145,10 +158,11 @@ impl Combobox {
             Model::pressable(model, line, cx)
         };
         let line = Model::field(model, restyle(line, &self.box_style), cx);
-        let list = self.list(&t, model, rows, window, cx);
+        let list = self.list(&t, model, &rows, window, cx);
         let root = div()
             .w_full()
             .child(line)
+            .children(self.options.voice(model.read(cx).news(cx)))
             .children(list.filter(|_| !disabled));
         let focus = model.focus_handle(cx);
         self.field.focus(focus).frame(&t, root)
@@ -269,13 +283,19 @@ impl Combobox {
         cx: &App,
     ) -> Option<AnyElement> {
         let state = model.read(cx);
-        let empty = state.is_empty();
+        let below = Below::of(state.is_empty(), state.notice(cx), state.has_source());
         if !state.is_shown() {
             return None;
         }
         let (list, height) = (t.metrics.list, t.sizes().select_row);
         let every = rows.iter().fold(2. * list.padding, |sum, _| sum + height);
-        let room = state.room(px(GAP), px(every.min(list.height)), window);
+        // More options can come, so their number says nothing about the height.
+        let every = if state.has_source() {
+            list.height
+        } else {
+            every.min(list.height)
+        };
+        let room = state.room(px(GAP), px(every), window);
         let most = list.height.min(room.height.as_f32());
         let popup = Popup {
             id: &self.field.key,
@@ -291,7 +311,7 @@ impl Combobox {
                 let surface = panel(t, room.width.as_f32());
                 let base = restyle(base, &surface_style(surface));
                 self.options
-                    .list(t, base, view, state.area(), most, empty)
+                    .list(t, base, view, state.area(), most, below)
                     .into_any_element()
             },
             window,

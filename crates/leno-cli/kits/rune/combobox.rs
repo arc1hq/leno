@@ -6,11 +6,17 @@ use super::field::{Field, field_options};
 use super::field_box::{Look, affix, field_box, field_line};
 use super::icons;
 use super::list_row::LIST_GAP;
-use super::options::{Options, frame, option};
+use super::options::{Below, Loads, Options, frame, loading_options, option};
 use super::popup::{self, surface};
+use super::spinner::Spinner;
 use super::style::{Part, Theme, feedback, label, restyle, text_style};
 use super::theme::{FOCUS, SPACE};
-use leno_rune::{button::Status, combobox, label::Label};
+use leno_rune::{
+    async_options::{Notice, RETRY},
+    button::Status,
+    combobox,
+    label::Label,
+};
 use rune::{Align, Color, El, Shadow, Side, Tx, col, icon, row, text_input};
 
 pub use leno_rune::{
@@ -105,6 +111,7 @@ impl<'a> Combobox<'a> {
     }
 
     field_options!();
+    loading_options!();
 
     /// Mount inside an overlay root. `get` must return the same model as
     /// `model`. Pass every input to [`Model::on`] with the same key and rows.
@@ -154,6 +161,10 @@ impl<'a> Combobox<'a> {
         } else {
             editor
         });
+        if model.notice() == Notice::Loading && !model.shown(rows).empty() {
+            // Options of the last search stay in the list until the next ones come.
+            line = line.child(Spinner::new(theme).build(&format!("{target}-busy")));
+        }
         if let Some(name) = &self.clear
             && !disabled
             && model.shows_clear()
@@ -175,6 +186,7 @@ impl<'a> Combobox<'a> {
             line = line.child(press.focusable(false).a11y_hidden());
         }
         let root = col().w_full().child(restyle(line, self.box_style));
+        let root = root.children(self.options.voice(target, model.news()));
         self.field.stack(&theme, root.children(list))
     }
 
@@ -302,9 +314,18 @@ impl<'a> Combobox<'a> {
     ) -> Option<El> {
         let id = &self.field.key;
         let shown = model.shown(rows);
-        if shown.empty() && self.options.empty.is_empty() {
-            return None;
+        // An answer that is on its way opens the list with its options.
+        match Below::of(shown.empty(), model.notice(), model.loads()) {
+            Below::Pending => return None,
+            Below::Empty if self.options.empty.is_empty() => return None,
+            Below::Empty | Below::Nothing | Below::Loading => {}
         }
+        let loads = Loads {
+            on: model.loads(),
+            notice: model.notice(),
+            tail: model.tail(id, shown.rows().len()),
+            retry_lit: model.highlight().is_some_and(|key| key == RETRY),
+        };
         let list = theme.metrics.list;
         let width = rune::memo::layout_size(&format!("{id}-box"))
             .map_or_else(|| theme.sizes().select_width, |[width, _]| width);
@@ -319,6 +340,7 @@ impl<'a> Combobox<'a> {
             (id, theme),
             model.area(),
             shown.rows(),
+            loads,
             |item| {
                 let active = model.highlight() == Some(&item.key);
                 option(theme, item, active, model.is_chosen(&item.key))

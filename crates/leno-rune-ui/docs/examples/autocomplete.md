@@ -37,3 +37,5 @@ assert_eq!(app.state.language.value(), "French");
 ```
 
 The list hides when nothing matches. Set `empty` to show a message instead.
+
+To load suggestions from a server, see Combobox. Pass an `AsyncOptions` to the model's `poll`, and set `loading` and `failed` the same way.

@@ -11,6 +11,7 @@ use gpui::{
 pub use leno_gpui::combobox::Matching;
 pub use leno_gpui::command::{Command as Model, Event};
 use leno_gpui::{
+    async_options::{Notice, RETRY},
     command::{Choice, Options as Bind, Row},
     input,
     panels::Surface,
@@ -20,8 +21,9 @@ use super::{
     icons,
     kbd::Kbd,
     list_row::{option, option_row},
-    options::{Options, list_options},
+    options::{Below, Options, list_options, loading_options},
     popup::elevation,
+    spinner::Spinner,
     style::{Theme, restyle, ring, typography},
     theme::{Density, SHADOW, SPACE, inner_radius},
 };
@@ -94,7 +96,7 @@ impl Item {
     }
 }
 
-fn rows(items: &[Item]) -> Vec<Row<'_, String>> {
+fn rows<'a>(items: &'a [Item], notice: Notice, retry: &'a str) -> Vec<Row<'a, String>> {
     let mut rows = Vec::with_capacity(items.len());
     let mut group = None;
     for item in items {
@@ -104,7 +106,8 @@ fn rows(items: &[Item]) -> Vec<Row<'_, String>> {
         }
         rows.push(item.row());
     }
-    rows
+    let retry = leno_gpui::command::Item::new(RETRY.to_owned(), retry);
+    notice.rows(rows, retry)
 }
 
 /// A palette that stays in the page. Keep the model entity in the view, and
@@ -133,6 +136,7 @@ impl Command {
     }
 
     list_options!();
+    loading_options!();
 
     /// The default is the name.
     pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
@@ -178,9 +182,9 @@ impl Command {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
-        Model::sync(model, &rows(items), window, cx);
         let m = t.metrics.command;
         self.options.gap = m.empty;
+        self.sync(model, items, window, cx);
         let field = restyle(self.field(t, model, window, cx), &self.box_style);
         let radius = inner_radius(inner_radius(t.radii.xl, m.inset), t.metrics.list.padding);
         let key = format!("{}-list", self.key);
@@ -203,9 +207,10 @@ impl Command {
             cx,
         );
         let state = model.read(cx);
+        let below = Below::of(state.is_empty(), state.notice(cx), state.has_source());
         let list = self
             .options
-            .list(t, base, view, state.area(), height, state.is_empty());
+            .list(t, base, view, state.area(), height, below);
         let key = format!("{}-tray", self.key);
         div()
             .id(key.clone())
@@ -219,6 +224,13 @@ impl Command {
             .text_color(t.ink)
             .child(field)
             .child(list)
+            .children(self.options.voice(state.news(cx)))
+    }
+
+    fn sync(&self, model: &Entity<Model>, items: &[Item], window: &mut Window, cx: &mut App) {
+        let notice = model.read(cx).notice(cx);
+        let retry = self.options.retry();
+        Model::sync(model, &rows(items, notice, &retry), window, cx);
     }
 
     fn field(&self, t: &Theme, model: &Entity<Model>, window: &mut Window, cx: &mut App) -> Div {
@@ -229,6 +241,17 @@ impl Command {
         let input = Model::input(model, input, window, cx)
             .flex_1()
             .h(px(font.line_height));
+        let side = t.control().icon;
+        // Commands of the last search stay in the list until the next ones come.
+        let state = model.read(cx);
+        let icon = if state.notice(cx) == Notice::Loading && !state.is_empty() {
+            let spinner = Spinner::new(*t).size(side);
+            spinner
+                .build(format!("{}-loading", self.key))
+                .into_any_element()
+        } else {
+            icons::MAGNIFIER.draw(side, t.muted).into_any_element()
+        };
         panel(div(), t)
             .flex()
             .flex_none()
@@ -236,7 +259,7 @@ impl Command {
             .h(px(t.metrics.command.field))
             .px(px(SPACE.group))
             .gap(px(SPACE.stack))
-            .child(icons::MAGNIFIER.draw(t.control().icon, t.muted))
+            .child(icon)
             .child(typography(input, font))
     }
 }
@@ -287,7 +310,7 @@ impl CommandDialog {
     ) -> Div {
         if !model.read(cx).is_open() {
             // Keep the rows ready, so that the first frame has a highlight.
-            Model::sync(model, &rows(items), window, cx);
+            self.0.sync(model, items, window, cx);
             return div();
         }
         let t = theme.with_density(self.0.density.unwrap_or(theme.density));

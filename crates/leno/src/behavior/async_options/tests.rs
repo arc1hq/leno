@@ -110,7 +110,7 @@ fn minimum_uses_trimmed_utf16_and_also_applies_to_immediate_and_reload() {
     assert_eq!(list.on(Input::Reload, now), [Effect::Changed]);
     list.on(query(" 🍎 "), now);
     let id = load(&list.on(Input::Reload, now), " 🍎 ", 0);
-    assert_eq!(list.wake_at(), None);
+    assert_eq!(list.wake_at(), Some(now.after(PATIENCE)));
     list.on(complete(id, 1), now);
     let id = load(&list.on(Input::LoadMore, now), " 🍎 ", 1);
     assert_eq!(
@@ -162,4 +162,163 @@ fn failed_and_cancelled_pages_retry_without_skipping() {
     list.on(Input::Complete(id, Ok(vec![4].into())), Ms(203));
     assert_eq!(list.state().items, [4]);
     assert_eq!(list.on(Input::LoadMore, Ms(204)), []);
+}
+
+fn page(items: Vec<u8>, has_more: bool) -> Page<u8> {
+    Page { items, has_more }
+}
+
+#[test]
+fn a_fast_answer_never_shows_a_loading_state() {
+    let (mut list, _) = List::new(Options::default());
+    let id = load(&list.follow(true, "", Ms(0)), "", 0);
+    assert_eq!(list.notice(), Notice::None);
+    list.on(Input::Complete(id, Ok(page(vec![], false))), Ms(100));
+    assert_eq!(list.notice(), Notice::Empty);
+    assert_eq!(list.on(Input::Wake, Ms(150)), []);
+
+    // The last notice stays while the next answer is on its way.
+    list.follow(true, "a", Ms(200));
+    assert_eq!(list.notice(), Notice::Empty);
+    let id = load(&list.on(Input::Wake, Ms(400)), "a", 0);
+    assert_eq!(list.wake_at(), Some(Ms(550)));
+    assert_eq!(list.on(Input::Wake, Ms(549)), []);
+    assert_eq!(list.on(Input::Wake, Ms(550)), [Effect::Changed]);
+    assert_eq!(list.notice(), Notice::Loading);
+    list.follow(true, "ab", Ms(560));
+    assert_eq!(list.notice(), Notice::Loading);
+    assert_eq!(
+        list.on(Input::Complete(id, Ok(page(vec![1], false))), Ms(570)),
+        []
+    );
+    let id = load(&list.on(Input::Wake, Ms(760)), "ab", 0);
+    list.on(Input::Complete(id, Ok(page(vec![1], false))), Ms(770));
+    assert_eq!((list.notice(), list.wake_at()), (Notice::None, None));
+}
+
+#[test]
+fn a_field_loads_once_it_opens_and_stops_once_it_closes() {
+    let (mut list, _) = List::new(Options::default());
+    assert_eq!(list.follow(false, "typed before", Ms(0)), []);
+    let id = load(&list.follow(true, "", Ms(10)), "", 0);
+    assert_eq!(list.follow(true, "", Ms(20)), []);
+    assert_eq!(
+        list.follow(false, "", Ms(30)),
+        [Effect::Abort(id), Effect::Changed]
+    );
+    let id = load(&list.follow(true, "", Ms(40)), "", 0);
+    list.on(Input::Complete(id, Ok(page(vec![1, 2], false))), Ms(50));
+    assert_eq!(list.follow(false, "", Ms(60)), []);
+    assert_eq!(list.follow(true, "", Ms(70)), []);
+    assert_eq!(list.state().items, [1, 2]);
+
+    assert_eq!(list.follow(true, "b", Ms(80)), [Effect::Changed]);
+    assert_eq!(list.state().items, [1, 2]);
+    let id = load(&list.on(Input::Wake, Ms(280)), "b", 0);
+    list.on(Input::Complete(id, Ok(page(vec![2], false))), Ms(290));
+    assert!(list.news().is_some());
+    list.follow(false, "b", Ms(300));
+    assert_eq!(list.news(), None);
+
+    // The next search starts without the options of this one.
+    let id = load(&list.follow(true, "", Ms(310)), "", 0);
+    assert_eq!(list.state().items, [0; 0]);
+    list.on(Input::Complete(id, Err("offline")), Ms(320));
+    list.follow(false, "", Ms(330));
+    load(&list.follow(true, "", Ms(340)), "", 0);
+    assert_eq!(list.notice(), Notice::None);
+    list.follow(false, "", Ms(350));
+    assert_eq!(list.follow(true, "c", Ms(360)), [Effect::Changed]);
+    load(&list.on(Input::Wake, Ms(560)), "c", 0);
+}
+
+#[test]
+fn options_of_an_older_search_do_not_come_back_with_a_retry() {
+    let (mut list, _) = List::new(Options::default());
+    let id = load(&list.follow(true, "", Ms(0)), "", 0);
+    list.on(Input::Complete(id, Ok(page(vec![1], false))), Ms(10));
+    list.follow(true, "a", Ms(20));
+    let id = load(&list.on(Input::Wake, Ms(220)), "a", 0);
+    list.on(Input::Complete(id, Err("offline")), Ms(230));
+    assert_eq!(list.state().items, [1]);
+    list.on(Input::Retry, Ms(240));
+    assert_eq!(list.state().items, [0; 0]);
+}
+
+#[test]
+fn a_failed_list_offers_a_retry_among_its_options() {
+    let rows = || vec![Row::Item(Item::new(1, "Lime"))];
+    let shown = |notice: Notice| notice.rows(rows(), Item::new(0, "Try again")).len();
+    assert_eq!(shown(Notice::Loading), 1);
+    assert_eq!(shown(Notice::FailedMore), 2);
+    assert_eq!(
+        Notice::Failed.rows(rows(), Item::new(0, "Try again")),
+        [Row::Item(Item::new(0, "Try again"))]
+    );
+}
+
+#[test]
+fn the_end_asks_for_each_page_once_and_leaves_a_failed_one_to_a_retry() {
+    let (mut list, _) = List::new(Options::default());
+    let id = load(&list.follow(true, "", Ms(0)), "", 0);
+    let end = || Input::NearEnd;
+    assert_eq!(list.on(end(), Ms(1)), []);
+    list.on(
+        Input::Complete(id, Ok(page(vec![1, 2, 3, 4, 5], true))),
+        Ms(2),
+    );
+    let id = load(&list.on(end(), Ms(4)), "", 1);
+    assert_eq!(list.on(end(), Ms(5)), []);
+    assert_eq!(list.on(Input::Wake, Ms(154)), [Effect::Changed]);
+    assert_eq!(list.notice(), Notice::LoadingMore);
+    list.on(Input::Complete(id, Err("offline")), Ms(160));
+    assert_eq!(list.notice(), Notice::FailedMore);
+    assert_eq!(list.on(end(), Ms(161)), []);
+
+    let id = load(&list.on(Input::Retry, Ms(200)), "", 1);
+    assert_eq!(list.notice(), Notice::LoadingMore);
+    assert_eq!(list.on(Input::Retry, Ms(201)), []);
+    // A page with nothing in it does not ask for the next one by itself.
+    list.on(Input::Complete(id, Ok(page(vec![], true))), Ms(210));
+    assert_eq!(list.on(end(), Ms(211)), []);
+    list.follow(true, "x", Ms(220));
+    let id = load(&list.on(Input::Wake, Ms(420)), "x", 0);
+    list.on(
+        Input::Complete(id, Ok(page(vec![1, 2, 3, 4, 5], true))),
+        Ms(430),
+    );
+    load(&list.on(end(), Ms(431)), "x", 1);
+}
+
+#[test]
+fn a_failed_first_page_retries_from_the_start() {
+    let (mut list, _) = List::new(Options::default());
+    let id = load(&list.follow(true, "", Ms(0)), "", 0);
+    list.on(Input::Complete(id, Err("offline")), Ms(10));
+    assert_eq!(list.notice(), Notice::Failed);
+    let id = load(&list.on(Input::Retry, Ms(20)), "", 0);
+    assert_eq!((list.notice(), list.wake_at()), (Notice::Loading, None));
+    list.on(Input::Complete(id, Ok(page(vec![1], false))), Ms(30));
+    assert_eq!(list.news(), Some((3, News::Results(1))));
+}
+
+#[test]
+fn news_counts_results_of_a_search_and_of_anything_someone_waited_for() {
+    let (mut list, _) = List::new(Options {
+        min_length: 1,
+        ..Options::default()
+    });
+    assert_eq!(list.follow(true, "", Ms(0)), [Effect::Changed]);
+    assert_eq!((list.notice(), list.news()), (Notice::None, None));
+    list.follow(true, "a", Ms(0));
+    let id = load(&list.on(Input::Wake, Ms(200)), "a", 0);
+    list.on(Input::Complete(id, Ok(page(vec![1, 2], true))), Ms(210));
+    assert_eq!(list.news(), Some((1, News::Results(2))));
+    let id = load(&list.on(Input::LoadMore, Ms(220)), "a", 1);
+    list.on(Input::Wake, Ms(370));
+    assert_eq!(list.news(), Some((2, News::Loading)));
+    list.on(Input::Complete(id, Ok(page(vec![3], false))), Ms(380));
+    assert_eq!(list.news(), Some((3, News::Results(3))));
+    list.follow(true, "", Ms(390));
+    assert_eq!(list.news(), None);
 }

@@ -8,7 +8,7 @@ use leno_gpui::listbox::Options as Bind;
 pub use leno_gpui::listbox::{Item, Listbox as Model, Row};
 
 use super::{
-    options::{Options, choice, list_options},
+    options::{Below, Options, choice, list_options},
     style::{Theme, halo},
     theme::{DISABLED, Density},
 };
@@ -93,11 +93,15 @@ impl Listbox {
             window,
             cx,
         );
-        let empty = !rows.iter().any(|row| matches!(row, Row::Item(_)));
+        let below = if rows.iter().any(|row| matches!(row, Row::Item(_))) {
+            Below::Nothing
+        } else {
+            Below::Empty
+        };
         let most = t.metrics.list.height;
         let panel = self
             .options
-            .list(&t, panel, view, model.area(), most, empty);
+            .list(&t, panel, view, model.area(), most, below);
         let focused = model.is_focus_visible(window);
         div()
             .w_full()

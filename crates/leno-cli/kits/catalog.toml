@@ -515,6 +515,20 @@ keys = [
 ]
 
 [[component]]
+name = "swipe-actions"
+title = "Swipe Actions"
+category = "Display"
+icon = "hand-swipe-left"
+description = "Slide a row aside to act on it, such as to archive a message."
+keys = [
+  ["↑ / ↓", "Move between rows"],
+  ["← / →", "Show the actions on that side and move between them"],
+  ["Enter / Space", "Run the focused action, or press the row"],
+  ["Esc", "Hide the actions, or put back a dragged row"],
+  ["Home / End", "Go to the first or last row"],
+]
+
+[[component]]
 name = "accordion"
 title = "Accordion"
 category = "Layout"

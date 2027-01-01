@@ -5,6 +5,7 @@ pub use leno::{
     pattern::{avatar, field, progress, week},
 };
 
+pub mod async_options;
 pub mod choices;
 pub mod combobox;
 pub mod command;
@@ -26,6 +27,7 @@ pub mod select;
 pub mod slider;
 pub mod stepper;
 pub mod spans;
+pub mod swipe_actions;
 pub mod table;
 pub mod tabs;
 pub mod timeline;

@@ -12,12 +12,13 @@ use gpui::{
     prelude::*,
 };
 use leno::{
-    behavior::{filter::Matching, listbox::Focus as Keys},
+    behavior::{async_options::NEAR_OPTIONS, filter::Matching, listbox::Focus as Keys},
     pattern::command::{Command as Core, Event as Effect, Input},
 };
 
 pub use crate::rows::{Choice, Face, Item, Row};
 use crate::{
+    async_options::{AsyncOptions, News, Notice, RETRY, Source, tail},
     combobox::describe_active,
     held::{is_held, released},
     input::{self, Editor},
@@ -47,6 +48,11 @@ pub struct Command {
     motion: Motion,
     area: ScrollArea,
     popup: Popup,
+    source: Option<Rc<dyn Source>>,
+    /// The field was drawn, so an inline palette is in use.
+    drawn: bool,
+    /// The palette opens over the window.
+    dialog: bool,
 }
 
 impl EventEmitter<Event> for Command {}
@@ -88,7 +94,80 @@ impl Command {
             motion: Motion::default(),
             area: ScrollArea::new("options", cx),
             popup,
+            source: None,
+            drawn: false,
+            dialog: false,
         }
+    }
+
+    /// Load the commands from elsewhere. The source follows the text from now on,
+    /// and loads more as the end comes near. Build the rows from its items, and
+    /// pass them through [`Notice::rows`] with an option of the key [`RETRY`].
+    pub fn set_source<T: 'static, E: 'static>(&mut self, source: &Entity<AsyncOptions<T, E>>) {
+        self.set_matching(Matching::External);
+        self.source = Some(Rc::new(source.clone()));
+    }
+
+    /// Whether the rows come from a source.
+    pub fn has_source(&self) -> bool {
+        self.source.is_some()
+    }
+
+    /// What the list shows besides its commands.
+    pub fn notice(&self, cx: &App) -> Notice {
+        let source = self.source.as_ref();
+        source.map_or(Notice::None, |source| source.notice(cx))
+    }
+
+    /// What to announce with [`announcement`](crate::async_options::announcement).
+    pub fn news(&self, cx: &App) -> Option<(u64, News)> {
+        self.source.as_ref()?.news(cx)
+    }
+
+    /// Keep the source up with the text and the highlight.
+    fn load(&self, cx: &mut Context<Self>) {
+        let Some(source) = &self.source else {
+            return;
+        };
+        let open = if self.dialog {
+            self.is_open()
+        } else {
+            self.drawn
+        };
+        source.follow(open, self.text(), cx);
+        if open
+            && source.wants_more(cx)
+            && let Some(key) = self.highlight()
+            && self.shown.after(key).is_some_and(|n| n <= NEAR_OPTIONS)
+        {
+            source.near_end(cx);
+        }
+    }
+
+    fn retries(&self, input: &Input<String>) -> bool {
+        self.source.is_some()
+            && match input {
+                Input::Press(key) => key == RETRY,
+                Input::Return => self.highlight() == Some(RETRY),
+                Input::Edit(_)
+                | Input::Nav(_)
+                | Input::Point(_)
+                | Input::Escape
+                | Input::Back
+                | Input::RowsChanged
+                | Input::Reset => false,
+            }
+    }
+
+    fn retry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The retry goes away, so the highlight waits at the last command for more.
+        if let Some(key) = self.shown.last_but(RETRY) {
+            self.apply(Input::Point(key), window, cx);
+        }
+        if let Some(source) = self.source.clone() {
+            source.retry(cx);
+        }
+        cx.notify();
     }
 
     /// The search text.
@@ -135,11 +214,14 @@ impl Command {
             self.motion.restart();
             self.reset(window, cx);
             self.popup.open(window, cx);
+            self.dialog = true;
+            self.load(cx);
         }
     }
 
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.popup.close(window, cx);
+        self.load(cx);
         cx.notify();
     }
 
@@ -152,15 +234,22 @@ impl Command {
     /// group follow its label.
     pub fn sync(model: &Entity<Self>, rows: &[Row<'_, String>], window: &mut Window, cx: &mut App) {
         let rows = rows::Rows::new(rows);
-        if model.read(cx).rows != rows {
-            model.update(cx, |this, cx| {
+        model.update(cx, |this, cx| {
+            if this.rows != rows {
                 this.rows = rows;
                 this.apply(Input::RowsChanged, window, cx);
-            });
-        }
+            } else if this.dialog {
+                // Escape and presses outside close the dialog by themselves.
+                this.load(cx);
+            }
+        });
     }
 
     fn apply(&mut self, input: Input<String>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.retries(&input) {
+            self.retry(window, cx);
+            return;
+        }
         let rows = self.rows.clone();
         let view = rows.view();
         let pointed = matches!(input, Input::Point(_));
@@ -187,6 +276,7 @@ impl Command {
                 Effect::Close => {}
             }
         }
+        self.load(cx);
         cx.notify();
     }
 
@@ -226,6 +316,12 @@ impl Command {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
+        model.update(cx, |this, cx| {
+            if !this.drawn {
+                this.drawn = true;
+                this.load(cx);
+            }
+        });
         let keys = model.clone();
         let editor = model.read(cx).editor.clone();
         let element = input
@@ -278,7 +374,9 @@ impl Command {
             send: Some(send),
         }
         .fill(div().id("view"), face);
+        let tail = this.source.as_ref().and_then(|s| tail(s, &this.area, cx));
         let element = element
+            .children(tail)
             .child(track)
             .role(Role::ListBox)
             .aria_label(options.name.to_owned())

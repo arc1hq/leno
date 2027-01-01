@@ -70,6 +70,8 @@ struct Shared {
     sizes: Cell<Sizes>,
     at: Cell<ScrollPos>,
     view: Cell<[f32; 2]>,
+    /// The top of the viewport in the window.
+    top: Cell<f32>,
     content: Cell<[f32; 2]>,
     /// The content in the window, which scrolling moves.
     origin: Cell<[f32; 2]>,
@@ -125,6 +127,12 @@ impl ScrollArea {
         [x, y, w, h]
     }
 
+    /// The bottom of the viewport in the window, once it is laid out.
+    pub(crate) fn bottom(&self) -> Option<f32> {
+        let [_, height] = self.view();
+        (height > 0.0).then(|| self.shared.top.get() + height)
+    }
+
     /// How far the content can scroll along an axis.
     pub(crate) fn reach(&self, side: Side) -> f32 {
         Bar::new(
@@ -174,7 +182,8 @@ impl ScrollArea {
         element
             .key(key)
             .focusable(self.overflows(Side::Vertical) || self.overflows(Side::Horizontal))
-            .on_layout_any(move |[_, _, w, h], tx| {
+            .on_layout_any(move |[_, y, w, h], tx| {
+                viewed.shared.top.set(y);
                 viewed.measure(tx, |shared| shared.view.set([w, h]));
             })
             .on_scroll_offset(move |at| moved.follow(at))

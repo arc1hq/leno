@@ -116,6 +116,8 @@ pub mod spinner {}
 
 #[doc = include_str!("../docs/examples/stepper.md")]
 pub mod stepper {}
+#[doc = include_str!("../docs/examples/swipe-actions.md")]
+pub mod swipe_actions {}
 
 #[doc = include_str!("../docs/examples/switch.md")]
 pub mod switch {}

@@ -6,6 +6,7 @@ pub use leno::pattern::{avatar, field, progress, week};
 pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
+pub mod async_options;
 pub mod button;
 pub mod checkbox;
 pub mod combobox;
@@ -36,6 +37,7 @@ pub mod separator;
 pub mod slider;
 pub mod stepper;
 pub mod spans;
+pub mod swipe_actions;
 pub mod switch;
 pub mod table;
 pub mod tabs;

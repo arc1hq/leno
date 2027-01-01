@@ -56,7 +56,59 @@ let field = leno_rune_ui::Combobox::new("food", "Food").groups(&groups);
 # let _ = (rows, field);
 ```
 
-### Rows from a server
+### Options from a server
+
+An `AsyncOptions` loads what someone types, and the next page as the end of the list comes near. Pass it to `Model::poll` from the app's `poll` hook, and send `Input::RowsChanged` when that returns true.
+
+```rust
+use leno_rune::async_options::{AsyncOptions, Options, Page};
+use leno_rune_ui::{Combobox, combobox::{Input, Item, Model, Row}, theme};
+use rune::{Cx, El, Tx};
+
+struct Issue {
+    people: AsyncOptions<String, String>,
+    owner: Model,
+}
+
+fn issue() -> Issue {
+    // This runs off the main thread, so it can wait for a server.
+    let people = AsyncOptions::new(Options::default(), |query, page| {
+        Ok(Page { items: vec![format!("{query} {page}")], has_more: page < 3 })
+    });
+    Issue { people, owner: Model::single(None, &[]) }
+}
+
+fn rows(names: &[String]) -> Vec<Row<'_, String>> {
+    names.iter().map(|name| Row::Item(Item::new(name.clone(), name))).collect()
+}
+
+fn on_owner(issue: &mut Issue, input: Input<String>, tx: &mut Tx) {
+    issue.owner.on("owner", input, &rows(&issue.people.state().items), tx);
+}
+
+fn view(issue: &Issue, _: &mut Cx<Issue>) -> El {
+    Combobox::new("owner", "Owner")
+        .loading("Loading people")
+        .failed("Could not load people", "Try again")
+        .results(&|count| format!("{count} people found"))
+        .build(theme(false), &issue.owner, &rows(&issue.people.state().items),
+            |s: &mut Issue| &mut s.owner, on_owner)
+}
+
+// Pass this to `AppSpec::poll`, and the waker of `AppSpec::setup` to `AsyncOptions::set_waker`.
+fn poll(issue: &mut Issue, _: f64, tx: &mut Tx) -> bool {
+    let changed = issue.owner.poll(&mut issue.people, tx);
+    if changed {
+        on_owner(issue, Input::RowsChanged, tx);
+    }
+    changed
+}
+# let _ = (issue, view, poll);
+```
+
+`loading` appears only when an answer takes a while.
+
+### Rows that you load yourself
 
 `Matching::External` draws rows as they come. Fetch when the text changes and send `Input::RowsChanged` once the new rows are in app state.
 

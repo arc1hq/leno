@@ -6,11 +6,15 @@ use super::bar;
 use super::icons;
 use super::kbd::Kbd;
 use super::list_row::{option, option_row};
-use super::options::{Options, frame};
+use super::options::{Loads, Options, frame, loading_options};
 use super::popup::elevated;
+use super::spinner::Spinner;
 use super::style::{Part, Theme, restyle, text_style};
 use super::theme::{Density, SHADOW, SPACE, inner_radius};
-use leno_rune::{command, listbox};
+use leno_rune::{
+    async_options::{Notice, RETRY},
+    command, listbox,
+};
 use rune::{El, Transition, Tx, col, el, icon, row, text_input};
 
 pub use leno_rune::command::{Input, Item, Matching, Model, Palette};
@@ -86,6 +90,8 @@ impl<'a> Command<'a> {
         self
     }
 
+    loading_options!();
+
     /// Fill the available width. `get` must return the same model as `model`.
     /// Pass every input to [`Model::on`] with the same key and items, and run
     /// the command it returns.
@@ -114,7 +120,8 @@ impl<'a> Command<'a> {
         let m = theme.metrics.command;
         let shown = model.shown(items);
         let active = model.highlight_in(&shown);
-        let field = Self::field(theme);
+        let stale = model.notice() == Notice::Loading && !shown.empty();
+        let field = Self::field(theme, self.key, stale);
         let field = field.child(command::field(
             self.editor(theme, model),
             self.key,
@@ -130,10 +137,17 @@ impl<'a> Command<'a> {
             gap: m.empty,
             ..self.options
         };
+        let loads = Loads {
+            on: model.loads(),
+            notice: model.notice(),
+            tail: model.tail(self.key, shown.rows().len()),
+            retry_lit: active.as_ref().is_some_and(|key| key == RETRY),
+        };
         let view = options.view(
             (self.key, theme),
             model.area(),
             shown.rows(),
+            loads,
             |row| {
                 let item = items.iter().find(|item| item.key == row.key);
                 let line = option_row(theme, m.row, SPACE.stack)
@@ -156,20 +170,26 @@ impl<'a> Command<'a> {
             .gap(m.inset)
             .child(restyle(field, self.box_style))
             .child(listbox::frame(restyle(list, self.list_style)))
+            .children(options.voice(self.key, model.news()))
     }
 
-    fn field(theme: &Theme) -> El {
+    fn field(theme: &Theme, key: &str, stale: bool) -> El {
         let size = theme.control().icon;
+        let glyph = if stale {
+            // Commands of the last search stay in the list until the next ones come.
+            let spinner = Spinner::new(*theme).size(size);
+            spinner.build(&format!("{key}-busy"))
+        } else {
+            icon(&icons::MAGNIFYING_GLASS, size)
+                .color(theme.muted)
+                .a11y_hidden()
+        };
         bar::panel(row(), theme, theme.metrics.command.inset)
             .center_y()
             .h(theme.metrics.command.field)
             .px(SPACE.group)
             .gap(SPACE.stack)
-            .child(
-                icon(&icons::MAGNIFYING_GLASS, size)
-                    .color(theme.muted)
-                    .a11y_hidden(),
-            )
+            .child(glyph)
     }
 
     fn editor(&self, theme: &Theme, model: &Model) -> El {
