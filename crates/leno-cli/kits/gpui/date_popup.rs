@@ -5,8 +5,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    Anchor, App, Div, FocusHandle, Focusable, FontWeight, Pixels, SharedString, Window, div,
-    prelude::*, px,
+    Anchor, App, Div, FocusHandle, Focusable, Pixels, SharedString, Window, div, prelude::*, px,
 };
 use leno_gpui::{
     choices,
@@ -162,7 +161,7 @@ impl DatePopup {
         let popup = &model.popup;
         let room = popup.available_size(window);
         let days = px(self.calendar.full_width());
-        let above = self.presets_width(window) + days > room.width;
+        let above = self.presets_width() + days > room.width;
         let presets = (!self.presets.is_empty()).then(|| {
             div()
                 .flex()
@@ -222,18 +221,15 @@ impl DatePopup {
         )
     }
 
-    /// The room that the presets need beside the calendar.
-    fn presets_width(&self, window: &Window) -> Pixels {
+    /// Rather more than the presets need beside the calendar. The app's font is not known
+    /// yet where this is asked.
+    fn presets_width(&self) -> Pixels {
         let size = ButtonSize::Sm.metrics(&self.theme);
-        let mut style = window.text_style();
-        style.font_weight = FontWeight(size.font.weight);
-        let widest = self.presets.iter().map(|preset| {
-            let run = style.to_run(preset.label.len());
-            let text = window.text_system();
-            let line = text.shape_line(preset.label.clone(), px(size.font.size), &[run], None);
-            line.width()
-        });
-        widest.fold(px(0.), Pixels::max) + px(2. * (size.padding + SPACE.stack) + 1.)
+        let wide = |letter: char| if letter.is_ascii() { 0.6 } else { 1. };
+        let labels = self.presets.iter();
+        let letters = labels.map(|preset| preset.label.chars().map(wide).sum::<f32>());
+        let text = letters.fold(0., f32::max) * size.font.size;
+        px(text + 2. * (size.padding + SPACE.stack) + 1.)
     }
 
     fn preset(
