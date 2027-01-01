@@ -1,6 +1,8 @@
 # Canvas
 
-Arrange, resize and link items on an infinite surface. One state machine joins [`viewport`](crate::behavior::viewport), [`lasso`](crate::behavior::lasso), [`movement`](crate::behavior::movement), [`resize`](crate::behavior::resize) and [`connect`](crate::behavior::connect), and sends each press to exactly one of them.
+Arrange, resize and link items on an infinite surface.
+
+One state machine joins [`viewport`](crate::behavior::viewport), [`lasso`](crate::behavior::lasso), [`movement`](crate::behavior::movement), [`resize`](crate::behavior::resize) and [`connect`](crate::behavior::connect), and sends each press to exactly one of them.
 
 ## Describe the scene
 
@@ -41,7 +43,7 @@ An item, a handle, a link or a lasso held near an edge moves the view. While [`C
 
 ## Apply what people did
 
-A selection and a view are already in place when they arrive. Everything else is a proposal: change your data to accept it, or do nothing to refuse. Speak [`Reply::say`] once every proposal was accepted.
+A selection and a view are already in place when they arrive. Everything else is a proposal: change your data to accept it, or do nothing to refuse. Speak `Reply::say` once every proposal was accepted.
 
 The view follows an item that Alt and an arrow moved, but only after you moved it. Ask [`Canvas::follows`] with the items of each render, and send [`Input::Follow`] when it says so.
 

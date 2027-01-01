@@ -21,15 +21,17 @@ npm run screenshots
 
 ## Add a component page
 
-1. Add it to both kits and `catalog.toml`, then run `cargo registry build`.
-2. Add a view to `preview/src` and `gpui-preview/src`, and register it in `DEMOS`.
-3. Add an example to `docs/examples` of `leno-rune-ui` and `leno-gpui-ui`, and register it in their `src/examples.rs`.
-4. Write `content/components/{rune,gpui}/<name>.md` with API reference, Styling and Accessibility. Link both in `content/reference.md`.
-5. Register it in `test/browser.mjs`, add interaction tests and refresh the posters.
+The build lists everything that is missing for each component in `catalog.toml`.
 
-## Add a behavior guide
+1. Add it to both kits and `catalog.toml`, then run `cargo registry build`. Add an example to `docs/examples` of `leno-rune-ui` and `leno-gpui-ui`, and register it in their `src/examples.rs`.
+2. Add a view to any file in `preview/src` and `gpui-preview/src`, and its name to `DEMOS` in both `lib.rs`. Share sample data in `samples.rs`.
+3. Write `content/components/{rune,gpui}/<name>.md` with API reference, Styling and Accessibility. Link both in `content/reference.md`.
+4. Name one of its controls in `test/browser.mjs`, and add interaction tests.
+5. Run `npm run previews`, build, run `npm run posters`, and build again.
 
-Write it in `crates/leno/docs`, include it from its module, add it to a group in `plugins/guides.ts`, and give it an example in `guides/src/exercise`. Link other guides as `#name` and rustdoc as `./api/…`.
+## Add a guide
+
+Write it in `crates/leno/docs`, include it from its module, and give it an example in `guides/src/exercise`. Patterns and utilities are then listed by themselves. Add a behavior to a group in `plugins/guides.ts`. Link other guides as `#name` and rustdoc as `./api/…`, or with a path such as `crate::behavior::spans`.
 
 ## Traps
 
@@ -37,5 +39,5 @@ Write it in `crates/leno/docs`, include it from its module, add it to a group in
 - Page content stays out of the route's loader data, which would write it into the HTML twice.
 - Rune takes browser input at the previous frame's time. Previews with springs queue changes until the next `poll`.
 - The page hides the focus and blur that Rune's canvas and text editor trade, because they can panic the renderer. The GPUI frame sends a last pointer move on exit. Test whether both are still needed when a renderer is updated.
-- The host refuses files over 25 MiB. The build stops at 23.
+- The host refuses files over 25 MiB. The build stops at 23. Most of a preview file is its renderer: a component adds about 50 kB. Running `wasm-opt` as well makes the download larger.
 - `LENO_API=1 npm run build`, then `npm run api`, adds rustdoc with full source.

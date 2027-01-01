@@ -1,9 +1,9 @@
 use super::{Exercise, demo};
-use leno::Ms;
 use leno::behavior::{
-    area, auto_scroll, drag, hold, movement, reorder, resize, swipe, swipe_actions as tray,
-    transfer, tree_reorder as tree,
+    area, auto_scroll, drag, hold, movement, reorder, resize, roving::Nav, snap_points as snap,
+    swipe, swipe_actions as tray, transfer, tree_reorder as tree, wheel_picker as wheel,
 };
+use leno::{Ms, Side};
 
 pub(super) fn example(module: &str) -> Option<Exercise> {
     Some(match module {
@@ -15,6 +15,8 @@ pub(super) fn example(module: &str) -> Option<Exercise> {
         "resize" => resize(),
         "swipe" => swipe(),
         "swipe_actions" => swipe_actions(),
+        "snap_points" => snap_points(),
+        "wheel_picker" => wheel_picker(),
         "reorder" => reorder(),
         "tree_reorder" => tree_reorder(),
         "transfer" => transfer(),
@@ -170,6 +172,89 @@ fn swipe() -> Exercise {
                 _ => "Return",
             };
             format!("{:.0}% · {result}", progress * 100.)
+        },
+    )
+}
+
+fn snap_points() -> Exercise {
+    use snap::{Landing, Room, SnapDrag, SnapPoint, Step, Stops};
+    use swipe::Input;
+    let points = [120., 400., 640.].map(SnapPoint::Points);
+    let room = Room {
+        available: 800.,
+        content: 800.,
+        limit: 740.,
+    };
+    let stops = Stops::measure(&points, room);
+    let mut at = 1;
+    demo(
+        "A drawer rests at 120, 400 or 640 px. Drag it slowly, flick it, or press its handle.",
+        &["Drag up 200 px", "Flick up", "Flick down", "Handle"],
+        move |i| {
+            let (dy, took) = [(-200., 900), (-60., 50), (60., 50), (0., 0)][i];
+            if i == 3 {
+                at = stops.step(at, Step::Cycle).unwrap_or(at);
+            } else {
+                let shown = stops.get(at).map_or(0., |stop| stop.extent);
+                let mut drag = SnapDrag::new(Side::Bottom, stops.clone(), shown);
+                drag.on(Input::Down { now: Ms(0) });
+                drag.on(Input::Move {
+                    dx: 0.,
+                    dy,
+                    now: Ms(took),
+                });
+                // A slow hand rests before it lets go.
+                let now = Ms(if took > 100 { took + 300 } else { took });
+                match drag.on(Input::Up { now }).map(|release| release.landing) {
+                    Some(Landing::Stop(stop)) => at = stop,
+                    Some(Landing::Close) => return "Ask the app to close".into(),
+                    Some(Landing::Refused | Landing::Stay) | None => {}
+                }
+            }
+            let extent = stops.get(at).map_or(0., |stop| stop.extent);
+            format!("Stop {} of {} · {extent} px", at + 1, stops.len())
+        },
+    )
+}
+
+fn wheel_picker() -> Exercise {
+    use wheel::{Effect, Input, WheelPicker};
+    let mut hours = WheelPicker::new(24, 9).looping(true);
+    hours.measure(32., 5);
+    let mut now = Ms(0);
+    demo(
+        "Turn a wheel of hours. A flick coasts on, and the hour is saved where the wheel stops.",
+        &["Previous", "Next", "Flick"],
+        move |i| {
+            let mut effects = vec![];
+            let began = now.0;
+            let inputs = match i {
+                0 => vec![Input::Key(Nav::Previous)],
+                1 => vec![Input::Key(Nav::Next)],
+                _ => vec![
+                    Input::Down { at: 0. },
+                    Input::Move { at: -20. },
+                    Input::Move { at: -40. },
+                    Input::Up,
+                ],
+            };
+            for input in inputs {
+                effects.extend(hours.on(input, now));
+                now = now.after(Ms(16));
+            }
+            while hours.moving() {
+                effects.extend(hours.on(Input::Tick, now));
+                now = now.after(Ms(16));
+            }
+            let saved = effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::Commit(_)));
+            format!(
+                "{:02}:00 · {} after {} ms",
+                hours.selected().unwrap_or(0),
+                if saved { "Saved" } else { "Unchanged" },
+                now.0 - began
+            )
         },
     )
 }

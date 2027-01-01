@@ -44,9 +44,12 @@ unimplemented = "deny"
 unwrap_used = "deny"
 wildcard_enum_match_arm = "deny"
 
+# The previews. Level "z" is smaller still, but each frame then takes about a sixth longer.
 [profile.web]
 inherits = "release"
 opt-level = "s"
+lto = "fat"
+codegen-units = 1
 strip = "debuginfo"
 
 # Keeps `cargo registry` from replacing the `leno` that tests run.

@@ -100,6 +100,8 @@ for (const [variant, width, dark] of [
     await page.goto("http://leno.localhost/components/gpui/button")
     if (dark) await page.locator("#scheme").click()
     for (const { slug, group } of components) {
+      // A pointer that rests where the next trigger appears opens it too early.
+      await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
       await page.locator('#gpui-preview[data-component="' + slug + '"]').waitFor()
       if (dark) await page.locator("#compact").click()
@@ -135,6 +137,8 @@ for (const [variant, width, dark] of [
     if (dark) await page.locator("#scheme").click()
     await tree.getByRole("button").waitFor({ state: "attached" })
     for (const { slug, group } of components) {
+      // A pointer that rests where the next trigger appears opens it too early.
+      await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
       await page
         .locator('#guide .snippet[data-label="Rust"] code')

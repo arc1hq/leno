@@ -17,6 +17,8 @@ export interface PageSource extends Omit<Page, "title"> {
   /** Slugs, with the framework in front of those of components. */
   related: string[]
   content?: () => Partial<BuiltContent>
+  /** The module of `leno` that `module` is in. */
+  namespace?: string
 }
 
 /** `load` is the path of a source file here, and a function in the browser. */
@@ -39,7 +41,7 @@ export function createPages(api: boolean) {
       return { ...page, title, markdown, exported: markdown + appendix }
     })
 
-  function relatedTo({ related, module, framework }: PageSource): Content["related"] {
+  function relatedTo({ related, module, namespace, framework }: PageSource): Content["related"] {
     const links = related.map((name) => {
       const page = pages.find((item) => [item.framework, item.slug].filter(Boolean).join("/") === name)
       if (!page) throw Error("No page called " + name)
@@ -47,7 +49,7 @@ export function createPages(api: boolean) {
       return { path: page.path + query, title: page.title, icon: icon(page.icon) }
     })
     if (module && api) {
-      const path = "/api/leno/behavior/" + module + "/"
+      const path = "/api/leno/" + namespace + "/" + module.replaceAll("::", "/") + "/"
       links.unshift({ path, title: "Rust API", icon: icon("book-open") })
     }
     return links
@@ -62,10 +64,10 @@ export function createPages(api: boolean) {
 
   function search(): SearchIndex & { icons: Record<string, string> } {
     const entries = (list: PageSource[]) =>
-      list.map(({ path, slug, module, group, icon }) => {
+      list.map(({ path, slug, module, namespace, group, icon }) => {
         const { title, markdown } = pages.find((page) => page.path === path)!
         const { summary: detail, sections } = parseMarkdown(markdown)
-        const keywords = [slug, module, module && "behavior"].filter(Boolean).join(" ")
+        const keywords = [slug, module, namespace, module && "behavior"].filter(Boolean).join(" ")
         return { title, detail, group, path, icon, keywords, sections }
       })
     return {
