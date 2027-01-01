@@ -9,6 +9,8 @@ import { setup, waitForPreview } from "./browser.mjs"
 const moving = ["skeleton", "spinner"]
 // These open under the pointer and close when it leaves.
 const hovered = ["tooltip", "hover-card"]
+// These scroll sideways on a narrow screen.
+const wide = ["week-view", "board"]
 const opens = ({ slug, group }) =>
   group === "Overlays" || ["select", "command", "toast", "menubar"].includes(slug)
 
@@ -161,7 +163,7 @@ for (const [variant, width, dark] of [
       if (!hovered.includes(slug)) await page.mouse.move(0, 0)
       await page.evaluate(() => document.fonts.ready)
       const image = await capture(canvas, directory + "/" + slug + ".png", slug)
-      const overflow = await tree.evaluate((root) => {
+      const overflow = await tree.evaluate((root, sideways) => {
         const stage = root.getBoundingClientRect()
         return [...root.querySelectorAll("*")]
           .filter((el) => {
@@ -171,13 +173,12 @@ for (const [variant, width, dark] of [
             return (
               b.width > 0 &&
               b.height > 0 &&
-              (b.x < stage.x - 1 ||
-                b.right > stage.right + 1 ||
+              ((!(sideways && scrollContent) && (b.x < stage.x - 1 || b.right > stage.right + 1)) ||
                 (!scrollContent && (b.y < stage.y - 1 || b.bottom > stage.bottom + 1)))
             )
           })
           .map((el) => el.getAttribute("role") || el.tagName)
-      })
+      }, wide.includes(slug))
       assert.deepEqual(overflow, [], slug + " exceeds its canvas")
       assert.equal(await page.evaluate(() => document.body.scrollWidth), width, slug)
       if (!moving.includes(slug)) await compare(canvas, image, variant + "/" + slug)
