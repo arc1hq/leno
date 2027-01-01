@@ -34,6 +34,65 @@ pub enum Cursor {
 }
 
 impl Handle {
+    /// The eight around a box. Corners come last, so that they lie on the edges.
+    pub const AROUND: [Self; 8] = [
+        Self::North,
+        Self::East,
+        Self::South,
+        Self::West,
+        Self::NorthEast,
+        Self::NorthWest,
+        Self::SouthEast,
+        Self::SouthWest,
+    ];
+
+    /// What people hear on the handle.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::North => "Resize from the top edge",
+            Self::East => "Resize from the right edge",
+            Self::South => "Resize from the bottom edge",
+            Self::West => "Resize from the left edge",
+            Self::NorthEast => "Resize from the top right corner",
+            Self::NorthWest => "Resize from the top left corner",
+            Self::SouthEast => "Resize from the bottom right corner",
+            Self::SouthWest => "Resize from the bottom left corner",
+            Self::Move => "Move",
+        }
+    }
+
+    /// Where the handle sits on a box.
+    pub fn point(self, [x, y, w, h]: Rect) -> Point {
+        let [horizontal, vertical] = self.axes();
+        let along = |edge, start: f32, length: f32| match edge {
+            Edge::Near => start,
+            Edge::Middle => start + length / 2.0,
+            Edge::Far => start + length,
+        };
+        [along(horizontal, x, w), along(vertical, y, h)]
+    }
+
+    /// The area that takes a press: a square on a corner, the whole length of an
+    /// edge, or the box itself for a move. `reach` goes to both sides of the
+    /// edge, and inward at most a quarter of the box.
+    pub fn area(self, [x, y, w, h]: Rect, reach: f32) -> Rect {
+        if self == Self::Move {
+            return [x, y, w, h];
+        }
+        let [horizontal, vertical] = self.axes();
+        let along = |edge, start: f32, length: f32| {
+            let inner = reach.min(length / 4.0);
+            match edge {
+                Edge::Near => [start - reach, reach + inner],
+                Edge::Middle => [start, length],
+                Edge::Far => [start + length - inner, inner + reach],
+            }
+        };
+        let [left, width] = along(horizontal, x, w);
+        let [top, height] = along(vertical, y, h);
+        [left, top, width, height]
+    }
+
     pub fn cursor(self) -> Cursor {
         match self {
             Self::North | Self::South => Cursor::Vertical,
@@ -237,6 +296,7 @@ struct Press<K> {
     origin: Point,
     handle: Option<Handle>,
     shift: bool,
+    pushed: bool,
 }
 
 impl<K> Press<K> {
@@ -371,6 +431,7 @@ impl<K: Clone + PartialEq> Resize<K> {
             from,
             handle: Some(handle),
             shift: false,
+            pushed: false,
             origin,
         })
     }
@@ -381,6 +442,7 @@ impl<K: Clone + PartialEq> Resize<K> {
             from: [at[0], at[1], 0.0, 0.0],
             handle: None,
             shift: false,
+            pushed: false,
             origin,
         })
     }
@@ -425,6 +487,44 @@ impl<K: Clone + PartialEq> Resize<K> {
         true
     }
 
+    /// Resize the draft by units of the box, for arrow keys that resize until
+    /// [`finish`](Self::finish) keeps the box or [`cancel`](Self::cancel) puts it
+    /// back. Start with [`begin`](Self::begin).
+    pub fn push(&mut self, by: Point) -> bool {
+        let Some(press) = self.press.as_mut().filter(|_| !self.disabled) else {
+            return false;
+        };
+        let Some(handle) = press.handle else {
+            return false;
+        };
+        let from = self.draft.as_ref().map_or(press.from, |draft| draft.rect);
+        press.pushed = true;
+        let limits = press.limits(self.limits);
+        let rect = resize_box(from, handle, by, limits);
+        self.draft = Some(Draft {
+            key: press.key.clone(),
+            handle,
+            rect: snap_to_grid(rect, handle, self.grid, limits),
+            guides: vec![],
+        });
+        true
+    }
+
+    /// Show the draft on the grid, where [`finish`](Self::finish) would leave
+    /// it. Call it after [`update`](Self::update) when the grid is coarse enough
+    /// to see.
+    pub fn settle(&mut self) {
+        if let (Some(press), Some(draft)) = (&self.press, &mut self.draft) {
+            let limits = press.limits(self.limits);
+            draft.rect = snap_to_grid(draft.rect, draft.handle, self.grid, limits);
+        }
+    }
+
+    /// Whether a box is held, even before it changed.
+    pub fn active(&self) -> bool {
+        self.press.is_some()
+    }
+
     pub fn cancel(&mut self) {
         self.press = None;
         self.draft = None;
@@ -443,7 +543,11 @@ impl<K: Clone + PartialEq> Resize<K> {
             press.limits(self.limits),
         );
         let mut change = self.resize_to(draft.key, press.handle.map(|_| press.from), rect)?;
-        change.reason = Reason::Drag;
+        change.reason = if press.pushed {
+            Reason::ResizeKey
+        } else {
+            Reason::Drag
+        };
         change.handle = draft.handle;
         Some(change)
     }

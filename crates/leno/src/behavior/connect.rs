@@ -5,7 +5,7 @@
 mod tests;
 
 use crate::{
-    Point, Rect,
+    Point, Rect, Side,
     behavior::spatial::{Direction, nearest_in_direction},
 };
 
@@ -84,6 +84,79 @@ impl<K> Default for Connect<K> {
         Self {
             radius: 28.0,
             session: None,
+        }
+    }
+}
+
+/// How far a link runs straight out of a port before it bends.
+const BEND: f32 = 30.0;
+
+/// The cubic curve that draws a link. It leaves and enters at a right angle to
+/// the sides its ports are on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Curve {
+    pub from: Point,
+    pub leave: Point,
+    pub enter: Point,
+    pub to: Point,
+}
+
+impl Curve {
+    pub fn between(from: Point, leaves: Side, to: Point, enters: Side) -> Self {
+        let reach = BEND.max((to[0] - from[0]).hypot(to[1] - from[1]) / 2.0);
+        let out = |at: Point, side: Side| {
+            let [x, y] = side.toward();
+            [at[0] + x * reach, at[1] + y * reach]
+        };
+        Self {
+            from,
+            leave: out(from, leaves),
+            enter: out(to, enters),
+            to,
+        }
+    }
+
+    /// A link that has no target yet, so its loose end faces its source.
+    pub fn loose(from: Point, leaves: Side, to: Point) -> Self {
+        let enters = match leaves {
+            Side::Top => Side::Bottom,
+            Side::Bottom => Side::Top,
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        };
+        Self::between(from, leaves, to, enters)
+    }
+
+    /// A point on the curve, from 0 at its source to 1 at its target.
+    pub fn at(&self, t: f32) -> Point {
+        let u = 1.0 - t;
+        std::array::from_fn(|i| {
+            u * u * u * self.from[i]
+                + 3.0 * u * u * t * self.leave[i]
+                + 3.0 * u * t * t * self.enter[i]
+                + t * t * t * self.to[i]
+        })
+    }
+
+    /// A box that holds the whole curve, for leaving out links that are not in
+    /// view.
+    pub fn bounds(&self) -> Rect {
+        let points = [self.from, self.leave, self.enter, self.to];
+        let edge = |axis: usize, pick: fn(f32, f32) -> f32| {
+            points.iter().map(|p| p[axis]).fold(self.from[axis], pick)
+        };
+        let [x, y] = [edge(0, f32::min), edge(1, f32::min)];
+        [x, y, edge(0, f32::max) - x, edge(1, f32::max) - y]
+    }
+
+    /// The same curve in another coordinate space.
+    #[must_use]
+    pub fn map(&self, map: impl Fn(Point) -> Point) -> Self {
+        Self {
+            from: map(self.from),
+            leave: map(self.leave),
+            enter: map(self.enter),
+            to: map(self.to),
         }
     }
 }

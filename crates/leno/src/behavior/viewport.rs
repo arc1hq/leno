@@ -4,7 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use super::roving::Arrow;
 use crate::{Point, Rect, behavior::drag};
+
+/// How far an arrow key pans, in screen units.
+pub const PAN_STEP: f32 = 64.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transform {
@@ -68,6 +72,7 @@ pub enum Reason {
     Drag,
     Pinch,
     ZoomKey,
+    PanKey,
     Focus,
     Find,
     Imperative,
@@ -109,9 +114,19 @@ pub enum Input {
         zoom: bool,
         at: Point,
     },
+    /// One step of a pinch that the system recognized, such as on a trackpad.
+    Magnify {
+        factor: f32,
+        at: Point,
+    },
     Key {
         key: char,
         at: Option<Point>,
+    },
+    /// Show what lies in a direction. `page` goes most of the surface at once.
+    Arrow {
+        arrow: Arrow,
+        page: bool,
     },
     Down {
         id: u64,
@@ -209,6 +224,15 @@ impl Viewport {
         self.dragged || self.space
     }
 
+    pub fn surface(&self) -> Rect {
+        self.surface
+    }
+
+    /// Whether a pointer holds the view, even before it moved.
+    pub fn held(&self) -> bool {
+        !self.pointers.is_empty()
+    }
+
     pub fn to_canvas(&self, point: Point) -> Point {
         let Transform { offset, zoom } = self.transform;
         std::array::from_fn(|i| (point[i] - self.surface[i] - offset[i]) / zoom)
@@ -238,6 +262,7 @@ impl Viewport {
     }
 
     pub fn on_if(&mut self, input: Input, accept: impl FnOnce(Change) -> bool) -> Effect {
+        let tracked = matches!(input, Input::Move { .. });
         let (mut transform, reason) = match input {
             Input::Down {
                 id,
@@ -284,6 +309,26 @@ impl Viewport {
                 zoom,
                 at,
             } => (self.wheel(delta, unit, zoom, at), Reason::Wheel),
+            Input::Magnify { factor, at } => (
+                self.zoom(self.transform.zoom * factor, Some(at)),
+                Reason::Pinch,
+            ),
+            Input::Arrow { arrow, page } => {
+                let by = |axis: usize| {
+                    if page {
+                        (self.surface[axis + 2] * 0.9).max(PAN_STEP)
+                    } else {
+                        PAN_STEP
+                    }
+                };
+                let delta = match arrow {
+                    Arrow::Left => [by(0), 0.0],
+                    Arrow::Right => [-by(0), 0.0],
+                    Arrow::Up => [0.0, by(1)],
+                    Arrow::Down => [0.0, -by(1)],
+                };
+                (self.pan(delta), Reason::PanKey)
+            }
             Input::Key { key, at } => {
                 let zoom = match key {
                     '+' | '=' => self.transform.zoom * 1.25,
@@ -306,7 +351,7 @@ impl Viewport {
             return Effect::Handled;
         }
         self.transform = transform;
-        if !matches!(reason, Reason::Drag | Reason::Pinch) {
+        if !tracked {
             self.rebase();
         }
         Effect::Changed(change)

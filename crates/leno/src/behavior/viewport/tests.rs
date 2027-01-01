@@ -268,3 +268,52 @@ fn an_external_pan_rebases_a_live_pointer_and_an_accidental_tap_stays_a_click() 
         }
     );
 }
+
+#[test]
+fn arrows_show_what_lies_in_their_direction_and_pages_cover_most_of_the_surface() {
+    let mut view = canvas();
+    let arrow = |arrow, page| Input::Arrow { arrow, page };
+    let Effect::Changed(change) = view.on(arrow(Arrow::Right, false)) else {
+        panic!("the view did not move");
+    };
+    assert_eq!(change.reason, Reason::PanKey);
+    assert_eq!(change.transform.offset, [-PAN_STEP, 0.0]);
+    assert_eq!(change.announce_percent(), None);
+    view.on(arrow(Arrow::Left, false));
+    view.on(arrow(Arrow::Up, true));
+    assert_eq!(view.transform().offset, [0.0, 270.0]);
+}
+
+#[test]
+fn a_system_pinch_keeps_the_point_under_it() {
+    let mut view = canvas();
+    let at = [110.0, 120.0];
+    let under = view.to_canvas(at);
+    let effect = view.on(Input::Magnify { factor: 2.0, at });
+    assert!(matches!(effect, Effect::Changed(change) if change.reason == Reason::Pinch));
+    assert_eq!(view.to_canvas(at), under);
+    assert_eq!(view.transform().zoom, 2.0);
+}
+
+#[test]
+fn zooming_under_a_held_pointer_does_not_jump_when_it_moves_on() {
+    let mut view = canvas();
+    view.on(down(1, [110.0, 120.0]));
+    assert!(view.held());
+    view.on(Input::Move {
+        id: 1,
+        at: [120.0, 120.0],
+    });
+    view.on(Input::Magnify {
+        factor: 2.0,
+        at: [120.0, 120.0],
+    });
+    let offset = view.transform().offset;
+    view.on(Input::Move {
+        id: 1,
+        at: [121.0, 120.0],
+    });
+    assert_eq!(view.transform().offset, [offset[0] + 1.0, offset[1]]);
+    view.on(Input::Up(1));
+    assert!(!view.held());
+}

@@ -42,6 +42,20 @@ assert!(matches!(change, Effect::Cancel { from: 1, .. }));
 assert!(!wire.active());
 ```
 
+## Draw the link
+
+`Curve::between` bends a link so that it leaves and enters its ports at a right angle. Use `Curve::loose` while there is no target. `bounds` tells whether the link is in view.
+
+```rust
+use leno::{Side, behavior::connect::Curve};
+
+let link = Curve::between([0., 0.], Side::Right, [200., 80.], Side::Left);
+assert_eq!(link.leave[1], 0.);
+assert_eq!(link.enter[1], 80.);
+let on_screen = link.map(|[x, y]| [x * 2., y * 2.]);
+assert_eq!(on_screen.to, [400., 160.]);
+```
+
 ## API reference
 
 | API | Responsibility |

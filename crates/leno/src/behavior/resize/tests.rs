@@ -141,3 +141,54 @@ fn drop_preserves_the_shift_ratio_and_centers_the_passive_axis() {
     editor.update([6.0, 0.0], true);
     assert_eq!(editor.finish().unwrap().rect, [0.0, -1.0, 24.0, 12.0]);
 }
+
+#[test]
+fn arrow_keys_resize_a_draft_on_the_grid_until_it_is_kept_or_put_back() {
+    let mut r = track();
+    r.grid.step = 20.0;
+    assert!(!r.push([20.0, 0.0]));
+    assert!(r.begin(1, LANE, Handle::SouthEast, [0.0; 2]));
+    assert!(r.active());
+    r.push([-250.0, 0.0]);
+    assert_eq!(r.shown(&1, None), Some([0.0, 100.0, 100.0, 80.0]));
+    r.push([20.0, 0.0]);
+    r.push([0.0, 20.0]);
+    let change = r.finish().unwrap();
+    assert_eq!(change.rect, [0.0, 100.0, 120.0, 100.0]);
+    assert_eq!(change.reason, Reason::ResizeKey);
+
+    r.begin(1, LANE, Handle::SouthEast, [0.0; 2]);
+    r.push([20.0, 0.0]);
+    r.cancel();
+    assert!(r.finish().is_none());
+}
+
+#[test]
+fn a_settled_draft_shows_where_it_will_be_dropped() {
+    let mut r = track();
+    r.grid.step = 20.0;
+    r.begin(1, LANE, Handle::East, [300.0, 0.0]);
+    r.update([327.0, 0.0], false);
+    assert_eq!(r.shown(&1, None), Some([0.0, 100.0, 327.0, 80.0]));
+    r.settle();
+    let shown = r.shown(&1, None);
+    assert_eq!(shown, Some([0.0, 100.0, 320.0, 80.0]));
+    assert_eq!(r.finish().map(|change| change.rect), shown);
+}
+
+#[test]
+fn handles_surround_a_box_and_leave_its_middle_free() {
+    let small = [10.0, 20.0, 16.0, 40.0];
+    assert_eq!(Handle::SouthEast.point(small), [26.0, 60.0]);
+    assert_eq!(Handle::North.point(small), [18.0, 20.0]);
+    // Six outside, and a quarter of the width inside.
+    assert_eq!(Handle::West.area(small, 6.0), [4.0, 20.0, 10.0, 40.0]);
+    assert_eq!(Handle::NorthEast.area(small, 6.0), [22.0, 14.0, 10.0, 12.0]);
+    assert_eq!(Handle::Move.area(small, 6.0), small);
+    for handle in Handle::AROUND {
+        let [x, y, w, h] = handle.area(small, 6.0);
+        let [at_x, at_y] = handle.point(small);
+        assert!((x..=x + w).contains(&at_x) && (y..=y + h).contains(&at_y));
+        assert!(!(x < 18.0 && 18.0 < x + w && y < 40.0 && 40.0 < y + h));
+    }
+}
