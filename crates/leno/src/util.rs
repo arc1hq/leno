@@ -1,3 +1,4 @@
+pub mod date;
 pub mod fuzzy;
 pub mod gesture;
 pub mod text_match;
