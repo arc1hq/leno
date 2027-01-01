@@ -4,6 +4,7 @@
 //! Key the box around the text `{id}-box`. A [`popup`] with the [`list`] opens
 //! under it.
 
+use leno::behavior::async_options::NEAR_OPTIONS;
 use leno::behavior::chips;
 use leno::behavior::listbox::{Filtered, Pointer};
 use leno::behavior::roving::Nav;
@@ -13,6 +14,7 @@ use rune::{AutoComplete, El, HasPopup, Key as RuneKey, KeyEvent, TextEdit, Tx, T
 pub use leno::behavior::filter::{Item, Matching, Row};
 pub use leno::pattern::combobox::{Input, Key};
 
+use crate::async_options::{AsyncOptions, Link, News, Notice, RETRY};
 use crate::listbox::{self, Look, Mode, plain};
 use crate::scroll_area::ScrollArea;
 
@@ -34,6 +36,7 @@ pub struct Model {
     external: bool,
     pointer: Pointer,
     area: ScrollArea,
+    link: Link,
 }
 
 impl Model {
@@ -74,7 +77,77 @@ impl Model {
             external: false,
             pointer: Pointer::default(),
             area: ScrollArea::new(),
+            link: Link::default(),
         }
+    }
+
+    /// Load the options from `source`, which then follows the text and loads more
+    /// as the end comes near. Call this from the app's poll hook. When it returns
+    /// true, send [`Input::RowsChanged`] with rows built from the source.
+    pub fn poll<T: Send + 'static, E: Send + 'static>(
+        &mut self,
+        source: &mut AsyncOptions<T, E>,
+        tx: &mut Tx,
+    ) -> bool {
+        if !self.external {
+            self.external = true;
+            self.core = self.core.clone().matching(Matching::External);
+        }
+        let query = self.core.query();
+        let open = self.core.is_open();
+        self.link.poll(open, query, &self.area, source, tx)
+    }
+
+    /// Whether the options come from a source.
+    pub fn loads(&self) -> bool {
+        self.link.loads
+    }
+
+    /// What an open list shows besides its options.
+    pub fn notice(&self) -> Notice {
+        self.link.notice
+    }
+
+    /// What to announce with [`announcement`](crate::async_options::announcement).
+    pub fn news(&self) -> Option<(u64, News)> {
+        self.link.news
+    }
+
+    /// Draw this after the last of `count` rows, so that a source loads more once
+    /// it comes near.
+    pub fn tail(&self, id: &str, count: usize) -> Option<El> {
+        self.link
+            .loads
+            .then(|| self.link.tail(id, count, &self.area))
+    }
+
+    /// The rows with the option that loads a failed list again.
+    fn listed<'a>(&self, rows: &[Row<'a, String>]) -> Vec<Row<'a, String>> {
+        let retry = Item::new(RETRY.to_owned(), "Try again");
+        self.link.notice.rows(rows.to_vec(), retry)
+    }
+
+    fn retries(&self, input: &Input<String>) -> bool {
+        self.is_open()
+            && self.link.loads
+            && match input {
+                Input::List(listbox::Input::Press(key)) => key == RETRY,
+                Input::List(listbox::Input::Activate) | Input::Key(Key::Return) => {
+                    self.highlight().is_some_and(|key| key == RETRY)
+                }
+                Input::List(_)
+                | Input::Key(_)
+                | Input::Edit(_)
+                | Input::InputPress
+                | Input::TriggerPress
+                | Input::Rest(_)
+                | Input::Chips(_)
+                | Input::ClearPress
+                | Input::OutsidePress
+                | Input::FocusOut
+                | Input::RowsChanged
+                | Input::Value => false,
+            }
     }
 
     /// Where the list is scrolled, for its viewport and bars.
@@ -178,8 +251,9 @@ impl Model {
     }
 
     /// The rows to draw, best match first, with the headings of their groups.
+    /// A list that could not load has an option with the key [`RETRY`].
     pub fn shown<'a>(&self, rows: &[Row<'a, String>]) -> Filtered<'a, String> {
-        self.core.shown(rows)
+        self.core.shown(&self.listed(rows))
     }
 
     /// Apply an input to the field with this `id`. Returns true when the choice
@@ -197,6 +271,16 @@ impl Model {
         } else {
             input
         };
+        let input = if self.retries(&input) {
+            self.link.retry = true;
+            // The retry goes away, so the highlight waits at the last option for more.
+            match last_but_retry(rows).filter(|_| self.link.notice == Notice::FailedMore) {
+                Some(key) => Input::List(listbox::Input::Light(key)),
+                None => return false,
+            }
+        } else {
+            input
+        };
         let before = if self.free {
             vec![self.core.text().to_owned()]
         } else {
@@ -211,14 +295,21 @@ impl Model {
         } else {
             self.settled(rows).to_owned()
         };
+        let listed = self.listed(rows);
         let list = List {
-            rows,
+            rows: &listed,
             chosen: &self.chosen,
             label: &label,
         };
         for event in self.core.on(input, &list) {
             self.take(id, event, tx);
         }
+        self.link.near = self.link.loads
+            && self.highlight().is_some_and(|key| {
+                let rows = self.core.rows(&listed);
+                let at = rows.position(key);
+                at.is_some_and(|at| rows.len() - at <= NEAR_OPTIONS + 1)
+            });
         self.remember(rows);
         if self.free {
             before.first().map(String::as_str) != Some(self.core.text())
@@ -368,6 +459,14 @@ fn chip_input(arrow: &RuneKey, event: &KeyEvent) -> Option<(chips::Key, bool)> {
 fn label<'a>(key: &str, rows: &[Row<'a, String>]) -> Option<&'a str> {
     rows.iter().find_map(|row| match row {
         Row::Item(item) if item.key == key => Some(item.label),
+        Row::Item(_) | Row::Label(_) | Row::Separator => None,
+    })
+}
+
+/// The last option to highlight, apart from the one that retries.
+pub(crate) fn last_but_retry(rows: &[Row<'_, String>]) -> Option<String> {
+    rows.iter().rev().find_map(|row| match row {
+        Row::Item(item) if item.enabled && item.key != RETRY => Some(item.key.clone()),
         Row::Item(_) | Row::Label(_) | Row::Separator => None,
     })
 }

@@ -120,12 +120,8 @@ impl Options {
             Face::Option(choice) if choice.key == RETRY => {
                 let line = option_row(t, t.sizes().select_row, SPACE.stack);
                 let line = option(line, t, self.words.failed.clone(), choice.lit, true);
-                let line = line.text_color(t.muted).child(
-                    div()
-                        .flex_none()
-                        .text_color(t.ink)
-                        .child(self.words.retry.clone()),
-                );
+                let retry = div().flex_none().text_color(t.accent);
+                let line = line.child(retry.child(self.words.retry.clone()));
                 restyle(line, &self.option_style)
             }
             Face::Option(choice) => restyle(draw(choice), &self.option_style),

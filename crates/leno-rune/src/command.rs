@@ -3,6 +3,7 @@
 //! for one that opens over it.
 
 use leno::Reason;
+use leno::behavior::async_options::NEAR_OPTIONS;
 use leno::behavior::listbox::{Filtered, Pointer};
 use leno::pattern::command::{Command, Event};
 use rune::{El, Icon, Key, TextEdit, Transition, Tx, TxHandler};
@@ -10,6 +11,8 @@ use rune::{El, Icon, Key, TextEdit, Transition, Tx, TxHandler};
 pub use leno::behavior::filter::{Matching, Row};
 pub use leno::pattern::command::Input;
 
+use crate::async_options::{AsyncOptions, Link, News, Notice, RETRY};
+use crate::combobox::last_but_retry;
 use crate::listbox::{self, Look, plain};
 use crate::popup::Popup;
 use crate::scroll_area::ScrollArea;
@@ -101,6 +104,7 @@ pub struct Model {
     edit: TextEdit,
     pointer: Pointer,
     area: ScrollArea,
+    link: Link,
 }
 
 impl Default for Model {
@@ -116,7 +120,77 @@ impl Model {
             edit: TextEdit::new(""),
             pointer: Pointer::default(),
             area: ScrollArea::new(),
+            link: Link::default(),
         }
+    }
+
+    /// Load the commands from `source`, which then follows the text and loads
+    /// more as the end comes near. Call this from the app's poll hook. When it
+    /// returns true, send [`Input::RowsChanged`] with items built from the source.
+    /// A [`Palette`] has its own.
+    pub fn poll<T: Send + 'static, E: Send + 'static>(
+        &mut self,
+        source: &mut AsyncOptions<T, E>,
+        tx: &mut Tx,
+    ) -> bool {
+        self.advance(true, source, tx)
+    }
+
+    fn advance<T: Send + 'static, E: Send + 'static>(
+        &mut self,
+        open: bool,
+        source: &mut AsyncOptions<T, E>,
+        tx: &mut Tx,
+    ) -> bool {
+        if !self.link.loads {
+            self.core = self.core.clone().matching(Matching::External);
+        }
+        let query = self.core.text();
+        self.link.poll(open, query, &self.area, source, tx)
+    }
+
+    /// Whether the commands come from a source.
+    pub fn loads(&self) -> bool {
+        self.link.loads
+    }
+
+    /// What the list shows besides its commands.
+    pub fn notice(&self) -> Notice {
+        self.link.notice
+    }
+
+    /// What to announce with [`announcement`](crate::async_options::announcement).
+    pub fn news(&self) -> Option<(u64, News)> {
+        self.link.news
+    }
+
+    /// Draw this after the last of `count` rows, so that a source loads more once
+    /// it comes near.
+    pub fn tail(&self, id: &str, count: usize) -> Option<El> {
+        self.link
+            .loads
+            .then(|| self.link.tail(id, count, &self.area))
+    }
+
+    /// The rows with the command that loads a failed list again.
+    fn rows<'a>(&self, items: &[Item<'a>]) -> Vec<Row<'a, String>> {
+        let retry = listbox::Item::new(RETRY.to_owned(), "Try again");
+        self.link.notice.rows(rows(items), retry)
+    }
+
+    fn retries(&self, input: &Input<String>, rows: &[Row<'_, String>]) -> bool {
+        self.link.loads
+            && match input {
+                Input::Press(key) => key == RETRY,
+                Input::Return => self.core.highlight(rows).is_some_and(|key| key == RETRY),
+                Input::Edit(_)
+                | Input::Nav(_)
+                | Input::Point(_)
+                | Input::Escape
+                | Input::Back
+                | Input::RowsChanged
+                | Input::Reset => false,
+            }
     }
 
     /// Where the list is scrolled, for its viewport and bars.
@@ -137,7 +211,7 @@ impl Model {
     }
 
     pub fn highlight(&self, items: &[Item<'_>]) -> Option<String> {
-        self.core.highlight(&rows(items))
+        self.core.highlight(&self.rows(items))
     }
 
     /// The lit command among rows from [`Model::shown`], without matching again.
@@ -145,9 +219,10 @@ impl Model {
         self.core.highlight_in(shown)
     }
 
-    /// The matching rows, best first, with the headings of their groups.
+    /// The matching rows, best first, with the headings of their groups. A list
+    /// that could not load has a row with the key [`RETRY`].
     pub fn shown<'a>(&self, items: &[Item<'a>]) -> Filtered<'a, String> {
-        self.core.shown(&rows(items))
+        self.core.shown(&self.rows(items))
     }
 
     /// Apply an input to the field with this `id`. Returns the command to run.
@@ -162,7 +237,15 @@ impl Model {
         tx: &mut Tx,
     ) -> Option<String> {
         let mut run = None;
-        for event in self.core.on(input, &rows(items)) {
+        let rows = self.rows(items);
+        let input = if self.retries(&input, &rows) {
+            self.link.retry = true;
+            // The retry goes away, so the highlight waits at the last command for more.
+            Input::Point(last_but_retry(&rows)?)
+        } else {
+            input
+        };
+        for event in self.core.on(input, &rows) {
             match event {
                 Event::Run(key) => run = Some(key),
                 Event::Show(target) => listbox::reveal_headed(id, &target, tx),
@@ -172,6 +255,12 @@ impl Model {
                 }
                 Event::Back | Event::Close => {}
             }
+        }
+        if self.link.loads {
+            let rows = self.core.shown(&rows).collection();
+            let at = self.core.highlight(&self.rows(items));
+            let at = at.and_then(|key| rows.position(&key));
+            self.link.near = at.is_some_and(|at| rows.len() - at <= NEAR_OPTIONS + 1);
         }
         run
     }
@@ -221,6 +310,15 @@ impl Palette {
         } else {
             self.open(tx);
         }
+    }
+
+    /// Load the commands from `source` while the dialog is open. See [`Model::poll`].
+    pub fn poll<T: Send + 'static, E: Send + 'static>(
+        &mut self,
+        source: &mut AsyncOptions<T, E>,
+        tx: &mut Tx,
+    ) -> bool {
+        self.model.advance(self.popup.is_open(), source, tx)
     }
 
     pub fn model(&self) -> &Model {

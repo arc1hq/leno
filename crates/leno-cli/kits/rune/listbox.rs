@@ -2,7 +2,7 @@
 
 //! A list of options that stays in the page.
 
-use super::options::{Options, frame, option};
+use super::options::{Loads, Options, frame, option};
 use super::style::{Part, Theme, disable_if, restyle};
 use super::theme::{Density, FOCUS};
 use leno_rune::listbox::{self, Look};
@@ -102,6 +102,7 @@ impl<'a> Listbox<'a> {
             (self.key, &theme),
             model.area(),
             rows,
+            Loads::default(),
             |item| {
                 let active = model.highlight() == Some(&item.key);
                 option(&theme, item, active, model.is_chosen(&item.key))

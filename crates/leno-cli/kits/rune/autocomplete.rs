@@ -5,7 +5,7 @@
 use super::combobox::Combobox;
 use super::field::field_options;
 use super::style::{Part, Theme};
-use leno_rune::combobox;
+use leno_rune::{async_options::AsyncOptions, combobox};
 use rune::{El, TextEdit, Tx};
 
 pub use leno_rune::combobox::{Input, Item, Matching, Row};
@@ -58,6 +58,17 @@ impl Model {
         self.0.close(rows, tx);
     }
 
+    /// Load the suggestions from `source`, which then follows the text and loads
+    /// more as the end comes near. Call this from the app's poll hook. When it
+    /// returns true, send [`Input::RowsChanged`] with rows built from the source.
+    pub fn poll<T: Send + 'static, E: Send + 'static>(
+        &mut self,
+        source: &mut AsyncOptions<T, E>,
+        tx: &mut Tx,
+    ) -> bool {
+        self.0.poll(source, tx)
+    }
+
     /// Apply an input to the field with this `id`. Returns true when the text changed.
     pub fn on(
         &mut self,
@@ -100,6 +111,24 @@ impl<'a> Autocomplete<'a> {
     /// Show this text when nothing matches. By default the list hides instead.
     pub fn empty(mut self, text: &'a str) -> Self {
         self.field = self.field.empty(text);
+        self
+    }
+
+    /// Shown and announced while suggestions take a while to load.
+    pub fn loading(mut self, text: &'a str) -> Self {
+        self.field = self.field.loading(text);
+        self
+    }
+
+    /// Shown once suggestions could not load, and the words to load them again.
+    pub fn failed(mut self, text: &'a str, retry: &'a str) -> Self {
+        self.field = self.field.failed(text, retry);
+        self
+    }
+
+    /// Announces how many suggestions there are.
+    pub fn results(mut self, text: &'a dyn Fn(usize) -> String) -> Self {
+        self.field = self.field.results(text);
         self
     }
 

@@ -6,6 +6,7 @@ pub use leno::pattern::{avatar, field, progress};
 pub use leno::{Ms, Reason, Status};
 
 pub mod alert_dialog;
+pub mod async_options;
 pub mod button;
 pub mod checkbox;
 pub mod combobox;
