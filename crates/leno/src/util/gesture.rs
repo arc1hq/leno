@@ -13,6 +13,26 @@ pub fn resist(overshoot: f32, dimension: f32, coefficient: f32) -> f32 {
     dimension / (1.0 + dimension / (coefficient * overshoot))
 }
 
+/// The travel that [`resist`] shows as `shown`, to pick something up inside the
+/// band without a jump.
+pub fn unresist(shown: f32, dimension: f32, coefficient: f32) -> f32 {
+    if shown <= 0.0 || dimension <= 0.0 || coefficient <= 0.0 {
+        return 0.0;
+    }
+    let ratio = (shown / dimension).min(0.999);
+    dimension * ratio / (coefficient * (1.0 - ratio))
+}
+
+/// How fast [`resist`] moves for each unit of travel, to hand its speed on to a
+/// spring.
+pub fn resist_slope(overshoot: f32, dimension: f32, coefficient: f32) -> f32 {
+    if overshoot <= 0.0 || dimension <= 0.0 {
+        return 1.0;
+    }
+    let base = overshoot * coefficient / dimension + 1.0;
+    coefficient / (base * base)
+}
+
 pub fn project_distance(velocity: f32, rate: f32) -> Option<f32> {
     ((0.0..1.0).contains(&rate) && velocity.is_finite()).then(|| velocity * rate / (1.0 - rate))
 }

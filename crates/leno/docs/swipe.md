@@ -53,4 +53,4 @@ assert_eq!(toast.wake_at(), None);
 | `Release::Dismissed` | Ask the owner to close the surface. Use the returned travel and speed for the exit. |
 | `Release::Back` | Return to rest. Canceling an active swipe also produces this result. |
 
-A fast flick can dismiss before the threshold. Test immediate and delayed releases. Respect reduced motion and provide a separate close button. Use `SwipeActions` for trays that leave the row visible.
+A fast flick can dismiss before the threshold. Test immediate and delayed releases. Respect reduced motion and provide a separate close button. Use `SwipeActions` for trays that leave the row visible. For a drawer that rests at several heights, use `SnapDrag`, which takes the same inputs.

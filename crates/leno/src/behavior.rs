@@ -33,6 +33,7 @@ pub mod resize;
 pub mod roving;
 pub mod search;
 pub mod selection;
+pub mod snap_points;
 pub mod spans;
 pub mod spatial;
 pub mod swipe;

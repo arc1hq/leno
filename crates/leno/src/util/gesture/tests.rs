@@ -21,3 +21,14 @@ fn sectors_resist_jitter_and_wrap_around_the_top() {
     assert!((project_distance(2.0, 0.5).unwrap() - 2.0).abs() < 1e-6);
     assert_eq!(project_distance(1.0, 1.0), None);
 }
+
+#[test]
+fn a_band_can_be_reversed_and_knows_its_slope() {
+    for travel in [1.0, 50.0, 300.0, 2000.0] {
+        let shown = resist(travel, 800.0, 0.55);
+        assert!((unresist(shown, 800.0, 0.55) / travel - 1.0).abs() < 1e-3);
+        let numeric = resist(travel + 0.5, 800.0, 0.55) - resist(travel - 0.5, 800.0, 0.55);
+        assert!((resist_slope(travel, 800.0, 0.55) - numeric).abs() < 1e-2);
+    }
+    assert!(unresist(900.0, 800.0, 0.55).is_finite());
+}
