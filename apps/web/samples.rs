@@ -90,6 +90,223 @@ pub const CITIES: [&str; 14] = [
     "Nairobi",
 ];
 
+/// What people call a score, from half a star to five.
+pub fn score_words(score: Option<f32>) -> &'static str {
+    match score {
+        None => "Not rated yet",
+        Some(score) if score <= 1. => "Poor",
+        Some(score) if score <= 2. => "Fair",
+        Some(score) if score <= 3. => "Good",
+        Some(score) if score <= 4. => "Great",
+        Some(_) => "Excellent",
+    }
+}
+pub const AVERAGE: (f32, &str) = (3.7, "3.7 from 128 reviews");
+
+/// The key, title and words of each step to set up a workspace.
+pub const SETUP: [(&str, &str, &str); 4] = [
+    ("name", "Name", "Everyone you invite sees this name."),
+    ("link", "Link", "This link was free. Nothing else to do."),
+    ("plan", "Plan", "Change the plan whenever you like."),
+    ("team", "Team", "Invite people now, or do it later."),
+];
+
+/// Where someone is in [`SETUP`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Setup {
+    at: usize,
+    /// Someone else has the link, until the person continues from that step.
+    pub taken: bool,
+    pub ready: bool,
+}
+
+impl Default for Setup {
+    fn default() -> Self {
+        Self {
+            at: 2,
+            taken: true,
+            ready: false,
+        }
+    }
+}
+
+impl Setup {
+    pub fn key(self) -> &'static str {
+        SETUP[self.at].0
+    }
+
+    pub fn text(self) -> &'static str {
+        match self.key() {
+            _ if self.ready => "Your workspace is ready.",
+            "link" if self.taken => "This link is taken. Next picks a free one.",
+            _ => SETUP[self.at].2,
+        }
+    }
+
+    pub fn is_first(self) -> bool {
+        self.at == 0
+    }
+
+    pub fn next_label(self) -> &'static str {
+        if self.ready {
+            "Start over"
+        } else if self.at + 1 == SETUP.len() {
+            "Finish"
+        } else {
+            "Next"
+        }
+    }
+
+    pub fn go(&mut self, key: &str) {
+        if let Some(to) = SETUP.iter().position(|(step, ..)| *step == key) {
+            self.taken &= self.key() != "link" || to < self.at;
+            self.ready = false;
+            self.at = to;
+        }
+    }
+
+    pub fn back(&mut self) {
+        self.go(SETUP[self.at.saturating_sub(1)].0);
+    }
+
+    /// Finishing with a taken link goes back to it.
+    pub fn next(&mut self) {
+        if self.ready {
+            *self = Self {
+                at: 0,
+                taken: false,
+                ready: false,
+            };
+        } else if let Some((key, ..)) = SETUP.get(self.at + 1) {
+            self.go(key);
+        } else if self.taken {
+            self.go("link");
+        } else {
+            self.ready = true;
+        }
+    }
+}
+
+#[test]
+fn a_taken_link_holds_up_the_end_until_it_is_replaced() {
+    let mut setup = Setup::default();
+    setup.next();
+    assert_eq!((setup.key(), setup.next_label()), ("team", "Finish"));
+    setup.next();
+    assert_eq!((setup.key(), setup.taken), ("link", true));
+    setup.back();
+    assert!(setup.taken);
+    for _ in 0..4 {
+        setup.next();
+    }
+    assert!(!setup.taken && setup.ready);
+    setup.next();
+    assert!(setup.is_first() && !setup.ready);
+}
+
+pub const PAGES: usize = 24;
+/// The page that shows first.
+pub const PAGE: usize = 6;
+
+/// The number, customer and total of each invoice on a page.
+pub fn invoices(page: usize) -> [(String, &'static str, String); 4] {
+    let before = u32::try_from(page.saturating_sub(1)).unwrap_or(0) * 4;
+    [0, 1, 2, 3].map(|row| {
+        let number = 400 - before - row;
+        let (_, customer, _) = INVOICES[(number * 3 % 5) as usize];
+        let total = amount(60 + number * 379 % 2400);
+        (format!("INV-{number}"), customer, total)
+    })
+}
+
+/// A drawing of lines through points, on a grid of 16 by 16.
+pub type Drawing = &'static [&'static [[f32; 2]]];
+/// The key, title, time, day and drawing of what happened to a parcel.
+pub const PARCEL: [(&str, &str, &str, &str, Drawing); 3] = [
+    (
+        "placed",
+        "Order placed",
+        "09:12",
+        "Monday",
+        &[
+            &[[2.5, 5.], [13.5, 5.], [12.5, 14.], [3.5, 14.], [2.5, 5.]],
+            &[
+                [5.5, 7.],
+                [5.5, 4.],
+                [7., 2.],
+                [9., 2.],
+                [10.5, 4.],
+                [10.5, 7.],
+            ],
+        ],
+    ),
+    (
+        "packed",
+        "Packed",
+        "15:40",
+        "Monday",
+        &[
+            &[
+                [8., 1.5],
+                [14., 4.5],
+                [14., 11.5],
+                [8., 14.5],
+                [2., 11.5],
+                [2., 4.5],
+                [8., 1.5],
+            ],
+            &[[2., 4.5], [8., 7.5], [14., 4.5]],
+            &[[8., 7.5], [8., 14.5]],
+        ],
+    ),
+    (
+        "sent",
+        "On its way",
+        "07:05",
+        "Tuesday",
+        &[
+            &[[14.5, 1.5], [9.5, 14.5], [7., 9.], [1.5, 6.5], [14.5, 1.5]],
+            &[[7., 9.], [14.5, 1.5]],
+        ],
+    ),
+];
+pub const PARCEL_NOTE: (&str, &str) = ("packed", "One box, 2.1 kg");
+pub const HOUSE: Drawing = &[
+    &[
+        [2., 14.],
+        [2., 7.],
+        [8., 1.5],
+        [14., 7.],
+        [14., 14.],
+        [2., 14.],
+    ],
+    &[[6., 14.], [6., 9.5], [10., 9.5], [10., 14.]],
+];
+
+/// The name and `0xRRGGBB` of each accent color.
+pub const ACCENTS: [(&str, u32); 5] = [
+    ("Violet", 0x7c_3a_ed),
+    ("Blue", 0x25_63_eb),
+    ("Green", 0x15_80_3d),
+    ("Amber", 0xf5_9e_0b),
+    ("Red", 0xdc_26_26),
+];
+/// The name, hours and button of the card that takes the accent color.
+pub const BAKERY: (&str, &str, &str) = ("Harbor Bakery", "Open until 18:00", "Order");
+pub const COLOR_HINT: &str = "Type a color as #, rgb or oklch.";
+
+/// A title and a line about it.
+pub const PLAN: (&str, &str) = ("Garden plan", "Beds, paths and what to plant first");
+pub const PLAN_HINT: &str = "Double-click a text, or press Enter on it.";
+
+/// The title may not be empty.
+pub fn check_title(title: bool, text: &str) -> Result<(), &'static str> {
+    if title && text.trim().is_empty() {
+        return Err("Enter a title");
+    }
+    Ok(())
+}
+
 pub fn storage_text(value: f64) -> String {
     format!("{value:.0} of 512 GB")
 }

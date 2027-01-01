@@ -138,12 +138,9 @@ export function Controls({ slug, choices, choose, dark }: ControlsProps) {
           </Select>
         </div>
       )}
-      {slug === "tabs" && (
-        <>
-          {segments("orientation", ["horizontal", "vertical"], "tabs-orientation")}
-          {segments("tabs", ["pill", "line"], "tabs-variant", "variant")}
-        </>
-      )}
+      {(slug === "tabs" || slug === "stepper") &&
+        segments("orientation", ["horizontal", "vertical"], slug + "-orientation")}
+      {slug === "tabs" && segments("tabs", ["pill", "line"], "tabs-variant", "variant")}
       {segments("size", button ? ["default", "xs", "sm", "lg"] : ["default", "compact"])}
       {button && segments("icon", ["none", "start", "end"], "button-icon", "iconPosition")}
       {switches.map((key) => (
