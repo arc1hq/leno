@@ -174,6 +174,11 @@ impl<'a> Carousel<'a> {
         };
         let dots = self.dots.then(|| {
             let root = flow().key(format!("{}-dots", model.key())).label("Slides");
+            let root = match self.options.orientation {
+                Orientation::Vertical => root,
+                // Many dots take more lines in a narrow carousel.
+                Orientation::Horizontal => root.shrink().min_w(0.0).flex_wrap().center(),
+            };
             shown.dots(root, |on| {
                 let color = if on { t.ink } else { t.choice_edge };
                 let dot = el().size(m.dot, m.dot).radius(m.dot / 2.0).fill(color);
@@ -201,6 +206,10 @@ impl<'a> Carousel<'a> {
             shown.play(button)
         });
         let parts: Vec<El> = dots.into_iter().chain(play).collect();
-        (!parts.is_empty()).then(|| flow().gap(SPACE.inline).children(parts))
+        let root = match self.options.orientation {
+            Orientation::Vertical => flow(),
+            Orientation::Horizontal => flow().w_full().center(),
+        };
+        (!parts.is_empty()).then(|| root.gap(SPACE.inline).children(parts))
     }
 }
