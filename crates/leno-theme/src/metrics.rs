@@ -359,6 +359,17 @@ pub struct Carousel {
     pub hit: f32,
 }
 
+/// A box for messages. Its parts sit `inset` from the edge and `gap` from each other.
+/// `file` is the width of an attached file. The text grows to `rows` lines before it
+/// scrolls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Composer {
+    pub inset: f32,
+    pub gap: f32,
+    pub file: f32,
+    pub rows: u16,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -397,6 +408,7 @@ pub struct Metrics {
     pub color_picker: ColorPicker,
     pub canvas: Canvas,
     pub carousel: Carousel,
+    pub composer: Composer,
 }
 
 const REGULAR: Size = Size {
@@ -733,6 +745,12 @@ pub const METRICS: Metrics = Metrics {
         settle: 0.4,
         dot: 6.0,
         hit: 16.0,
+    },
+    composer: Composer {
+        inset: 8.0,
+        gap: 8.0,
+        file: 216.0,
+        rows: 8,
     },
 };
 

@@ -5,6 +5,7 @@
 //! | --- | --- |
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [trigger_menu], [tree] |
 //! | Coordinate form state | [checkbox], [field], [files], [number], [otp], [rating], [slider] |
+//! | Write and send a message | [composer] |
 //! | Pick or type a date | [calendar], [date_field] |
 //! | Move through pages, steps or slides | [pagination], [stepper], [carousel] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
@@ -48,6 +49,7 @@ pub mod carousel;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
+pub mod composer;
 pub mod date_field;
 pub mod dialog;
 pub mod field;

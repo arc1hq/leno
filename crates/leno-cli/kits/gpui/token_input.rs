@@ -15,7 +15,7 @@ use super::{
     textarea::Textarea,
 };
 
-type Icon = Rc<dyn Fn(&Token) -> Option<AnyElement>>;
+pub(crate) type Icon = Rc<dyn Fn(&Token) -> Option<AnyElement>>;
 
 /// Create its editor with [`Editor::new`] for one line or [`Editor::multiline`] for
 /// several, and keep it in the view. Read the text and tokens from
@@ -99,7 +99,7 @@ impl TokenInput {
 }
 
 /// The chip of a combobox, a little lower so that lines of chips stay apart.
-fn face(t: &Theme, icon: Option<Icon>) -> impl Fn(&Token) -> TokenFace + 'static {
+pub(crate) fn face(t: &Theme, icon: Option<Icon>) -> impl Fn(&Token) -> TokenFace + 'static {
     let chip = t.metrics.chip;
     let height = chip.height.min(t.sizes().field.line_height - 2.);
     let (ink, fill, radius) = (t.ink, t.chip, t.radii.sm);

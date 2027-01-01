@@ -10,8 +10,9 @@ use super::icons;
 use super::progress::Progress;
 use super::style::{Part, Theme, label, restyle};
 use super::theme::{FOCUS, SPACE, TYPE, inner_radius};
+use leno_rune::composer;
 use leno_rune::file_input::{Options, Shown};
-use rune::{Align, El, Icon, LiveRegion, Tx, col, icon, row};
+use rune::{Align, Color, El, Icon, LiveRegion, Pixels, SurfaceFit, Tx, col, icon, row};
 use std::rc::Rc;
 
 pub use leno_rune::file_input::{
@@ -21,7 +22,7 @@ pub use leno_rune::file_input::{
 /// The dash of the drop area's edge and the space after it.
 const DASH: [f32; 2] = [4.0, 3.0];
 
-type Send<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
+pub(crate) type Send<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
 
 #[derive(Clone, Debug)]
 enum Upload {
@@ -37,6 +38,7 @@ pub struct FileItem {
     key: String,
     name: String,
     size: Option<u64>,
+    preview: Option<Pixels>,
     upload: Upload,
 }
 
@@ -47,6 +49,7 @@ impl FileItem {
             key: key.into(),
             name: name.into(),
             size: None,
+            preview: None,
             upload: Upload::Done,
         }
     }
@@ -54,6 +57,12 @@ impl FileItem {
     /// Show the size, in bytes.
     pub fn size(mut self, bytes: u64) -> Self {
         self.size = Some(bytes);
+        self
+    }
+
+    /// Show a picture in place of the symbol.
+    pub fn preview(mut self, image: &Pixels) -> Self {
+        self.preview = Some(image.clone());
         self
     }
 
@@ -86,17 +95,74 @@ impl FileItem {
     }
 }
 
+/// The files that a field shows, and what their buttons do.
+pub(crate) struct Files<'a, S> {
+    pub items: Vec<FileItem>,
+    pub style: Option<Part<'a>>,
+    pub remove: Option<Send<S>>,
+    pub retry: Option<Send<S>>,
+}
+
+impl<S> Default for Files<'_, S> {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            style: None,
+            remove: None,
+            retry: None,
+        }
+    }
+}
+
+/// Builder options of a field with [`Files`].
+macro_rules! file_options {
+    () => {
+        /// Show a button that removes a file, by its key.
+        pub fn on_remove(mut self, send: impl Fn(&mut S, &str, &mut rune::Tx) + 'static) -> Self {
+            self.files.remove = Some(std::rc::Rc::new(send));
+            self
+        }
+
+        /// Show a button on failed files that uploads them again, by their key.
+        pub fn on_retry(mut self, send: impl Fn(&mut S, &str, &mut rune::Tx) + 'static) -> Self {
+            self.files.retry = Some(std::rc::Rc::new(send));
+            self
+        }
+
+        /// Restyle every file.
+        pub fn style_file(mut self, style: super::style::Part<'a>) -> Self {
+            self.files.style = Some(style);
+            self
+        }
+    };
+}
+pub(crate) use file_options;
+
+/// What to say while files are over a field.
+pub(crate) fn verdict(rules: &Rules, over: Fit) -> String {
+    match over {
+        Fit::All => "Drop to add".into(),
+        Fit::Some => "Some of these files can’t be added".into(),
+        Fit::None(reason) => rules.explain(reason),
+    }
+}
+
+/// The edge, the tint and the ink of a field while files are over it.
+pub(crate) fn verdict_colors(t: &Theme, over: Fit) -> (Color, Color, Color) {
+    match over {
+        Fit::All | Fit::Some => (t.focus, t.item_highlight, t.ink),
+        Fit::None(_) => (t.field_error, t.error_soft, t.error),
+    }
+}
+
 /// A labelled drop area with the chosen files below it.
 #[must_use]
 pub struct FileInput<'a, S> {
     field: Field<'a>,
     box_style: Option<Part<'a>>,
-    file_style: Option<Part<'a>>,
     rules: Rules,
-    files: Vec<FileItem>,
+    files: Files<'a, S>,
     prompt: Option<String>,
-    remove: Option<Send<S>>,
-    retry: Option<Send<S>>,
 }
 
 impl<'a, S: 'static> FileInput<'a, S> {
@@ -105,16 +171,14 @@ impl<'a, S: 'static> FileInput<'a, S> {
         Self {
             field: Field::new("", name),
             box_style: None,
-            file_style: None,
             rules: Rules::new(),
-            files: Vec::new(),
+            files: Files::default(),
             prompt: None,
-            remove: None,
-            retry: None,
         }
     }
 
     field_options!();
+    file_options!();
 
     /// Which files to take. The default is one file of any type and size.
     pub fn rules(mut self, rules: Rules) -> Self {
@@ -124,7 +188,7 @@ impl<'a, S: 'static> FileInput<'a, S> {
 
     /// The files the app holds, in order.
     pub fn files(mut self, files: impl IntoIterator<Item = FileItem>) -> Self {
-        self.files = files.into_iter().collect();
+        self.files.items = files.into_iter().collect();
         self
     }
 
@@ -134,27 +198,9 @@ impl<'a, S: 'static> FileInput<'a, S> {
         self
     }
 
-    /// Show a button that removes a file, by its key.
-    pub fn on_remove(mut self, send: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
-        self.remove = Some(Rc::new(send));
-        self
-    }
-
-    /// Show a button on failed files that uploads them again, by their key.
-    pub fn on_retry(mut self, send: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Self {
-        self.retry = Some(Rc::new(send));
-        self
-    }
-
     /// Restyle the drop area.
     pub fn style_box(mut self, style: Part<'a>) -> Self {
         self.box_style = Some(style);
-        self
-    }
-
-    /// Restyle every file's row.
-    pub fn style_file(mut self, style: Part<'a>) -> Self {
-        self.file_style = Some(style);
         self
     }
 
@@ -169,17 +215,22 @@ impl<'a, S: 'static> FileInput<'a, S> {
         let t = self.field.resolve(&theme);
         // The label focuses the button, and the button has the description.
         self.field.key = model.choose_key();
-        let keys: Vec<String> = self.files.iter().map(|file| file.key.clone()).collect();
+        let keys: Vec<String> = self
+            .files
+            .items
+            .iter()
+            .map(|file| file.key.clone())
+            .collect();
         let options = Options {
             rules: self.rules.clone(),
             files: &keys,
             disabled: self.field.disabled,
+            home: None,
         };
         let shown = model.bind(options, on_choose);
-        let list = (!self.files.is_empty()).then(|| {
-            let rows = self.files.iter().map(|file| self.row(&t, file, &shown));
+        let list = (!self.files.items.is_empty()).then(|| {
             let list = col().label("Files").w_full().gap(SPACE.stack);
-            shown.list(list.children(rows))
+            shown.list(list.children(self.files.rows(&t, &shown)))
         });
         let control = col()
             .w_full()
@@ -192,12 +243,7 @@ impl<'a, S: 'static> FileInput<'a, S> {
     }
 
     fn prompt_text(&self, over: Option<Fit>) -> String {
-        match over {
-            Some(Fit::All) => "Drop to add".into(),
-            Some(Fit::Some) => "Some of these files can’t be added".into(),
-            Some(Fit::None(reason)) => self.rules.explain(reason),
-            None => self.idle_prompt(),
-        }
+        over.map_or_else(|| self.idle_prompt(), |over| verdict(&self.rules, over))
     }
 
     fn idle_prompt(&self) -> String {
@@ -212,8 +258,7 @@ impl<'a, S: 'static> FileInput<'a, S> {
     fn area(&self, t: &Theme, model: &Model, shown: &Shown<S>) -> El {
         let (over, m) = (model.dragged(), t.sizes().file_input);
         let (edge, tint, ink) = match over {
-            Some(Fit::All | Fit::Some) => (t.focus, t.item_highlight, t.ink),
-            Some(Fit::None(_)) => (t.field_error, t.error_soft, t.error),
+            Some(over) => verdict_colors(t, over),
             None if self.field.invalid() => (t.field_error, t.transparent, t.ink),
             None => (t.border, t.transparent, t.ink),
         };
@@ -258,6 +303,24 @@ impl<'a, S: 'static> FileInput<'a, S> {
         let choose = shown.choose(self.field.describe(choose));
         shown.area(restyle(area, self.box_style)).child(choose)
     }
+}
+
+impl<S: 'static> Files<'_, S> {
+    /// The key and the upload of each file.
+    pub fn uploads(&self) -> Vec<(String, composer::Upload)> {
+        let upload = |file: &FileItem| match file.upload {
+            Upload::Done => composer::Upload::Done,
+            Upload::Runs(_) => composer::Upload::Running,
+            Upload::Failed(_) => composer::Upload::Failed,
+        };
+        let files = self.items.iter();
+        files.map(|file| (file.key.clone(), upload(file))).collect()
+    }
+
+    pub fn rows(&self, t: &Theme, shown: &Shown<S>) -> Vec<El> {
+        let files = self.items.iter();
+        files.map(|file| self.row(t, file, shown)).collect()
+    }
 
     fn row(&self, t: &Theme, file: &FileItem, shown: &Shown<S>) -> El {
         let m = t.sizes().file_input;
@@ -285,10 +348,10 @@ impl<'a, S: 'static> FileInput<'a, S> {
             row.description(detail.as_str())
         };
         let row = row
-            .child(media(t, failed))
+            .child(media(t, file))
             .child(words(t, file, &detail))
             .children(self.actions(t, file, shown));
-        let row = restyle(row, self.file_style);
+        let row = restyle(row, self.style);
         match self.remove.clone() {
             Some(remove) => {
                 let key = file.key.clone();
@@ -344,21 +407,23 @@ fn words(t: &Theme, file: &FileItem, detail: &str) -> El {
     }
 }
 
-fn media(t: &Theme, failed: bool) -> El {
+fn media(t: &Theme, file: &FileItem) -> El {
     let m = t.sizes().file_input;
-    let (fill, ink) = if failed {
+    let (back, ink) = if file.is_failed() {
         (t.error_soft, t.error)
     } else {
         (t.hover, t.muted)
     };
-    row()
+    let tile = row()
         .size(m.media, m.media)
         .center()
-        .radius(inner_radius(t.radii.xl, m.inset))
-        .fill(fill)
-        .child(
-            icon(&icons::FILE, t.control().icon)
-                .color(ink)
-                .a11y_hidden(),
-        )
+        .radius(inner_radius(t.radii.xl, m.inset));
+    if let Some(image) = &file.preview {
+        return tile.pixels_fit(image, SurfaceFit::Fill).a11y_hidden();
+    }
+    tile.fill(back).child(
+        icon(&icons::FILE, t.control().icon)
+            .color(ink)
+            .a11y_hidden(),
+    )
 }

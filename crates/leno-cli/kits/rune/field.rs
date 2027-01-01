@@ -182,7 +182,7 @@ impl<'a> Field<'a> {
             )
     }
 
-    fn message_line(&self, theme: &Theme) -> Option<El> {
+    pub(crate) fn message_line(&self, theme: &Theme) -> Option<El> {
         let (key, text) = self.message()?;
         let color = if self.invalid() {
             theme.error

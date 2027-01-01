@@ -410,6 +410,38 @@ pub(crate) const ARROW_CLOCKWISE: Icon = Icon {
     ],
 };
 
+pub(crate) const PAPERCLIP: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((160., 80.)),
+        Step::Line((76.69, 164.69)),
+        Step::Arc(16., false, (99.32, 187.31)),
+        Step::Line((198.63, 86.63)),
+        Step::Arc(32., false, (153.37, 41.37)),
+        Step::Line((54.06, 142.06)),
+        Step::Arc(48., false, (121.94, 209.94)),
+        Step::Line((204., 128.)),
+    ],
+};
+
+/// The outer edge of a square. Draw it with [`Icon::solid`].
+pub(crate) const STOP_FILL: Icon = Icon {
+    circle: None,
+    lines: &[],
+    curves: &[
+        Step::From((216., 56.)),
+        Step::Line((216., 200.)),
+        Step::Arc(16., true, (200., 216.)),
+        Step::Line((56., 216.)),
+        Step::Arc(16., true, (40., 200.)),
+        Step::Line((40., 56.)),
+        Step::Arc(16., true, (56., 40.)),
+        Step::Line((200., 40.)),
+        Step::Arc(16., true, (216., 56.)),
+    ],
+};
+
 pub(crate) const PLAY: Icon = Icon {
     circle: None,
     lines: &[],

@@ -14,6 +14,7 @@ pub mod carousel;
 pub mod choices;
 pub mod combobox;
 pub mod command;
+pub mod composer;
 pub mod connect;
 pub mod date_field;
 pub mod disclosure;

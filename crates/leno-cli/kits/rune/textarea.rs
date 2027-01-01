@@ -12,6 +12,16 @@ use leno_rune::{
 };
 use rune::{El, ScrollSpec, TextEdit, Tx, col, text_input};
 
+/// Text that wraps, before it is bound.
+pub(crate) fn text(t: &Theme, model: &TextEdit, hint: String) -> El {
+    text_input(model, text_style(t.sizes().field))
+        .color(t.ink)
+        .placeholder(hint, t.muted)
+        .w_full()
+        .wrap_anywhere()
+        .reveal_caret_on_focus(true)
+}
+
 /// Multi-line editor with a clickable label and a fixed height.
 #[must_use]
 pub struct Textarea<'a> {
@@ -133,15 +143,10 @@ impl<'a> Textarea<'a> {
         let font = theme.sizes().field;
         let height = theme.textarea_height(self.rows);
         let inset = (control.height - font.line_height) / 2.0;
-        let editor = text_input(model, text_style(font))
-            .color(theme.ink)
-            .placeholder(self.placeholder, theme.muted)
-            .w_full()
+        let editor = text(&theme, model, self.placeholder)
             .min_h(height)
             .px(control.padding)
             .py(inset)
-            .wrap_anywhere()
-            .reveal_caret_on_focus(true)
             .disabled(self.field.disabled);
         let (key, target) = self.field.label();
         let editor = Label { key: &key, target }.control(self.field.describe(editor));

@@ -6,12 +6,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, Hsla, Role, SharedString, Stateful, StyleRefinement, Window, div, prelude::*, px,
+    App, Div, Hsla, ImageSource, ObjectFit, Role, SharedString, Stateful, StyleRefinement, Window,
+    div, img, prelude::*, px,
 };
 pub use leno_gpui::file_input::{
     Chosen, FileInput as Model, Fit, Picked, Reason, Refused, Rules, Source, format_size,
 };
 use leno_gpui::{
+    composer,
     file_input::{Options, Shown},
     input::describe,
 };
@@ -36,12 +38,13 @@ enum Upload {
 }
 
 /// A file in the list below the drop area.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 #[must_use]
 pub struct FileItem {
     key: SharedString,
     name: SharedString,
     size: Option<u64>,
+    preview: Option<ImageSource>,
     upload: Upload,
 }
 
@@ -52,6 +55,7 @@ impl FileItem {
             key: key.into(),
             name: name.into(),
             size: None,
+            preview: None,
             upload: Upload::Done,
         }
     }
@@ -59,6 +63,12 @@ impl FileItem {
     /// Show the size, in bytes.
     pub fn size(mut self, bytes: u64) -> Self {
         self.size = Some(bytes);
+        self
+    }
+
+    /// Show a picture in place of the symbol, such as the path of an image.
+    pub fn preview(mut self, image: impl Into<ImageSource>) -> Self {
+        self.preview = Some(image.into());
         self
     }
 
@@ -75,6 +85,10 @@ impl FileItem {
         self
     }
 
+    fn is_failed(&self) -> bool {
+        matches!(self.upload, Upload::Failed(_))
+    }
+
     fn detail(&self) -> String {
         let size = self.size.map(format_size);
         let words = match &self.upload {
@@ -87,17 +101,57 @@ impl FileItem {
     }
 }
 
+/// The files that a field shows, and what their buttons do.
+#[derive(Default)]
+pub(crate) struct Files {
+    pub items: Vec<FileItem>,
+    pub style: StyleRefinement,
+    pub remove: Option<Send>,
+    pub retry: Option<Send>,
+    pub disabled: bool,
+}
+
+/// Builder options of a field with [`Files`].
+macro_rules! file_options {
+    () => {
+        /// Show a button that removes a file, by its key.
+        pub fn on_remove(
+            mut self,
+            send: impl Fn(&str, &mut gpui::Window, &mut gpui::App) + 'static,
+        ) -> Self {
+            self.files.remove = Some(std::rc::Rc::new(send));
+            self
+        }
+
+        /// Show a button on failed files that uploads them again, by their key.
+        pub fn on_retry(
+            mut self,
+            send: impl Fn(&str, &mut gpui::Window, &mut gpui::App) + 'static,
+        ) -> Self {
+            self.files.retry = Some(std::rc::Rc::new(send));
+            self
+        }
+
+        /// Restyle every file.
+        pub fn style_file(
+            mut self,
+            style: impl FnOnce(gpui::StyleRefinement) -> gpui::StyleRefinement,
+        ) -> Self {
+            self.files.style = style(self.files.style);
+            self
+        }
+    };
+}
+pub(crate) use file_options;
+
 /// A labelled drop area with the chosen files below it.
 #[must_use]
 pub struct FileInput {
     field: Field,
     box_style: StyleRefinement,
-    file_style: StyleRefinement,
     rules: Rules,
-    files: Vec<FileItem>,
+    files: Files,
     prompt: Option<SharedString>,
-    remove: Option<Send>,
-    retry: Option<Send>,
 }
 
 impl FileInput {
@@ -105,16 +159,14 @@ impl FileInput {
         Self {
             field: Field::new(key, name),
             box_style: StyleRefinement::default(),
-            file_style: StyleRefinement::default(),
             rules: Rules::new(),
-            files: Vec::new(),
+            files: Files::default(),
             prompt: None,
-            remove: None,
-            retry: None,
         }
     }
 
     field_options!();
+    file_options!();
 
     /// Which files to take. The default is one file of any type and size.
     pub fn rules(mut self, rules: Rules) -> Self {
@@ -124,7 +176,7 @@ impl FileInput {
 
     /// The files the app holds, in order.
     pub fn files(mut self, files: impl IntoIterator<Item = FileItem>) -> Self {
-        self.files = files.into_iter().collect();
+        self.files.items = files.into_iter().collect();
         self
     }
 
@@ -134,28 +186,10 @@ impl FileInput {
         self
     }
 
-    /// Show a button that removes a file, by its key.
-    pub fn on_remove(mut self, send: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
-        self.remove = Some(Rc::new(send));
-        self
-    }
-
-    /// Show a button on failed files that uploads them again, by their key.
-    pub fn on_retry(mut self, send: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
-        self.retry = Some(Rc::new(send));
-        self
-    }
-
-    /// Restyle every file's row.
-    pub fn style_file(mut self, style: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
-        self.file_style = style(self.file_style);
-        self
-    }
-
     /// `on_choose` gets the files that fit the rules, and the ones that do not with the
     /// reason. Pass the reason to [`FileInput::error`].
     pub fn build(
-        self,
+        mut self,
         theme: Theme,
         model: &Model,
         on_choose: impl Fn(&Chosen, &mut Window, &mut App) + 'static,
@@ -163,23 +197,26 @@ impl FileInput {
         cx: &mut App,
     ) -> Div {
         let t = theme.with_density(self.field.density.unwrap_or(theme.density));
-        let keys: Vec<SharedString> = self.files.iter().map(|file| file.key.clone()).collect();
+        self.files.disabled = self.field.disabled;
+        let keys: Vec<_> = self
+            .files
+            .items
+            .iter()
+            .map(|file| file.key.clone())
+            .collect();
         let options = Options {
             rules: self.rules.clone(),
             files: &keys,
             disabled: self.field.disabled,
+            home: None,
         };
         let shown = model.bind(options, on_choose, window, cx);
         let area = self.area(&t, model.dragged(), &shown);
-        let id = format!("{}-files", self.field.key);
-        let list = (!self.files.is_empty()).then(|| {
-            let rows: Vec<_> = self
-                .files
-                .iter()
-                .map(|file| self.row(&t, file, &shown, window, cx))
-                .collect();
-            let list = div().id(id).aria_label("Files").flex().flex_col();
-            shown.list(list.gap(px(SPACE.stack)).children(rows))
+        let list = (!self.files.items.is_empty()).then(|| {
+            let key = &self.field.key;
+            let rows = self.files.rows(&t, key, &shown, window, cx);
+            let list = list(key).flex().flex_col().gap(px(SPACE.stack));
+            shown.list(list).children(rows)
         });
         let root = div()
             .debug_selector(|| self.field.key.to_string())
@@ -201,12 +238,7 @@ impl FileInput {
     }
 
     fn prompt_text(&self, over: Option<Fit>) -> SharedString {
-        match over {
-            Some(Fit::All) => "Drop to add".into(),
-            Some(Fit::Some) => "Some of these files can’t be added".into(),
-            Some(Fit::None(reason)) => self.rules.explain(reason).into(),
-            None => self.idle_prompt(),
-        }
+        over.map_or_else(|| self.idle_prompt(), |over| verdict(&self.rules, over))
     }
 
     fn idle_prompt(&self) -> SharedString {
@@ -222,8 +254,7 @@ impl FileInput {
         let (field, m) = (&self.field, t.sizes().file_input);
         let refused = matches!(over, Some(Fit::None(_)));
         let (edge, fill, ink) = match over {
-            Some(Fit::All | Fit::Some) => (t.focus, t.item_highlight, t.ink),
-            Some(Fit::None(_)) => (t.field_error, t.error_soft, t.error),
+            Some(over) => verdict_colors(t, over),
             None if field.error.is_empty() => (t.border, t.transparent, t.ink),
             None => (t.field_error, t.transparent, t.ink),
         };
@@ -275,30 +306,83 @@ impl FileInput {
             .area(restyle(area, &self.box_style))
             .child(shown.choose(choose))
     }
+}
+
+/// Whether the files being dragged would be taken, in words.
+pub(crate) fn verdict(rules: &Rules, over: Fit) -> SharedString {
+    match over {
+        Fit::All => "Drop to add".into(),
+        Fit::Some => "Some of these files can’t be added".into(),
+        Fit::None(reason) => rules.explain(reason).into(),
+    }
+}
+
+/// The edge, the tint and the text over which files are dragged.
+pub(crate) fn verdict_colors(t: &Theme, over: Fit) -> (Hsla, Hsla, Hsla) {
+    match over {
+        Fit::All | Fit::Some => (t.focus, t.item_highlight, t.ink),
+        Fit::None(_) => (t.field_error, t.error_soft, t.error),
+    }
+}
+
+/// The element around the files of the field with this key.
+pub(crate) fn list(key: &SharedString) -> Stateful<Div> {
+    div().id(format!("{key}-files")).aria_label("Files")
+}
+
+impl Files {
+    /// The key and the upload of each file.
+    pub fn uploads(&self) -> Vec<(SharedString, composer::Upload)> {
+        let upload = |file: &FileItem| match file.upload {
+            Upload::Done => composer::Upload::Done,
+            Upload::Runs(_) => composer::Upload::Running,
+            Upload::Failed(_) => composer::Upload::Failed,
+        };
+        let files = self.items.iter();
+        files.map(|file| (file.key.clone(), upload(file))).collect()
+    }
+
+    /// The files of the field with this key.
+    pub fn rows(
+        &self,
+        t: &Theme,
+        key: &SharedString,
+        shown: &Shown,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<Stateful<Div>> {
+        let files = self.items.iter();
+        files
+            .map(|file| {
+                let id = SharedString::from(format!("{key}-file-{}", file.key));
+                self.row(t, file, &id, shown, window, cx)
+            })
+            .collect()
+    }
 
     fn row(
         &self,
         t: &Theme,
         file: &FileItem,
+        id: &SharedString,
         shown: &Shown,
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
         let m = t.sizes().file_input;
-        let failed = matches!(file.upload, Upload::Failed(_));
+        let failed = file.is_failed();
         let detail = SharedString::from(file.detail());
         let (edge, tint) = if failed {
             (t.error_edge, t.error_soft)
         } else {
             (t.border, t.transparent)
         };
-        let edge = if self.field.disabled {
+        let edge = if self.disabled {
             edge.opacity(DISABLED)
         } else {
             edge
         };
-        let dim = |part: Div| part.when(self.field.disabled, |el| el.opacity(DISABLED));
-        let id = SharedString::from(format!("{}-file-{}", self.field.key, file.key));
+        let dim = |part: Div| part.when(self.disabled, |el| el.opacity(DISABLED));
         let row = div()
             .debug_selector(|| id.to_string())
             .id(id.clone())
@@ -315,10 +399,10 @@ impl FileInput {
             .border_1()
             .border_color(edge)
             .bg(overlay(t.field, tint))
-            .child(dim(media(t, failed)))
-            .child(dim(Self::words(t, file, detail, &id, window, cx)))
-            .children(self.actions(t, file, failed, shown, &id));
-        let row = restyle(row, &self.file_style);
+            .child(dim(media(t, file)))
+            .child(dim(Self::words(t, file, detail, id, window, cx)))
+            .children(self.actions(t, file, id, shown));
+        let row = restyle(row, &self.style);
         match self.remove.clone() {
             Some(remove) => {
                 let key = file.key.clone();
@@ -373,14 +457,13 @@ impl FileInput {
         &self,
         t: &Theme,
         file: &FileItem,
-        failed: bool,
-        shown: &Shown,
         id: &SharedString,
+        shown: &Shown,
     ) -> Vec<Stateful<Div>> {
         let button = |part: &str, label: String, icon: &'static Icon| {
             Controls::new(*t)
                 .button_size(ButtonSize::Xs)
-                .disabled(self.field.disabled)
+                .disabled(self.disabled)
                 .symbol_button(format!("{id}-{part}"), label, ButtonKind::Ghost, |side| {
                     icon.draw(side, t.ink).into_any_element()
                 })
@@ -389,11 +472,15 @@ impl FileInput {
             let (key, send) = (file.key.clone(), send.clone());
             move |window: &mut Window, cx: &mut App| send(&key, window, cx)
         };
-        let retry = self.retry.as_ref().filter(|_| failed).map(|retry| {
-            let label = format!("Try {} again", file.name);
-            let face = button("retry", label, &icons::ARROW_CLOCKWISE);
-            shown.retry(face, &file.key, act(retry))
-        });
+        let retry = self
+            .retry
+            .as_ref()
+            .filter(|_| file.is_failed())
+            .map(|retry| {
+                let label = format!("Try {} again", file.name);
+                let face = button("retry", label, &icons::ARROW_CLOCKWISE);
+                shown.retry(face, &file.key, act(retry))
+            });
         let remove = self.remove.as_ref().map(|remove| {
             let face = button("remove", format!("Remove {}", file.name), &icons::X);
             shown.remove(face, &file.key, act(remove))
@@ -402,20 +489,32 @@ impl FileInput {
     }
 }
 
-fn media(t: &Theme, failed: bool) -> Div {
+fn media(t: &Theme, file: &FileItem) -> Div {
     let m = t.sizes().file_input;
-    let (fill, ink) = if failed {
+    let (back, ink) = if file.is_failed() {
         (t.error_soft, t.error)
     } else {
         (t.hover, t.muted)
     };
+    let radius = px(inner_radius(t.radii.xl, m.inset));
+    let side = t.control().icon;
+    let symbol = move || icons::FILE.draw(side, ink).into_any_element();
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(m.media))
-        .rounded(px(inner_radius(t.radii.xl, m.inset)))
-        .bg(fill)
-        .child(icons::FILE.draw(t.control().icon, ink))
+        .rounded(radius)
+        .bg(back)
+        .map(|el| match file.preview.clone() {
+            Some(image) => el.child(
+                img(image)
+                    .size_full()
+                    .rounded(radius)
+                    .object_fit(ObjectFit::Cover)
+                    .with_fallback(symbol),
+            ),
+            None => el.child(symbol()),
+        })
 }

@@ -178,7 +178,7 @@ impl Field {
         typography(row, TYPE.body_strong)
     }
 
-    fn message(&self, theme: &Theme) -> Option<impl IntoElement + use<>> {
+    pub(crate) fn message(&self, theme: &Theme) -> Option<impl IntoElement + use<>> {
         let line = |part: &str, text: &SharedString, color| {
             let id = format!("{}-{part}", self.key);
             let line = div()
