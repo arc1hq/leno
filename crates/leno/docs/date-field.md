@@ -28,7 +28,7 @@ Apply the outcome in this order: tell the app about `value` when `changed` is se
 
 ## Follow a language
 
-`Format::new` reads the patterns that Unicode CLDR lists for every language. `H` counts to 23. `h` counts to 12 and needs `a` for AM and PM. Add `:ss` for seconds. Put words in quotes. `Format::date`, `Format::time` and `Format::date_time` are the English ones.
+`Format::new` reads the patterns that Unicode CLDR lists for every language. `H` counts to 23. `h` counts to 12 and needs `a` for AM and PM. Add `:ss` for seconds. Put words in quotes. `Format::date`, `Format::time` and `Format::date_time` are the English ones. `Format::iso_date` and `Format::time_24` read the same everywhere, and `with_seconds` adds seconds.
 
 ```rust
 use leno::pattern::date_field::{DateField, Format, Rules};
@@ -50,7 +50,9 @@ for (pattern, text) in [
 assert_eq!(Format::new("MM/yyyy"), None);
 ```
 
-Put the app's [`Names`](crate::util::date::Names) in `Rules::names`. They hold the names of the months, AM and PM, the names of the parts and their placeholders. Years are Gregorian. People can type the digits of any script, and the field shows them as 0 to 9.
+Put the app's [`Names`](crate::util::date::Names) in `Rules::names`, in an `Rc`. They hold the names of the months, AM and PM, the names of the parts and their placeholders. Years are Gregorian. People can type the digits of any script, and the field shows them as 0 to 9.
+
+Numbers read from the left in most right-to-left languages too. Draw a field from the right only when `is_rtl` says so, which the marks in Arabic dates do.
 
 ## Keep the value in the app
 
@@ -75,11 +77,11 @@ assert_eq!(field.value().unwrap().to_string(), "02:30:00");
 assert_eq!(field.problem(&rules), Some(Problem::BeforeMin));
 ```
 
-Limits do not stop anyone from typing. Show `problem` once focus leaves the field. A limit that is a date takes its whole day. One that is a time holds on every day. An empty field has no problem, so check a required one with `is_empty`.
+Limits do not stop anyone from typing. Show `problem` once focus leaves the field. A limit that is a date takes its whole day. One that is a time holds on every day. `Rules::limit` has the text of the limit for the message. An empty field has no problem, so check a required one with `is_empty`.
 
 ## Paste and copy
 
-`Paste` reads a whole value and replaces every part. It takes ISO 8601, the order of the format with any separators, digits alone, month names and years of two digits. Text that is no date leaves the field and sets `refused`. Copy `text`. `Format::read` and `Format::write` do the same without a field.
+`Paste` reads a whole value and replaces every part. It takes ISO 8601, the order of the format with any separators, digits alone, month names and years of two digits. Text that is no date leaves the field and sets `refused`. Copy `text`. `Format::read` and `Format::write` do the same without a field. `Type` also takes a whole value in one piece, because autofill and dictation send one.
 
 ```rust
 use leno::pattern::date_field::Format;
@@ -109,8 +111,27 @@ assert_eq!(Format::date().write(today.into(), &ENGLISH).unwrap(), "10/16/2026");
 
 Keys with Alt or the command modifier are left to the host, so Alt+Down can open a calendar.
 
+## Join a start and an end
+
+Two fields can read as one range. When input goes past the last part of the start, or before the first part of the end, `leave` is set. Send `Enter` to the other field then, and move focus to its `active` part.
+
+```rust
+use leno::pattern::date_field::{DateField, Format, Input, Part, Rules, Way};
+use leno::util::date::Date;
+
+let rules = Rules::new(Date::new(2026, 10, 16).unwrap());
+let mut start = DateField::new(Format::date(), None);
+let mut end = start.clone();
+let typed = start.on(Input::Type("10162026"), &rules);
+assert_eq!(typed.leave, Some(Way::Ahead));
+end.on(Input::Enter(Way::Ahead), &rules);
+assert_eq!(end.active(), Part::Month);
+```
+
+Give the end `rules.starting(start.value())`, so that it cannot come before its start.
+
 ## Expose each part
 
-Give the field the role of a group and its name. Each `Segment` is a spin button with a `name`, `value`, `min`, `max` and `value_text`, such as "November". Hide the text between them from assistive technology. Send `Focus` when focus lands on a part by a press or Tab, and `Blur` when it leaves the field. For a press between parts, focus the nearest one.
+Give the field the role of a group and its name. Each `Segment` is a spin button with a `name`, `value`, `min`, `max` and `value_text`, such as "November". Hide the text between them from assistive technology. Send `Focus` when focus lands on a part by a press or Tab, and `Blur` when it leaves the field. For a press between parts, focus the nearest one. Reserve room for the texts in `Segment::widest`, so that the field keeps its width while people type.
 
 Hold back `Type` while an input method is composing, and send what it commits.

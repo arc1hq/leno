@@ -124,6 +124,41 @@ keys = [
 ]
 
 [[component]]
+name = "date-input"
+title = "Date Input"
+category = "Forms"
+icon = "calendar-blank"
+description = "Type a date, a date with a time, or a range, one part at a time."
+keys = [
+  ["0–9", "Fill the part and go on when it is full"],
+  ["← / →", "Go to the part before or after"],
+  ["↑ / ↓", "Change the part by one"],
+  ["Page Up / Page Down", "Change it by more, such as a week"],
+  ["Home / End", "Use its smallest or largest number"],
+  ["Backspace", "Erase the last digit, then go back a part"],
+  ["Delete", "Empty the part"],
+  ["Ctrl+Backspace / ⌘+Backspace", "Empty the field"],
+  ["Ctrl+C / ⌘C, Ctrl+V / ⌘V", "Copy or paste the whole date"],
+]
+
+[[component]]
+name = "time-input"
+title = "Time Input"
+category = "Forms"
+icon = "clock"
+description = "Type a time of day on a 12 or 24 hour clock."
+keys = [
+  ["0–9", "Fill the part and go on when it is full"],
+  ["A / P", "Choose AM or PM from any part"],
+  ["← / →", "Go to the part before or after"],
+  ["↑ / ↓", "Change the part by one"],
+  ["Page Up / Page Down", "Change it by more, such as 15 minutes"],
+  ["Home / End", "Use its smallest or largest number"],
+  ["Backspace", "Erase the last digit, then go back a part"],
+  ["Delete", "Empty the part"],
+]
+
+[[component]]
 name = "otp-input"
 title = "OTP Input"
 category = "Forms"

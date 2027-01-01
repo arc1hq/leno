@@ -53,6 +53,7 @@ pub enum Token {
 pub struct Format {
     tokens: Vec<Token>,
     twelve: bool,
+    rtl: bool,
 }
 
 const fn part(part: Part) -> Token {
@@ -129,7 +130,9 @@ impl Format {
         if !literal.is_empty() {
             tokens.push(Token::Text(literal));
         }
-        let format = Format { tokens, twelve };
+        let mut format = Format::of(tokens, twelve);
+        // A time reads from the left in every language.
+        format.rtl = pattern.contains(['\u{200f}', '\u{61c}']) && !format.has(Part::Hour);
         format.is_whole().then_some(format)
     }
 
@@ -148,7 +151,11 @@ impl Format {
     }
 
     fn of(tokens: Vec<Token>, twelve: bool) -> Format {
-        Format { tokens, twelve }
+        Format {
+            tokens,
+            twelve,
+            rtl: false,
+        }
     }
 
     /// `MM/dd/yyyy`, as people write it in the United States.
@@ -160,6 +167,24 @@ impl Format {
             text("/"),
             part(Part::Year),
         ];
+        Format::of(tokens, false)
+    }
+
+    /// `yyyy-MM-dd`, as ISO 8601 writes it.
+    pub fn iso_date() -> Format {
+        let tokens = vec![
+            part(Part::Year),
+            text("-"),
+            part(Part::Month),
+            text("-"),
+            part(Part::Day),
+        ];
+        Format::of(tokens, false)
+    }
+
+    /// `HH:mm`, on a 24 hour clock.
+    pub fn time_24() -> Format {
+        let tokens = vec![part(Part::Hour), text(":"), part(Part::Minute)];
         Format::of(tokens, false)
     }
 
@@ -183,6 +208,36 @@ impl Format {
         Format::of(tokens, true)
     }
 
+    /// The same with seconds after the minutes, behind a colon. Nothing changes
+    /// without minutes, or with seconds already there.
+    #[must_use]
+    pub fn with_seconds(mut self) -> Format {
+        let minute = |token: &Token| {
+            matches!(
+                token,
+                Token::Part {
+                    part: Part::Minute,
+                    ..
+                }
+            )
+        };
+        if !self.has(Part::Second)
+            && let Some(at) = self.tokens.iter().position(minute)
+        {
+            let rest = self.tokens.split_off(at + 1);
+            self.tokens.extend([text(":"), part(Part::Second)]);
+            self.tokens.extend(rest);
+        }
+        self
+    }
+
+    /// Draw the parts from right to left and swap the Left and Right keys. Dates
+    /// in Arabic ask for it with a mark in their pattern. Draw all others from
+    /// left to right, also in a layout that is mirrored.
+    pub fn is_rtl(&self) -> bool {
+        self.rtl
+    }
+
     pub(super) fn tokens(&self) -> &[Token] {
         &self.tokens
     }
@@ -201,6 +256,10 @@ impl Format {
 
     pub(super) fn first(&self) -> Part {
         self.parts().next().unwrap_or(Part::Year)
+    }
+
+    pub(super) fn last(&self) -> Part {
+        self.parts().last().unwrap_or(Part::Year)
     }
 
     pub(super) fn twelve(&self) -> bool {

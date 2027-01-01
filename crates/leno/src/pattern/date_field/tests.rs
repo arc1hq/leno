@@ -8,7 +8,7 @@ fn iso(text: &str) -> Value {
     date.or_else(|_| time()).or_else(|_| both()).unwrap()
 }
 
-fn rules() -> Rules<'static> {
+fn rules() -> Rules {
     Rules::new("2026-10-16".parse().unwrap())
 }
 
@@ -118,6 +118,25 @@ fn the_built_in_formats_match_their_patterns() {
     assert_eq!(Format::date(), format("MM/dd/yyyy"));
     assert_eq!(Format::time(), format("hh:mm a"));
     assert_eq!(Format::date_time(), format("MM/dd/yyyy, hh:mm a"));
+    assert_eq!(Format::iso_date(), format("yyyy-MM-dd"));
+    assert_eq!(Format::time_24(), format("HH:mm"));
+    assert_eq!(Format::time().with_seconds(), format("hh:mm:ss a"));
+    assert_eq!(
+        Format::time_24().with_seconds().with_seconds(),
+        format("HH:mm:ss")
+    );
+    assert_eq!(Format::date().with_seconds(), Format::date());
+}
+
+#[test]
+fn only_a_date_with_direction_marks_reads_from_the_right() {
+    for (pattern, rtl) in [
+        ("d\u{200f}/M\u{200f}/y", true),
+        ("d\u{200f}/M\u{200f}/y, H:mm", false),
+        ("dd.MM.yyyy", false),
+    ] {
+        assert_eq!(format(pattern).is_rtl(), rtl, "{pattern}");
+    }
 }
 
 #[test]
@@ -381,7 +400,7 @@ fn letters_choose_a_half_of_the_day_in_the_language_or_in_english() {
         (periods("午前", "午後"), "p", "21:30:00"),
     ] {
         let rules = Rules {
-            names: &names,
+            names: Some(Rc::new(names)),
             ..rules()
         };
         let mut field = field("a hh:mm", "09:30");
@@ -458,7 +477,7 @@ fn limits_make_a_problem_and_a_date_alone_takes_its_whole_day() {
         let rules = Rules {
             min: limit(min),
             max: limit(max),
-            unavailable: &|date| date == "2026-11-10".parse().unwrap(),
+            unavailable: Some(Rc::new(|date| date == "2026-11-10".parse().unwrap())),
             ..rules()
         };
         field(pattern, value).problem(&rules)
@@ -486,6 +505,43 @@ fn limits_make_a_problem_and_a_date_alone_takes_its_whole_day() {
     );
     let to_the_minute = problem(both, "2026-12-31T09:00", "2026-12-31T09:30", "");
     assert_eq!(to_the_minute, Some(Problem::BeforeMin));
+}
+
+#[test]
+fn the_end_of_a_range_starts_no_earlier_than_its_start() {
+    let end = |min: &str, start: &str| {
+        let limit = |text: &str| (!text.is_empty()).then(|| iso(text));
+        let rules = Rules {
+            min: limit(min),
+            ..rules()
+        };
+        rules.starting(limit(start)).min
+    };
+    assert_eq!(end("2026-11-05", "2026-11-09"), Some(iso("2026-11-09")));
+    assert_eq!(end("2026-11-05", "2026-11-02"), Some(iso("2026-11-05")));
+    assert_eq!(end("", "2026-11-02"), Some(iso("2026-11-02")));
+    assert_eq!(end("2026-11-05", ""), Some(iso("2026-11-05")));
+    // From 22:00 to 06:00 is a night.
+    assert_eq!(end("05:00", "22:00"), Some(iso("05:00")));
+}
+
+#[test]
+fn a_limit_reads_as_the_field_does() {
+    let read = |pattern, min: &str| {
+        let rules = Rules {
+            min: Some(iso(min)),
+            ..rules()
+        };
+        assert_eq!(rules.limit(Problem::AfterMax, &format(pattern)), None);
+        rules.limit(Problem::BeforeMin, &format(pattern)).unwrap()
+    };
+    assert_eq!(read("dd.MM.yyyy", "2026-11-05"), "05.11.2026");
+    assert_eq!(read("dd.MM.yyyy", "2026-11-05T09:30"), "05.11.2026");
+    assert_eq!(read("HH:mm", "09:30"), "09:30");
+    let both = "MM/dd/yyyy, hh:mm a";
+    assert_eq!(read(both, "2026-11-05T09:30"), "11/05/2026, 09:30 AM");
+    assert_eq!(read(both, "2026-11-05"), "Nov 5, 2026");
+    assert_eq!(read(both, "09:30"), "09:30 AM");
 }
 
 #[test]
@@ -566,6 +622,57 @@ fn a_disabled_field_ignores_input_and_a_read_only_one_can_be_read() {
         assert!(outcome.handled && !outcome.changed);
     }
     assert_eq!(value(&field).unwrap(), "2026-11-02");
+}
+
+#[test]
+fn input_past_an_end_leaves_for_the_field_beside_it() {
+    let mut start = at(us(""), Part::Month);
+    let back = start.on(Input::Backspace, &rules());
+    assert_eq!((back.leave, back.focus), (Some(Way::Back), None));
+    assert_eq!(start.on(Input::Type("1"), &rules()).leave, None);
+    type_in(&mut start, "1022027");
+    let mut start = at(us("2026-11-02"), Part::Year);
+    let typed = start.on(Input::Type("2027"), &rules());
+    assert!(typed.changed && typed.leave == Some(Way::Ahead));
+    assert_eq!(start.on(Input::Blur, &rules()).leave, None);
+
+    let mut end = at(us("2026-11-05"), Part::Year);
+    let entered = end.on(Input::Enter(Way::Ahead), &rules());
+    assert_eq!(entered.focus, Some(Part::Month));
+    // The dash typed between the two skips no part.
+    type_in(&mut end, " - 12");
+    assert_eq!(shown(&end), "12/05/2026");
+    end.on(Input::Enter(Way::Back), &rules());
+    assert_eq!(end.active(), Part::Year);
+    let right = end.on(Input::Key(KeyEvent::new(RIGHT)), &rules());
+    assert!(right.handled && right.leave == Some(Way::Ahead));
+}
+
+#[test]
+fn a_whole_value_in_one_piece_replaces_every_part() {
+    let mut field = at(us("2026-11-02"), Part::Year);
+    assert!(field.on(Input::Type("2027-01-31"), &rules()).changed);
+    assert_eq!(value(&field).unwrap(), "2027-01-31");
+    // Text for a few parts starts at the active one.
+    field.on(Input::Focus(Part::Month), &rules());
+    field.on(Input::Type("04/05"), &rules());
+    assert_eq!(shown(&field), "04/05/2027");
+}
+
+#[test]
+fn a_part_tells_the_widest_text_it_shows() {
+    let widest = |pattern, part| segment(&field(pattern, ""), part).widest(&ENGLISH);
+    assert_eq!(widest("M/d/y", Part::Month), ["mm", "00"]);
+    assert_eq!(widest("M/d/y", Part::Year), ["yyyy", "0000"]);
+    assert_eq!(widest("h:mm a", Part::Period), ["--", "AM", "PM"]);
+}
+
+#[test]
+fn the_later_of_two_limits_counts() {
+    let (day, noon) = (iso("2026-11-02"), iso("2026-11-02T12:00"));
+    assert_eq!(day.later(iso("2026-11-03")), iso("2026-11-03"));
+    assert_eq!(iso("2026-11-03").later(day), iso("2026-11-03"));
+    assert_eq!(noon.later(iso("2026-11-02T11:00")), noon);
 }
 
 #[test]

@@ -9,6 +9,7 @@ pub mod async_options;
 pub mod choices;
 pub mod combobox;
 pub mod command;
+pub mod date_field;
 pub mod disclosure;
 pub mod gauge;
 pub mod hover_card;
