@@ -1,10 +1,11 @@
 #![cfg(test)]
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    Bounds, Context, Entity, Image, ImageFormat, ImageSource, Modifiers, MouseButton, Pixels,
-    Render, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size,
+    Bounds, Context, Entity, Image, ImageFormat, ImageSource, LOADING_DELAY, Modifiers,
+    MouseButton, Pixels, Render, TestAppContext, VisualTestContext, Window, div, point, prelude::*,
+    px, size,
 };
 use leno_gpui_ui::{
     ImageCropper,
@@ -243,4 +244,36 @@ fn controls_mirror_and_a_round_dark_cropper_draws(cx: &mut TestAppContext) {
     assert!(left(cx, "photo-out") > left(cx, "photo-in"));
     assert!(left(cx, "photo-in") > left(cx, "photo-reset"));
     assert_eq!(bounds(cx, "photo-frame").unwrap(), frame);
+}
+
+#[gpui::test]
+fn without_a_picture_it_says_why_and_takes_no_crop(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let svg = read(&view, cx, |v| v.image.clone());
+    let broken = Arc::new(Image::from_bytes(ImageFormat::Png, vec![0; 8]));
+    change(&view, cx, |v| v.image = broken.into());
+    assert!(bounds(cx, "photo-frame").is_none());
+    assert!(tree(cx).contains("This image can’t be shown"));
+    for part in ["photo-in", "photo-reset", "photo-surface"] {
+        click(cx, part);
+    }
+    next(cx);
+    keys(cx, "right");
+    assert_eq!(read(&view, cx, |v| v.crop), START);
+    change(&view, cx, |v| v.image = svg);
+    assert!(bounds(cx, "photo-frame").is_some());
+    click(cx, "photo-in");
+    assert_ne!(read(&view, cx, |v| v.crop), START);
+}
+
+#[gpui::test]
+fn a_slow_picture_shows_that_it_loads(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let slow = ImageSource::Custom(Arc::new(|_, _| None));
+    change(&view, cx, |v| v.image = slow);
+    assert!(bounds(cx, "photo-frame").is_none());
+    // GPUI measures this delay with the real clock.
+    std::thread::sleep(LOADING_DELAY + Duration::from_millis(20));
+    change(&view, cx, |_| {});
+    assert!(tree(cx).contains("Loading the image"));
 }
