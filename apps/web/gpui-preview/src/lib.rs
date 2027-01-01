@@ -36,6 +36,8 @@ mod entry;
 use entry::{
     Entry, autocomplete, combobox, command, listbox, number_input, otp_input, password_input,
 };
+mod journey;
+mod values;
 
 mod map;
 use map::drawer;
@@ -96,6 +98,12 @@ const DEMOS: &[(&str, RenderDemo)] = &[
     ("date-input", date_input),
     ("time-input", time_input),
     ("wheel-picker", wheel_picker),
+    ("rating", values::rating),
+    ("color-picker", values::color_picker),
+    ("editable", values::editable),
+    ("pagination", journey::pagination),
+    ("stepper", journey::stepper),
+    ("timeline", journey::timeline),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -133,6 +141,8 @@ pub struct Gallery {
     entry: Entry,
     dates: dates::Dates,
     map: map::Map,
+    journey: journey::Journey,
+    values: values::Values,
     card: hover_card::Model,
     clip: Dropdown,
     menus: menubar::Model,
@@ -231,6 +241,8 @@ impl Gallery {
             entry: Entry::new(window, cx),
             dates: dates::Dates::new(window, cx),
             map: map::Map::new(cx),
+            journey: journey::Journey::default(),
+            values: values::Values::new(window, cx),
             card: hover_card::Model::new("card", cx),
             clip: Dropdown::new("clip", samples::CLIP_ACTIONS.map(Row::item).into(), cx),
             menus: menubar::Model::new("menus"),

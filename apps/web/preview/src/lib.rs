@@ -5,12 +5,14 @@ mod display;
 mod feedback;
 mod fields;
 mod inputs;
+mod journey;
 mod lists;
 mod overlays;
 mod panels;
 #[path = "../../samples.rs"]
 mod samples;
 mod select;
+mod values;
 mod workspace;
 
 use leno_rune_ui::{ButtonKind, ButtonSize, TabVariant, Theme, accordion::Input, calendar, theme};
@@ -40,8 +42,10 @@ pub struct State {
     selected: &'static str,
     pub fields: fields::Fields,
     pub inputs: inputs::Inputs,
+    pub journey: journey::Journey,
     pub lists: lists::Lists,
     pub overlays: overlays::Overlays,
+    pub values: values::Values,
     pub workspace: workspace::Workspace,
     pub dates: dates::Dates,
     /// The width and height of the stage, for demos that need to know.
@@ -104,6 +108,12 @@ const DEMOS: &[Demo] = &[
     ("date-input", dates::date_input),
     ("time-input", dates::time_input),
     ("wheel-picker", dates::wheel_picker),
+    ("rating", values::rating),
+    ("color-picker", values::color_picker),
+    ("editable", values::editable),
+    ("pagination", journey::pagination),
+    ("stepper", journey::stepper),
+    ("timeline", journey::timeline),
 ];
 
 impl State {
@@ -121,8 +131,10 @@ impl State {
             selected: samples::ROLES[0],
             fields: fields::Fields::default(),
             inputs: inputs::Inputs::default(),
+            journey: journey::Journey::default(),
             lists: lists::Lists::default(),
             overlays: overlays::Overlays::default(),
+            values: values::Values::default(),
             workspace: workspace::Workspace::default(),
             dates: dates::Dates::default(),
             stage: Cell::default(),

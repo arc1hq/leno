@@ -1,12 +1,12 @@
 #![cfg(test)]
 
 use gpui::{
-    App, Context, Entity, ExternalPaths, FileDropEvent, Focusable, KeyUpEvent, Keystroke,
-    Modifiers, Pixels, Render, SharedString, TestAppContext, VisualTestContext, Window, div,
-    prelude::*, px, size,
+    App, ClickEvent, Context, Entity, ExternalPaths, FileDropEvent, Focusable, KeyUpEvent,
+    Keystroke, Modifiers, Pixels, Render, SharedString, TestAppContext, VisualTestContext, Window,
+    div, prelude::*, px, size,
 };
 use leno_gpui_ui::{
-    Composer, FileItem, TriggerMenu,
+    ButtonKind, ButtonSize, Composer, Controls, FileItem, TriggerMenu,
     composer::Model,
     file_input::{Chosen, Rules},
     theme,
@@ -26,6 +26,7 @@ struct Page {
     compact: bool,
     enter_adds_line: bool,
     rows: Option<u16>,
+    own: usize,
     sent: Vec<String>,
     retried: Vec<String>,
 }
@@ -41,6 +42,7 @@ impl Render for Page {
             })
             .ok();
         };
+        let pick = cx.listener(|page, _: &ClickEvent, _, _| page.own += 1);
         let mut composer = Composer::new("message", "Message")
             .placeholder("Write a message")
             .description("Everyone here can read it.")
@@ -50,6 +52,12 @@ impl Render for Page {
             .enter_adds_line(self.enter_adds_line)
             .icon(|_| Some(div().size_full().into_any_element()))
             .start(div().debug_selector(|| "own".into()).child("Model"))
+            .start(
+                Controls::new(t)
+                    .button_size(ButtonSize::Xs)
+                    .button("pick", "Pick", ButtonKind::Ghost, pick)
+                    .debug_selector(|| "pick".into()),
+            )
             .answering(self.answering, stop)
             .on_remove(cx.listener(|page, key: &str, _, cx| {
                 page.files.retain(|(known, _)| *known != key);
@@ -120,6 +128,7 @@ fn open(cx: &mut TestAppContext, change: impl FnOnce(&mut Page)) -> Ui<'_> {
             compact: false,
             enter_adds_line: false,
             rows: None,
+            own: 0,
             sent: Vec::new(),
             retried: Vec::new(),
         };
@@ -355,6 +364,18 @@ fn a_disabled_composer_does_nothing(cx: &mut TestAppContext) {
     ui.keys("enter");
     assert!(!ui.writes());
     assert_eq!(ui.read(|page| (page.sent.len(), page.files.len())), (0, 1));
+}
+
+#[gpui::test]
+fn your_own_controls_stay_yours_in_a_disabled_composer(cx: &mut TestAppContext) {
+    let mut ui = open(cx, |page| page.disabled = true);
+    ui.click("pick");
+    assert_eq!(ui.read(|page| page.own), 1);
+    let middle = |ui: &mut Ui, part| {
+        let bounds = ui.cx.debug_bounds(part).unwrap_or_default();
+        bounds.center().y / px(1.)
+    };
+    assert!(is(middle(&mut ui, "pick"), middle(&mut ui, "message-send")));
 }
 
 #[gpui::test]

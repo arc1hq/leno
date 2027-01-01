@@ -195,3 +195,20 @@ fn slides_glide_when_motion_is_on() {
     settle(&mut rt);
     assert_eq!(rect(&rt, "slide-1")[0], start);
 }
+
+#[test]
+fn many_dots_stay_inside_a_narrow_carousel() {
+    for autoplay in [None, Some(EVERY)] {
+        let few = runtime(Pages::new(5), |s| s.autoplay = autoplay);
+        let many = runtime(Pages::new(40), |s| s.autoplay = autoplay);
+        let gap = |rt: &Runtime<App>| {
+            let [_, y, _, height] = rect(rt, "photos-view");
+            rect(rt, "photos-dot-0")[1] - y - height
+        };
+        assert!(gap(&many) >= gap(&few) - 4.0, "{}", gap(&many));
+        for at in [0, 20, 39] {
+            let [x, _, width, _] = rect(&many, &format!("photos-dot-{at}"));
+            assert!(x >= 0.0 && x + width <= WIDTH, "{at} is at {x}");
+        }
+    }
+}

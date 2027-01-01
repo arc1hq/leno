@@ -377,10 +377,11 @@ impl Files {
         } else {
             (t.border, t.transparent)
         };
-        let edge = if self.disabled {
-            edge.opacity(DISABLED)
+        let back = overlay(t.field, tint);
+        let [edge, back] = if self.disabled {
+            [edge, back].map(|color| color.opacity(DISABLED))
         } else {
-            edge
+            [edge, back]
         };
         let dim = |part: Div| part.when(self.disabled, |el| el.opacity(DISABLED));
         let row = div()
@@ -398,7 +399,7 @@ impl Files {
             .rounded(px(t.radii.xl))
             .border_1()
             .border_color(edge)
-            .bg(overlay(t.field, tint))
+            .bg(back)
             .child(dim(media(t, file)))
             .child(dim(Self::words(t, file, detail, id, window, cx)))
             .children(self.actions(t, file, id, shown));

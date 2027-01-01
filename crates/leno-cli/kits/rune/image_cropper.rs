@@ -105,7 +105,8 @@ pub struct ImageCropper<'a> {
 }
 
 impl<'a> ImageCropper<'a> {
-    /// `image` draws the image at any size. `options` has its size in pixels.
+    /// `image` draws the image at any size. `options` has its size in pixels. Show the
+    /// cropper once you have the image: Rune draws pixels, so you load them.
     pub fn new(theme: Theme, key: &'a str, name: &'a str, image: El, options: Options) -> Self {
         Self {
             theme,
@@ -170,10 +171,10 @@ impl<'a> ImageCropper<'a> {
             .gap(SPACE.stack);
         let disabled = self.options.disabled;
         let parts = self.parts(&shown, crop);
-        disable_if(
-            column.child(surface.children(parts)).children(controls),
-            disabled,
-        )
+        // The controls dim themselves.
+        column
+            .child(disable_if(surface.children(parts), disabled))
+            .children(controls)
     }
 
     /// What the surface shows, from back to front.

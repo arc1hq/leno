@@ -16,7 +16,6 @@ use std::{
     cell::{Cell, Ref, RefCell},
     collections::HashMap,
     rc::Rc,
-    time::Instant,
 };
 
 use gpui::{
@@ -31,6 +30,7 @@ pub use leno::pattern::canvas::{
 };
 use leno::pattern::canvas::{Input, Key, Modifiers, Press, Scene};
 pub use leno::{Side, behavior::connect::Role as PortRole};
+use web_time::Instant;
 
 use crate::{
     announcer::Announcer,

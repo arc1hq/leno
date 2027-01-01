@@ -78,6 +78,16 @@ struct Errand {
     say: Option<String>,
 }
 
+/// Whether the app drew again after it was asked for a page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Answer {
+    #[default]
+    Seen,
+    Asked,
+    /// Polls since this time found no new view.
+    Missing(Ms),
+}
+
 #[derive(Debug)]
 struct State {
     key: String,
@@ -95,6 +105,7 @@ struct State {
     landing: Cell<Option<usize>>,
     /// A page to announce once the app shows it.
     asked: Cell<Option<usize>>,
+    answer: Cell<Answer>,
     errand: RefCell<Errand>,
     errands: Cell<usize>,
 }
@@ -121,6 +132,7 @@ impl Carousel {
             holding: Cell::default(),
             landing: Cell::default(),
             asked: Cell::default(),
+            answer: Cell::default(),
             errand: RefCell::default(),
             errands: Cell::default(),
         }))
@@ -157,6 +169,7 @@ impl Carousel {
     ) -> Shown<S> {
         let state = &self.0;
         let (now, still) = (state.clock.get(), cx.is_reduced_motion());
+        state.answer.take();
         let page = options.page.min(options.pages.count() - 1);
         let options = Options { page, ..options };
         if state.options.replace(options).orientation != options.orientation {
@@ -203,6 +216,7 @@ impl Carousel {
     /// return `true` from the poll hook.
     pub fn poll(&self, tx: &mut Tx) -> Option<usize> {
         let now = self.now(tx);
+        self.mind_refusal(now);
         let released = self
             .0
             .track
@@ -229,6 +243,23 @@ impl Carousel {
         released.or(played)
     }
 
+    /// An app can keep its page without drawing again, so no view moves the slides back.
+    fn mind_refusal(&self, now: Ms) {
+        let state = &self.0;
+        match state.answer.get() {
+            Answer::Seen => {}
+            // The view of this frame comes after the poll.
+            Answer::Asked => state.answer.set(Answer::Missing(now)),
+            Answer::Missing(since) if since == now => {}
+            Answer::Missing(_) => {
+                state.answer.take();
+                state.asked.take();
+                let Options { pages, page, .. } = state.options.get();
+                state.track.borrow_mut().follow(pages, page, now);
+            }
+        }
+    }
+
     fn now(&self, tx: &Tx) -> Ms {
         let now = Ms::secs(tx.clock());
         self.0.clock.set(now);
@@ -250,7 +281,7 @@ impl Carousel {
         let now = self.now(tx);
         let moves = self.0.track.borrow_mut().tick(now);
         self.place();
-        if moves {
+        if moves || self.0.answer.get() != Answer::Seen {
             tx.wake_after(Duration::ZERO);
         }
         if let Some(due) = self.due() {
@@ -355,6 +386,7 @@ impl Carousel {
             self.stop(tx);
         }
         self.0.asked.set((by == By::Person).then_some(page));
+        self.0.answer.set(Answer::Asked);
         tx.wake_after(Duration::ZERO);
     }
 

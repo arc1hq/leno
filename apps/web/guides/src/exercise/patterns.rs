@@ -11,7 +11,9 @@ pub(super) fn example(module: &str) -> Option<Exercise> {
         "canvas" => canvas(),
         "carousel" => carousel(),
         "color" => color(),
+        "composer" => composer(),
         "files" => files(),
+        "image_cropper" => image_cropper(),
         "pagination" => pagination(),
         "rating" => rating(),
         "spans::board" => span_board(),
@@ -334,6 +336,73 @@ fn timeline() -> Exercise {
                 })
                 .collect::<Vec<_>>()
                 .concat()
+        },
+    )
+}
+
+fn composer() -> Exercise {
+    use leno::pattern::composer::{Draft, Press, Upload};
+    let (mut text, mut files, mut answering) = ("", Vec::new(), false);
+    demo(
+        "Attach a file and try to send while it uploads. The same button then stops the answer.",
+        &["Type", "Attach", "Finish upload", "Press the button"],
+        move |i| {
+            match i {
+                0 => text = "See the plan",
+                1 => files.push(Upload::Running),
+                2 => files.fill(Upload::Done),
+                _ => {
+                    let draft = Draft {
+                        text,
+                        files: &files,
+                        answering,
+                        ..Draft::default()
+                    };
+                    match draft.press(1) {
+                        Some(Press::Send) => {
+                            (text, answering) = ("", true);
+                            files.clear();
+                        }
+                        Some(Press::Stop) => answering = false,
+                        None => {}
+                    }
+                }
+            }
+            let draft = Draft {
+                text,
+                files: &files,
+                answering,
+                ..Draft::default()
+            };
+            match draft.check() {
+                Ok(()) => "Ready to send".to_owned(),
+                Err(refusal) => refusal.explain().unwrap_or("Nothing to send").to_owned(),
+            }
+        },
+    )
+}
+
+fn image_cropper() -> Exercise {
+    use leno::pattern::image_cropper::{Cropper, Input, Options, Zoom};
+    let options = Options {
+        aspect: Some(1.),
+        ..Options::new([2000, 1000])
+    };
+    let mut crop = options.largest();
+    let mut cropper = Cropper::new(options);
+    cropper.on(Input::Surface([0., 0., 400., 200.]), crop);
+    demo(
+        "The frame stays in place while the image zooms under it, so the crop gets smaller.",
+        &["Zoom in", "Zoom out", "Whole image"],
+        move |i| {
+            let zoom = [Zoom::In, Zoom::Out, Zoom::Whole][i];
+            if let Some(change) = cropper.on(Input::Zoom(zoom), crop).change {
+                crop = change.crop;
+            }
+            format!(
+                "{} × {} pixels at {}, {}",
+                crop.width, crop.height, crop.x, crop.y
+            )
         },
     )
 }

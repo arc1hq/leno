@@ -505,4 +505,6 @@ fn files_open_and_the_pane_hides_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 mod dates;
+mod journey;
 mod map;
+mod values;
