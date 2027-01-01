@@ -42,7 +42,7 @@ Added button 0.1.0. Docs: https://leno.rs/components/gpui/button
 
 - If the app is not set up yet, `add` does that in the same step.
 - It never replaces a file you edited, or one that is not from Leno. `--overwrite` does, for the components you name and not for their helpers.
-- An app has one Leno version. `add` always uses that one, even if this `leno` is newer.
+- An app has one Leno version. `add` always uses that one, even if this `leno` is newer. `leno update` moves the app.
 - In a workspace, a new package starts at the version that the other packages use, if this `leno` has it. If it does not, and the packages share their versions through `workspace = true`, `leno` stops and changes nothing.
 
 ```
@@ -80,14 +80,37 @@ $ leno diff
 See one:  leno diff theme
 ```
 
+## `leno update`
+
+Moves the app to the version of this `leno`, and keeps your edits. Get the new version first, with `cargo install leno-cli`.
+
+```
+$ leno update
+Leno 0.1.0 -> 0.2.0, GPUI
+
+  merge    src/ui/button.rs   your edits kept
+  replace  src/ui/input.rs
+  keep     src/ui/theme.rs    yours, and nothing new
+  edit     Cargo.toml         leno-gpui 0.1.0 -> 0.2.0, leno-theme 0.1.0 -> 0.2.0
+  edit     leno.lock
+
+Updated. Next: cargo check
+```
+
+- Files you did not edit are replaced. Into the others, `leno` merges what is new.
+- If both changed the same lines, the file gets `<<<<<<<` marks as in Git, and `leno` ends with code 3. Choose at each mark, then run `cargo check`.
+- It stops before it merges into a file with changes that Git has no copy of. `--allow-dirty` goes on anyway.
+- It prints a note for each component whose use changed.
+
 ## Options
 
 | Option | For | Meaning |
 | --- | --- | --- |
-| `--dry-run` | `init`, `add` | Print the changes and write nothing |
+| `--dry-run` | `init`, `add`, `update` | Print the changes and write nothing |
 | `--renderer gpui\|rune` | `init`, `add` | What draws the app. Needed once, if the dependencies do not tell |
 | `--path <folder>` | `init`, `add` | The folder of the components. `src/ui` by default |
 | `--overwrite` | `add` | Replace the files of the named components |
+| `--allow-dirty` | `update` | Merge into files that Git has no copy of |
 | `-p`, `--package <name>` | all | The package of a workspace |
 | `--json` | all | Print one JSON document and ask nothing |
 | `--no-input` | all | Ask nothing |
@@ -108,7 +131,7 @@ error: my-app uses neither GPUI nor Rune yet. Choose what draws the components
 | 0 | Done, or nothing to do |
 | 1 | Failed or refused. Nothing changed |
 | 2 | Wrong command line |
-| 3 | Done, but merge conflicts are left for you. No command of this version ends this way |
+| 3 | Updated, but merge conflicts are left for you |
 | 4 | An answer is needed. Nothing changed |
 
 `--json` prints the same facts for programs. Codes such as `file_not_from_leno` and `which_renderer` are stable, sentences are not. For code 4, `questions[].answers[].run` holds the whole command to run next, with every flag you gave. Paths are as you would type them in the current folder. A wrong command line (code 2) prints its error as text on stderr, and no JSON. A dry run lists exactly what the real run then writes.

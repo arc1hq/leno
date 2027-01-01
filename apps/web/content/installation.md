@@ -55,8 +55,21 @@ The files are yours to edit. Every [Rune](./components/rune) and [GPUI](./compon
 | `leno add select dialog` | Copies several components at once |
 | `leno list` | Shows what you have, what you edited and what else there is |
 | `leno diff` | Shows your edits against the originals |
+| `leno update` | Moves the app to the version of your `leno` |
 
 `add` never replaces a file you edited. `--overwrite` does, for the components you name. Use `--dry-run` to see the changes of `init` or `add` without making them.
+
+## Update
+
+Get the new command, then run `update` in your app. It replaces the files you did not edit and merges what is new into the others.
+
+```sh
+cargo install leno-cli
+leno update
+cargo check
+```
+
+If you and Leno changed the same lines, the file gets `<<<<<<<` marks as in Git. Choose at each of them. Use `--dry-run` to see the changes first.
 
 ## Scripts and agents
 
@@ -67,6 +80,7 @@ The files are yours to edit. Every [Rune](./components/rune) and [GPUI](./compon
 | 0 | Done, or nothing to do |
 | 1 | Failed or refused. Nothing changed |
 | 2 | Wrong command line |
+| 3 | Updated, but merge conflicts are left for you |
 | 4 | An answer is needed. Nothing changed |
 
 ## Rune apps

@@ -19,7 +19,7 @@ UI behaviors and components for Rust apps, for two renderers: Rune and GPUI. Wor
 - Titles, descriptions and groups are in `kits/catalog.toml`. After any kit change, run `cargo registry build` and commit what it generates.
 - Keep both kits alike, or say why they differ.
 - Copied files contain only our own code, except `icons.rs`: their license lets people drop the notice.
-- The format of `leno.lock` is fixed from 0.1.0 on, because the planned `leno update` merges from it.
+- The format of `leno.lock` is fixed from 0.1.0 on, because `leno update` merges from it.
 
 ## Checks
 

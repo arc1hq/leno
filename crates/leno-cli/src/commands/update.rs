@@ -1,5 +1,4 @@
-//! `leno update`: three-way merge of every installed item. Hidden until the second release,
-//! because the first one has nothing to update to.
+//! `leno update`: three-way merge of every installed item.
 
 use std::path::Path;
 use std::process::Command;

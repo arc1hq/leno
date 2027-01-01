@@ -10,6 +10,11 @@
 - `leno`: a `match` without a `_` arm needs the new variants of `viewport::Reason` (`PanKey`) and of the inputs of `area`, `async_options`, `spans` and `viewport`.
 - `leno-rune`: `drawer::Drawer` is no longer `Send` or `Sync`.
 
+### Updating an app
+
+- `leno update` moves an app to the version of your `leno` and keeps your edits. Install the new `leno-cli`, then run it in your app.
+- `leno add` and `leno diff` work in apps that use an earlier version, and `add` says when a newer one has the component.
+
 ### New components
 
 All of them come for both GPUI and Rune.
@@ -57,7 +62,7 @@ All of them come for both GPUI and Rune.
 - `reorder` and `transfer`: an item that gets disabled while its group moves stays behind.
 - `movement` and `resize`: announcements round positions and sizes to one decimal.
 
-These fixes are in files that `leno add` copies. An app that has such a file keeps its own version until you copy the new one.
+These fixes are in files that `leno add` copies. An app that has such a file gets them with `leno update`.
 
 - Rune Slider: the thumb stays under the pointer on right-to-left pages.
 - GPUI Field: a press on the label keeps focus in the field, also inside an element that takes focus.

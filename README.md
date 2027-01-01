@@ -17,7 +17,7 @@ leno init          # adds the crates and a theme
 leno add button    # copies the component into src/ui
 ```
 
-Commit `leno.lock`. It records the original of each copied file, so `leno diff` can show your changes.
+Commit `leno.lock`. It records the original of each copied file, so `leno diff` can show your changes and `leno update` can keep them.
 
 ## Crates
 

@@ -1,6 +1,8 @@
 //! The generated files in `kits/`, and how they become items. They hold no code,
 //! hashes or Leno versions, so an edit to a component changes one file.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -55,6 +57,21 @@ pub struct Component {
     pub description: String,
     /// Pairs of keys and what they do.
     pub keys: Vec<(String, String)>,
+}
+
+/// `kits/old/<version>.json`: an earlier release, so that `update` can merge edits into its
+/// files and `add` can add more of them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Old {
+    pub catalog: Catalog,
+    pub kits: Vec<OldKit>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OldKit {
+    pub kit: Kit,
+    /// By file name.
+    pub code: BTreeMap<String, String>,
 }
 
 /// One version of one kit, as published.

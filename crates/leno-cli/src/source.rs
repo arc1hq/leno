@@ -1,4 +1,4 @@
-//! Where items come from: the version inside this CLI, or a folder of versions.
+//! Where items come from: the versions inside this CLI, or a folder of versions.
 
 use std::fs;
 use std::path::PathBuf;
@@ -131,17 +131,17 @@ impl Registry for Bundle {
     }
 
     fn index(&self, version: &str, renderer: &str) -> Result<Index> {
-        if version != self.latest() {
+        if !bundle::has(version) {
             return Err(missing(version, self.latest()));
         }
-        let index = bundle::index(renderer)
+        let index = bundle::index(version, renderer)
             .map_err(|error| invalid("the components in this leno", error))?;
         check_index(&index, version, renderer)?;
         Ok(index)
     }
 
     fn item(&self, index: &Index, name: &str) -> Result<Item> {
-        let found = bundle::item(&index.renderer, name);
+        let found = bundle::item(&index.version, &index.renderer, name);
         let item = found
             .map_err(|error| invalid("the components in this leno", error))?
             .ok_or_else(|| invalid(name, "there is no such item"))?;

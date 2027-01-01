@@ -197,3 +197,6 @@ pub const KITS: &[Kit] = &[
         ],
     ),
 ];
+
+/// The releases before this one.
+pub const OLD: &[(&str, &str)] = &[("0.1.0", include_str!("old/0.1.0.json"))];

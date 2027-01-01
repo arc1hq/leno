@@ -66,7 +66,7 @@ pub fn add(env: &Env, request: &Request) -> Result<Report> {
     let project = env.project()?;
     let setup = setup::find(env, &project, &request.setup)?;
     let index = env.registry.index(&setup.version, &setup.renderer)?;
-    let named = names(&index, &request.items)?;
+    let named = names(env, &index, &request.items)?;
     let mut wanted = named.clone();
     if setup.fresh {
         let base = index
@@ -90,7 +90,7 @@ pub fn add(env: &Env, request: &Request) -> Result<Report> {
 }
 
 /// Item names as the registry has them, or an error with near ones.
-fn names(index: &Index, typed: &[String]) -> Result<Vec<String>> {
+fn names(env: &Env, index: &Index, typed: &[String]) -> Result<Vec<String>> {
     let mut names = Vec::new();
     let mut unknown = Vec::new();
     for typed in typed {
@@ -131,6 +131,16 @@ fn names(index: &Index, typed: &[String]) -> Result<Vec<String>> {
             title(&index.renderer)
         ),
     );
+    let latest = env.registry.latest();
+    if index.version != latest {
+        let newer = env.registry.index(latest, &index.renderer)?;
+        if unknown.iter().all(|name| newer.item(&slug(name)).is_some()) {
+            return Err(failure.hint(format!(
+                "Leno {latest} has it. Move the app there:  leno update{}",
+                env.package_flag()
+            )));
+        }
+    }
     let components: Vec<_> = index
         .items
         .iter()

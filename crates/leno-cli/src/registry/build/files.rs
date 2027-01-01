@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const KITS: &str = "crates/leno-cli/kits";
+/// The releases before this one, each in `<version>.json`.
+pub const OLD: &str = "crates/leno-cli/kits/old";
 
 pub trait Files {
     fn read(&self, path: &str) -> Result<String, String>;
@@ -78,6 +80,13 @@ impl Tag<'_> {
         self.git(&["rev-parse", "--verify", "--quiet", &name])
             .is_ok()
     }
+}
+
+/// The tags of this repo. None in a download without Git.
+pub fn tags(root: &Path) -> Vec<String> {
+    let list = Tag { root, name: "" }.git(&["tag", "--list"]);
+    let list = list.unwrap_or_default();
+    list.lines().map(ToOwned::to_owned).collect()
 }
 
 impl Files for Tag<'_> {

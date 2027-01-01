@@ -71,7 +71,6 @@ pub enum Command {
         items: Vec<String>,
     },
     /// Move the components to the version of this leno and keep your edits
-    #[command(hide = true)]
     Update {
         /// Merge into files that Git has no copy of
         #[arg(long)]

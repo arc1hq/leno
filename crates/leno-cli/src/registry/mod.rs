@@ -1,8 +1,9 @@
-//! Item types (`item`), the version bundled with this CLI (`bundle`) and the
+//! Item types (`item`), the versions bundled with this CLI (`bundle`) and the
 //! generator (`build`). For the rest of the CLI:
 //!
 //! - `item::Item::parse` and `item::Index::parse` read downloaded JSON.
-//! - `bundle::index("gpui")` and `bundle::item("gpui", "button")` need no network.
+//! - `bundle::index(version, "gpui")` and `bundle::item(version, "gpui", "button")` need
+//!   no network.
 //! - `build::run(args)` is `leno registry ..`, behind the feature `build`. `args`
 //!   starts after `registry`. It must compile without the feature `bundle`.
 
