@@ -70,7 +70,7 @@ impl Popup {
             .key(&self.id)
             .on_escape(escape)
             .role(if alert { "alertdialog" } else { "dialog" })
-            .focus_return(&self.anchor);
+            .focus_return(&self.trigger);
         if modal {
             element.modal_tx(!alert, outside)
         } else {
