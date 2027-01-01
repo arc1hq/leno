@@ -3,7 +3,7 @@
 //!
 //! | Task | Modules |
 //! | --- | --- |
-//! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
+//! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [trigger_menu], [tree] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
 //! | Pick or type a date | [calendar], [date_field] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [rating], [slider] |
@@ -63,3 +63,4 @@ pub mod timeline;
 pub mod toast;
 pub mod tooltip;
 pub mod tree;
+pub mod trigger_menu;

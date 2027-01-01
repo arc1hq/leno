@@ -15,10 +15,12 @@ use rune::{El, ScrollSpec, TextEdit, Tx, col, text_input};
 /// Multi-line editor with a clickable label and a fixed height.
 #[must_use]
 pub struct Textarea<'a> {
-    field: Field<'a>,
-    box_style: Option<Part<'a>>,
+    pub(crate) field: Field<'a>,
+    pub(crate) box_style: Option<Part<'a>>,
     placeholder: String,
     rows: u16,
+    return_submits: bool,
+    bind: Option<Part<'a>>,
 }
 
 impl<'a> Textarea<'a> {
@@ -29,6 +31,8 @@ impl<'a> Textarea<'a> {
             box_style: None,
             placeholder: String::new(),
             rows: 3,
+            return_submits: false,
+            bind: None,
         }
     }
 
@@ -65,6 +69,18 @@ impl<'a> Textarea<'a> {
     /// Set the number of visible lines, three by default. Longer text scrolls.
     pub fn rows(mut self, rows: u16) -> Self {
         self.rows = rows;
+        self
+    }
+
+    /// Let Return submit. Shift-Return still breaks the line.
+    pub fn return_submits(mut self, submits: bool) -> Self {
+        self.return_submits = submits;
+        self
+    }
+
+    /// Bind more to the editor, such as a trigger menu.
+    pub fn bind(mut self, bind: Part<'a>) -> Self {
+        self.bind = Some(bind);
         self
     }
 
@@ -129,6 +145,12 @@ impl<'a> Textarea<'a> {
             .disabled(self.field.disabled);
         let (key, target) = self.field.label();
         let editor = Label { key: &key, target }.control(self.field.describe(editor));
+        let editor = input::textarea(editor, edit, send);
+        let editor = if self.return_submits {
+            editor.return_inserts_newline(false)
+        } else {
+            editor
+        };
         let viewport = col()
             .w_full()
             .h(height)
@@ -141,7 +163,7 @@ impl<'a> Textarea<'a> {
             self.field.invalid(),
             self.field.disabled,
         )
-        .child(input::textarea(editor, edit, send));
+        .child(restyle(editor, self.bind));
         self.field.stack(&theme, restyle(surface, self.box_style))
     }
 }

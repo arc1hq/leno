@@ -22,7 +22,7 @@ assert_eq!((active.rule, active.query.as_str()), (0, "ad"));
 assert_eq!(active.range, 4..7);
 ```
 
-All offsets are bytes on character boundaries. Anchor the menu at `range.start`. If the field reports only its new text, `Edit::between` finds the edit.
+All offsets are bytes on character boundaries. Anchor the menu at `range.start`. If the field reports only its new text, `Edit::ending_at` finds the edit from the caret, and `Edit::between` guesses it without one.
 
 When only the caret moves, call `moved`. Pass `None` as the caret while a range is selected. Skip both calls while an input method is composing, and report its text as one edit when it ends.
 
@@ -44,7 +44,7 @@ assert_eq!(text, "Ask @Ada Lovelace ");
 assert!(trigger.active().is_none());
 ```
 
-Report the edit like any other, as above. That also keeps the name that was just inserted from opening the menu again as typing goes on. For a token, call `take` and pass its range to `TokenEditor` with `Input::Insert`.
+Report the edit like any other, as above. That also keeps the name that was just inserted from opening the menu again as typing goes on. For a token, call `pick` and pass its range to `TokenEditor` with `Input::Insert`.
 
 ## Dismiss and reopen
 
@@ -62,4 +62,4 @@ For a button that starts a mention, `insertion` returns what to type at the care
 | `max_chars` | 50 | The longest query. |
 | `accepts` | letters, digits, `_`, `-`, `.` | Which characters a query may contain. Add `/` for paths. |
 
-Keep focus in the field while the menu is open, and send arrow keys, Return and Tab to its list. Test typing, Backspace into a match, Escape, a paste and undo.
+[`trigger_menu`](crate::pattern::trigger_menu) joins a trigger with the list it opens. Without it, keep focus in the field while the menu is open, and send arrow keys, Return and Tab to its list. Test typing, Backspace into a match, Escape, a paste and undo.

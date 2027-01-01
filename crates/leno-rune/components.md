@@ -24,6 +24,8 @@ Menu, dropdown, select, listbox and tab bindings run host key handlers first. Re
 | [select](src/select.rs) | Keep focus on the trigger, mount the list while open and send events to `Select::on`. |
 | [combobox](src/combobox.rs) | Bind the text with `control`, the list with `popup` and each row with `item`. Draw the rows of `Model::shown` and send every input to `Model::on`. |
 | [command](src/command.rs) | Bind the text with `field` and each row with `item`. Keep a `Model` for a list in the page or a `Palette` for a dialog. |
+| [trigger_menu](src/trigger_menu.rs) | Pass a bound text editor through `field` and mount the `popup` at the `anchor` while there are rows. Send every input to `Model::on` and write a choice with `Model::insert`. |
+| [token_input](src/token_input.rs) | Create a text editor with `editor`, draw its tokens with `look` and read the text and tokens with `value`. |
 | [popover](src/popover.rs) | Create an anchored panel with `new` or add hover delays with `with_delays` and poll the popup. |
 | [tooltip](src/tooltip.rs) | Share one `Tooltip` across a view’s controls. Wrap each with `trigger`, mount `surface` while `shows` names its key and poll the model. |
 | [hover_card](src/hover_card.rs) | Share one `HoverCard` across a view. Wrap each control with `trigger`, mount `surface` while `shows` names its key and poll the model. |

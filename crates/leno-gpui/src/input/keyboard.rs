@@ -1,9 +1,9 @@
 use super::{
-    Access, Editor,
+    Access, Editor, clipboard,
     document::{Distance, Replacement},
     layout::Caret,
 };
-use gpui::{ClipboardItem, Context, KeyDownEvent, Modifiers, Window};
+use gpui::{Context, KeyDownEvent, Modifiers, Window};
 
 impl Editor {
     pub(super) fn key_down(
@@ -84,7 +84,7 @@ impl Editor {
                     doc.replace(Some(range), "", Replacement::Commit);
                 });
             }
-            "enter" if multiline && editable && (modifiers.control || command) => {
+            "enter" if multiline && editable && self.submits(modifiers, command) => {
                 if !event.is_held {
                     cx.emit(super::Event::Submit);
                 }
@@ -108,6 +108,13 @@ impl Editor {
         }
         window.prevent_default();
         cx.stop_propagation();
+    }
+
+    /// Whether Enter with these modifiers submits a multiline editor.
+    fn submits(&self, modifiers: Modifiers, command: bool) -> bool {
+        modifiers.control
+            || command
+            || (self.submit == super::Submit::Return && !modifiers.modified())
     }
 
     fn target(&self, forward: bool, distance: Distance) -> Caret {
@@ -173,24 +180,27 @@ impl Editor {
             "a" => self.edit(window, cx, |doc| doc.select(0..doc.text().len())),
             "c" | "x" if self.is_masked() => {}
             "c" | "x" => {
-                let selected = self.document.selection();
+                let selected = self.document.selected();
                 if !selected.is_empty() {
-                    let text = self.document.text()[selected].to_owned();
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    cx.write_to_clipboard(clipboard::write(&selected));
                     if key == "x" && editable {
                         self.edit(window, cx, |doc| doc.replace(None, "", Replacement::Commit));
                     }
                 }
             }
             "v" if editable && !cfg!(target_family = "wasm") => {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                let item = cx.read_from_clipboard();
+                if let Some(value) =
+                    item.and_then(|item| clipboard::read(&item, self.display.tokens))
+                {
                     self.edit(window, cx, |doc| {
-                        doc.replace(None, &text, Replacement::Commit);
+                        doc.splice(None, &value, Replacement::Commit);
                     });
                 }
             }
             "y" | "z" if editable => {
                 self.edit(window, cx, |doc| doc.undo(key == "y" || modifiers.shift));
+                self.source = super::Source::Other;
             }
             _ => return false,
         }

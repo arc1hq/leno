@@ -153,6 +153,14 @@ fn plain(c: char) -> char {
     }
 }
 
+/// How many bytes the pairs have in common before the first that differs.
+fn shared(pairs: &mut dyn Iterator<Item = (char, char)>) -> usize {
+    pairs
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum()
+}
+
 /// A replacement of a byte range. The range is from before the edit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Edit {
@@ -161,14 +169,28 @@ pub struct Edit {
 }
 
 impl Edit {
-    /// The smallest edit that turns `before` into `after`.
-    pub fn between(before: &str, after: &str) -> Self {
-        let shared = |pairs: &mut dyn Iterator<Item = (char, char)>| {
-            pairs
-                .take_while(|(a, b)| a == b)
-                .map(|(a, _)| a.len_utf8())
-                .sum::<usize>()
+    /// The edit that turned `before` into `after` and left the caret at `caret`.
+    /// Among repeated characters, only the caret tells where the edit was.
+    pub fn ending_at(before: &str, after: &str, caret: usize) -> Self {
+        let placed = || {
+            let (new, rest) = after.split_at_checked(caret)?;
+            let old = before.strip_suffix(rest)?;
+            let start = shared(&mut old.chars().zip(new.chars()));
+            Some(Self {
+                range: start..old.len(),
+                text: new[start..].to_owned(),
+            })
         };
+        let smallest = Self::between(before, after);
+        // A longer edit means that the caret was put elsewhere, as undo does.
+        placed()
+            .filter(|edit| edit.text.len() == smallest.text.len())
+            .unwrap_or(smallest)
+    }
+
+    /// The smallest edit that turns `before` into `after`. If the field also
+    /// reports its caret, [`Edit::ending_at`] is exact.
+    pub fn between(before: &str, after: &str) -> Self {
         let start = shared(&mut before.chars().zip(after.chars()));
         let (old, new) = (&before[start..], &after[start..]);
         let end = shared(&mut old.chars().rev().zip(new.chars().rev()));
@@ -376,8 +398,16 @@ impl Trigger {
         true
     }
 
-    /// End the match and return what a choice replaces, for a token. Also closes
-    /// it when the field loses focus.
+    /// End the match for a choice, and return what it replaces. If the next edit
+    /// writes text with a trigger in its place, such as `@Ada`, typing on after it
+    /// does not open the match again.
+    pub fn pick(&mut self) -> Option<Match> {
+        let active = self.active.take()?;
+        self.chosen = Some((active.rule, active.range.start));
+        Some(active)
+    }
+
+    /// End the match without a choice, as when the field loses focus.
     pub fn take(&mut self) -> Option<Match> {
         self.active.take()
     }
@@ -385,9 +415,7 @@ impl Trigger {
     /// End the match and return the edit that writes `choice` as text. Typing on
     /// after it does not open the match again.
     pub fn choose(&mut self, text: &str, choice: &str) -> Option<Edit> {
-        let active = self.active.take()?;
-        self.chosen = Some((active.rule, active.range.start));
-        Some(active.insert(text, choice))
+        Some(self.pick()?.insert(text, choice))
     }
 
     fn find(&self, text: &str, caret: Option<usize>) -> Option<Match> {
