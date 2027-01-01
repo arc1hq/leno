@@ -28,9 +28,14 @@
 | Number input | [`NumberInput`](./api/leno_rune_ui/number_input/struct.NumberInput.html) | [`NumberInput`](./api/leno_gpui_ui/number_input/struct.NumberInput.html) |
 | OTP input | [`OtpInput`](./api/leno_rune_ui/otp_input/struct.OtpInput.html) | [`OtpInput`](./api/leno_gpui_ui/otp_input/struct.OtpInput.html) |
 | Textarea | [`Textarea`](./api/leno_rune_ui/textarea/struct.Textarea.html) | [`Textarea`](./api/leno_gpui_ui/textarea/struct.Textarea.html) |
+| Editable | [`Editable`](./api/leno_rune_ui/editable/struct.Editable.html) | [`Editable`](./api/leno_gpui_ui/editable/struct.Editable.html) |
 | Field | [`Field`](./api/leno_rune_ui/field/struct.Field.html) | [`Field`](./api/leno_gpui_ui/field/struct.Field.html) |
 | Slider | [`Slider`](./api/leno_rune_ui/slider/struct.Slider.html) | [`Slider`](./api/leno_gpui_ui/slider/struct.Slider.html) |
+| Rating | [`Rating`](./api/leno_rune_ui/rating/struct.Rating.html) | [`Rating`](./api/leno_gpui_ui/rating/struct.Rating.html) |
+| Color picker | [`ColorPicker`](./api/leno_rune_ui/color_picker/struct.ColorPicker.html) | [`ColorPicker`](./api/leno_gpui_ui/color_picker/struct.ColorPicker.html) |
 | Tabs | [`Tabs`](./api/leno_rune_ui/tabs/struct.Tabs.html) | [`Tabs`](./api/leno_gpui_ui/tabs/struct.Tabs.html) |
+| Pagination | [`Pagination`](./api/leno_rune_ui/pagination/struct.Pagination.html) | [`Pagination`](./api/leno_gpui_ui/pagination/struct.Pagination.html) |
+| Stepper | [`Stepper`](./api/leno_rune_ui/stepper/struct.Stepper.html) | [`Stepper`](./api/leno_gpui_ui/stepper/struct.Stepper.html) |
 | Menubar | [`Menubar`](./api/leno_rune_ui/menubar/struct.Menubar.html) | [`Menubar`](./api/leno_gpui_ui/menubar/struct.Menubar.html) |
 | Tree | [`Tree`](./api/leno_rune_ui/tree/struct.Tree.html) | [`Tree`](./api/leno_gpui_ui/tree/struct.Tree.html) |
 | Command | [`Command`](./api/leno_rune_ui/command/struct.Command.html) | [`Command`](./api/leno_gpui_ui/command/struct.Command.html) |
@@ -47,6 +52,7 @@
 | Badge | [`Badge`](./api/leno_rune_ui/badge/struct.Badge.html) | [`Badge`](./api/leno_gpui_ui/badge/struct.Badge.html) |
 | Kbd | [`Kbd`](./api/leno_rune_ui/kbd/struct.Kbd.html) | [`Kbd`](./api/leno_gpui_ui/kbd/struct.Kbd.html) |
 | Table | [`Table`](./api/leno_rune_ui/table/struct.Table.html) | [`Table`](./api/leno_gpui_ui/table/struct.Table.html) |
+| Timeline | [`Timeline`](./api/leno_rune_ui/timeline/struct.Timeline.html) | [`Timeline`](./api/leno_gpui_ui/timeline/struct.Timeline.html) |
 | Accordion | [`Accordion`](./api/leno_rune_ui/accordion/struct.Accordion.html) | [`Accordion`](./api/leno_gpui_ui/accordion/struct.Accordion.html) |
 | Collapsible | [`Collapsible`](./api/leno_rune_ui/collapsible/struct.Collapsible.html) | [`Collapsible`](./api/leno_gpui_ui/collapsible/struct.Collapsible.html) |
 | Resizable | [`Resizable`](./api/leno_rune_ui/resizable/struct.Resizable.html) | [`Resizable`](./api/leno_gpui_ui/resizable/struct.Resizable.html) |
