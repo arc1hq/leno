@@ -12,7 +12,7 @@ use leno_rune_ui::{
     theme::{SPACE, TYPE},
 };
 use rune::{El, KeyEvent, LiveRegion, Tx, row};
-use std::{sync::atomic::AtomicBool, time::Duration};
+use std::sync::atomic::AtomicBool;
 
 #[cfg(test)]
 mod tests;
@@ -33,7 +33,7 @@ impl Default for Lists {
         Self {
             language: listbox::Model::single(Some("en".into())),
             tags,
-            found: AsyncOptions::new(Options::default(), load_tags()),
+            found: tag_server(),
             typed: autocomplete::Model::default(),
             palette: Palette::new("commands"),
             ran: "",
@@ -79,15 +79,39 @@ fn languages() -> [Row<'static, String>; 7] {
         .map(|(key, label, enabled)| Row::Item(Item::new(key.into(), label).enabled(enabled)))
 }
 
-/// Stands in for a server. It runs off the main thread, so it can wait.
+/// Stands in for a server.
 fn load_tags() -> impl Fn(&str, usize) -> Result<Page<(String, String)>, ()> + Send + Sync {
     let fails = AtomicBool::new(true);
     move |query, page| {
-        // Nothing can wait in a browser, so there the answer comes at once.
-        rune::task::sleep(Duration::from_secs_f64(samples::TAG_SECONDS));
         let (items, has_more) = samples::find_tags(query, page, &fails)?;
         Ok(Page { items, has_more })
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn tag_server() -> AsyncOptions<(String, String), ()> {
+    let load = load_tags();
+    AsyncOptions::new(Options::default(), move |query, page| {
+        rune::task::sleep(std::time::Duration::from_secs_f64(samples::TAG_SECONDS));
+        load(query, page)
+    })
+}
+
+/// Nothing may wait in a browser, so there a timer answers.
+#[cfg(target_arch = "wasm32")]
+fn tag_server() -> AsyncOptions<(String, String), ()> {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = setTimeout)]
+        fn set_timeout(run: JsValue, milliseconds: f64);
+    }
+    let load = load_tags();
+    AsyncOptions::with_reply(Options::default(), move |query, page, reply| {
+        let answer = load(query, page);
+        let run = Closure::once_into_js(move || reply.send(answer));
+        set_timeout(run, samples::TAG_SECONDS * 1000.0);
+    })
 }
 
 fn tag_rows(tags: &[(String, String)]) -> Vec<Row<'_, String>> {

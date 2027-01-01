@@ -45,10 +45,7 @@ fn the_crop_moves_with_the_arrows_and_follows_the_shape() {
     configure(&mut rt, false, 2 << 16);
     assert_eq!((crop(&rt).width, crop(&rt).height), (480, 270));
     // The cropper knows its size again, or it would draw nothing.
-    let [_, _, width, _] = rt
-        .presented(&format!("photo-{}-image", rt.state.media.round()))
-        .unwrap()
-        .0;
+    let [_, _, width, _] = rt.presented("photo-image").unwrap().0;
     assert!(width > 50., "{width}");
 }
 

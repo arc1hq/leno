@@ -16,7 +16,7 @@ Use `Model::single` for one choice and `Model::multiple` for several. The best m
 
 To load options while people type, give the list a function that asks your server. Keep an [`AsyncOptions`](./api/leno_rune/async_options/struct.AsyncOptions.html) in your state and pass it to `Model::poll` from the app’s poll hook. It waits for a pause in the typing, drops answers that come too late, and asks for the next page near the end of the list. `loading` shows only when an answer takes a while. Rows of the last search stay until the next ones are there.
 
-The server of this preview is made up. Search for “errors” to see a search fail once, and for a word such as “zebra” to see one without results. A loader runs on a thread of its own, so it can wait. In a browser it can wait only with Rune’s `jspi` feature, which older browsers do not run, so here the answers come at once.
+The server of this preview is made up. Search for “errors” to see a search fail once, and for a word such as “zebra” to see one without results. A loader runs on a thread of its own, so it can wait. In a browser nothing may wait, so there [`AsyncOptions::with_reply`](./api/leno_rune/async_options/struct.AsyncOptions.html#method.with_reply) starts the request and takes the answer later.
 
 ## Styling
 

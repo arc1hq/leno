@@ -12,7 +12,7 @@
 | [`Model::on`](./api/leno_rune_ui/image_cropper/struct.Model.html#method.on) | Takes each event and returns the crop it asks for. Accept and store it, or drop it to refuse. |
 | [`Model::crop`](./api/leno_rune_ui/image_cropper/struct.Model.html#method.crop) | Returns the crop as it is during a drag, to draw a preview with. |
 
-The crop is in the image’s own pixels. Cut it out with your image library when people save. For another image, make a new model with a key of its own, and show the cropper once the image is loaded.
+The crop is in the image’s own pixels. Cut it out with your image library when people save. For another image, make a new model, and show the cropper once the image is loaded.
 
 ## Styling
 

@@ -27,8 +27,6 @@ pub struct Media {
     scroll: scroll_area::Model,
     upload_due: f64,
     cropper: image_cropper::Model,
-    /// Names the cropper. A new model only hears its size in an element with a new key.
-    round: u32,
     /// Drawn when it first shows, like the slides.
     photo: OnceCell<Pixels>,
     pub(super) crop: Crop,
@@ -50,8 +48,7 @@ impl Default for Media {
             refused: String::new(),
             scroll: scroll_area::Model::new(),
             upload_due: 0.,
-            cropper: image_cropper::Model::new("photo-0"),
-            round: 0,
+            cropper: image_cropper::Model::new("photo"),
             photo: OnceCell::new(),
             crop: crop_options(Options::default()).largest(),
             slides: carousel::Model::new("slides"),
@@ -67,10 +64,6 @@ fn paint(scene: Scene, size: Size) -> Pixels {
 }
 
 impl Media {
-    pub fn round(&self) -> u32 {
-        self.round
-    }
-
     /// Move the uploads and the slides on.
     pub fn poll(&mut self, moves: bool, tx: &mut Tx) -> bool {
         let page = self.slides.poll(tx);
@@ -83,11 +76,10 @@ impl Media {
         uploads || page.is_some()
     }
 
-    /// Start again with these options. `before` is what showed until now.
-    pub fn follow(&mut self, options: Options, before: u32) {
-        self.round = before + 1;
+    /// Start again with these options.
+    pub fn follow(&mut self, options: Options) {
         self.crop = crop_options(options).largest();
-        self.cropper = image_cropper::Model::new(&format!("photo-{}", self.round));
+        self.cropper = image_cropper::Model::new("photo");
         self.page = 0;
     }
 }
@@ -137,8 +129,7 @@ pub fn image_cropper(s: &State) -> El {
         disabled: s.disabled,
         ..crop_options(s.options)
     };
-    let key = format!("photo-{}", media.round);
-    let cropper = ImageCropper::new(t, &key, "Profile picture", el().pixels(photo), options)
+    let cropper = ImageCropper::new(t, "photo", "Profile picture", el().pixels(photo), options)
         .round(round)
         .build(
             &media.cropper,

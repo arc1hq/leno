@@ -219,7 +219,7 @@ impl State {
         if let Some(waker) = &next.waker {
             next.lists.set_waker(waker.clone());
         }
-        next.media.follow(next.options, self.media.round());
+        next.media.follow(next.options);
         *self = next;
     }
 
@@ -255,7 +255,7 @@ impl State {
         self.disabled = disabled;
         let options = samples::Options::from_bits(options);
         if options != self.options {
-            self.media.follow(options, self.media.round());
+            self.media.follow(options);
             self.options = options;
         }
     }
