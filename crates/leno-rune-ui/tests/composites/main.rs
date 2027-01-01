@@ -8,6 +8,7 @@ mod date_picker;
 mod drawer;
 mod drawer_snaps;
 mod hover_card;
+mod image_cropper;
 mod menubar;
 mod outline;
 mod pagination;
