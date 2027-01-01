@@ -28,11 +28,16 @@
 | Number input | [`NumberInput`](./api/leno_rune_ui/number_input/struct.NumberInput.html) | [`NumberInput`](./api/leno_gpui_ui/number_input/struct.NumberInput.html) |
 | OTP input | [`OtpInput`](./api/leno_rune_ui/otp_input/struct.OtpInput.html) | [`OtpInput`](./api/leno_gpui_ui/otp_input/struct.OtpInput.html) |
 | Textarea | [`Textarea`](./api/leno_rune_ui/textarea/struct.Textarea.html) | [`Textarea`](./api/leno_gpui_ui/textarea/struct.Textarea.html) |
+| Composer | [`Composer`](./api/leno_rune_ui/composer/struct.Composer.html) | [`Composer`](./api/leno_gpui_ui/composer/struct.Composer.html) |
+| Token input | [`TokenInput`](./api/leno_rune_ui/token_input/struct.TokenInput.html) | [`TokenInput`](./api/leno_gpui_ui/token_input/struct.TokenInput.html) |
+| Trigger menu | [`TriggerMenu`](./api/leno_rune_ui/trigger_menu/struct.TriggerMenu.html) | [`TriggerMenu`](./api/leno_gpui_ui/trigger_menu/struct.TriggerMenu.html) |
+| File input | [`FileInput`](./api/leno_rune_ui/file_input/struct.FileInput.html) | [`FileInput`](./api/leno_gpui_ui/file_input/struct.FileInput.html) |
 | Editable | [`Editable`](./api/leno_rune_ui/editable/struct.Editable.html) | [`Editable`](./api/leno_gpui_ui/editable/struct.Editable.html) |
 | Field | [`Field`](./api/leno_rune_ui/field/struct.Field.html) | [`Field`](./api/leno_gpui_ui/field/struct.Field.html) |
 | Slider | [`Slider`](./api/leno_rune_ui/slider/struct.Slider.html) | [`Slider`](./api/leno_gpui_ui/slider/struct.Slider.html) |
 | Rating | [`Rating`](./api/leno_rune_ui/rating/struct.Rating.html) | [`Rating`](./api/leno_gpui_ui/rating/struct.Rating.html) |
 | Color picker | [`ColorPicker`](./api/leno_rune_ui/color_picker/struct.ColorPicker.html) | [`ColorPicker`](./api/leno_gpui_ui/color_picker/struct.ColorPicker.html) |
+| Image cropper | [`ImageCropper`](./api/leno_rune_ui/image_cropper/struct.ImageCropper.html) | [`ImageCropper`](./api/leno_gpui_ui/image_cropper/struct.ImageCropper.html) |
 | Tabs | [`Tabs`](./api/leno_rune_ui/tabs/struct.Tabs.html) | [`Tabs`](./api/leno_gpui_ui/tabs/struct.Tabs.html) |
 | Pagination | [`Pagination`](./api/leno_rune_ui/pagination/struct.Pagination.html) | [`Pagination`](./api/leno_gpui_ui/pagination/struct.Pagination.html) |
 | Stepper | [`Stepper`](./api/leno_rune_ui/stepper/struct.Stepper.html) | [`Stepper`](./api/leno_gpui_ui/stepper/struct.Stepper.html) |
@@ -56,6 +61,7 @@
 | Accordion | [`Accordion`](./api/leno_rune_ui/accordion/struct.Accordion.html) | [`Accordion`](./api/leno_gpui_ui/accordion/struct.Accordion.html) |
 | Collapsible | [`Collapsible`](./api/leno_rune_ui/collapsible/struct.Collapsible.html) | [`Collapsible`](./api/leno_gpui_ui/collapsible/struct.Collapsible.html) |
 | Resizable | [`Resizable`](./api/leno_rune_ui/resizable/struct.Resizable.html) | [`Resizable`](./api/leno_gpui_ui/resizable/struct.Resizable.html) |
+| Carousel | [`Carousel`](./api/leno_rune_ui/carousel/struct.Carousel.html) | [`Carousel`](./api/leno_gpui_ui/carousel/struct.Carousel.html) |
 | Scroll area | [`ScrollArea`](./api/leno_rune_ui/scroll_area/struct.ScrollArea.html) | [`ScrollArea`](./api/leno_gpui_ui/scroll_area/struct.ScrollArea.html) |
 | Separator | [`Separator`](./api/leno_rune_ui/separator/struct.Separator.html) | [`Separator`](./api/leno_gpui_ui/separator/struct.Separator.html) |
 | Dropdown | [`Menu`](./api/leno_rune_ui/dropdown/struct.Menu.html) | [`Menu`](./api/leno_gpui_ui/dropdown/struct.Menu.html) |

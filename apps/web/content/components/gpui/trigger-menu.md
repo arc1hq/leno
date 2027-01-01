@@ -1,0 +1,27 @@
+## API reference
+
+| Call | Effect |
+| --- | --- |
+| [`Model::new`](./api/leno_gpui/trigger_menu/struct.TriggerMenu.html#method.new) | Takes the editor of a field and a rule for each trigger. Subscribe to it for the [`Event`](./api/leno_gpui/trigger_menu/struct.Event.html) of a choice. |
+| [`Rule::boundary`](./api/leno/behavior/trigger/struct.Rule.html#method.boundary) | Says where the trigger works. With `Boundary::Start` it works only at the start of the text. |
+| [`Model::active`](./api/leno_gpui/trigger_menu/struct.TriggerMenu.html#method.active) | Returns the trigger at the caret and what was typed after it. Its `rule` says which items to pass. |
+| [`Model::insert`](./api/leno_gpui/trigger_menu/struct.TriggerMenu.html#method.insert) | Writes text or a token in place of the trigger. Leave it out to run a command instead. |
+| [`TriggerMenu::new`](./api/leno_gpui_ui/trigger_menu/struct.TriggerMenu.html#method.new) | Takes a key and an accessible name. |
+| [`Item::new`](./api/leno_gpui_ui/trigger_menu/struct.Item.html#method.new) | Takes a key and the text of a suggestion. |
+| [`Item::keywords`](./api/leno_gpui_ui/trigger_menu/struct.Item.html#method.keywords) | Adds words that match without being shown. |
+| [`Item::description`](./api/leno_gpui_ui/trigger_menu/struct.Item.html#method.description) | Shows short text at the end of the row. |
+| [`TriggerMenu::groups`](./api/leno_gpui_ui/trigger_menu/struct.TriggerMenu.html#method.groups) | Names the groups that items refer to by number. |
+| [`TriggerMenu::empty`](./api/leno_gpui_ui/trigger_menu/struct.TriggerMenu.html#method.empty) | Sets the text shown when nothing matches. With an empty text the list hides. |
+| [`TriggerMenu::build`](./api/leno_gpui_ui/trigger_menu/struct.TriggerMenu.html#method.build) | Draws the list at the caret. Render it after the field. It takes no space there. |
+
+The best match comes first. Keywords, initials and small typing mistakes match too. For rows from a server, set `Matching::External` on the model.
+
+[GPUI bindings](./api/leno_gpui/trigger_menu/index.html)
+
+## Styling
+
+The list opens below the caret, or above it where there is more room. Set its width with `width`, and use `style_list` and `style_option` to restyle the parts.
+
+## Accessibility
+
+Focus stays in the text while arrow keys move through the list. The best match is highlighted, so Enter picks it. Escape closes the list and keeps the text.
