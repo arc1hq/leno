@@ -523,6 +523,41 @@
       ]
     },
     {
+      "name": "composer",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "composer.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Composer"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "field",
+        "field-box",
+        "file-input",
+        "icons",
+        "style",
+        "textarea",
+        "theme",
+        "token-input"
+      ],
+      "crates": [
+        {
+          "name": "gpui",
+          "version": "0.3.0",
+          "default_features": false
+        },
+        {
+          "name": "leno-gpui",
+          "version": "{version}"
+        }
+      ]
+    },
+    {
       "name": "context-menu",
       "kind": "component",
       "license": "MIT-0",

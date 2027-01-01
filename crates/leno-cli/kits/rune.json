@@ -556,6 +556,43 @@
       ]
     },
     {
+      "name": "composer",
+      "kind": "component",
+      "license": "MIT-0",
+      "file": "composer.rs",
+      "module": {
+        "public": true,
+        "exports": [
+          "Composer"
+        ]
+      },
+      "needs": [
+        "button",
+        "controls",
+        "field",
+        "field-box",
+        "file-input",
+        "icons",
+        "style",
+        "textarea",
+        "theme",
+        "token-input"
+      ],
+      "crates": [
+        {
+          "name": "leno-rune",
+          "git": "https://github.com/arc1hq/leno",
+          "tag": "v{version}"
+        },
+        {
+          "name": "rune",
+          "git": "https://github.com/anomalyco/rune.git",
+          "rev": "61d168cd43dfa68c2396da70f32c6c43adcbeb22",
+          "default_features": false
+        }
+      ]
+    },
+    {
       "name": "context-menu",
       "kind": "component",
       "license": "MIT-0",
