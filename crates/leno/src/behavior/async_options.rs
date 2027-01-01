@@ -3,6 +3,14 @@
 
 use crate::Ms;
 
+/// How long a request runs before the list says so. Faster answers never show
+/// a loading state.
+pub const PATIENCE: Ms = Ms(150);
+/// A highlight with no more than this many options after it is near the end.
+pub const NEAR_OPTIONS: usize = 3;
+/// Scrolling with no more than this many pixels left is near the end.
+pub const NEAR_PIXELS: f32 = 80.0;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     pub query: String,
@@ -28,6 +36,34 @@ pub enum Status {
     Idle,
     Loading,
     Error,
+}
+
+/// What a list shows besides its options. It changes only once there is
+/// something new to say, so it never flickers while someone types.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Notice {
+    #[default]
+    None,
+    /// The first page is taking a while. Options of the last query may still be there.
+    Loading,
+    /// The next page is taking a while.
+    LoadingMore,
+    /// The query has no options.
+    Empty,
+    /// The first page failed. Any options left are those of the last query.
+    Failed,
+    /// The next page failed. The options before it are good.
+    FailedMore,
+}
+
+/// What to tell someone who cannot see the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum News {
+    Loading,
+    /// How many options there are now.
+    Results(usize),
+    Empty,
+    Failed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,6 +122,11 @@ pub enum Input<'a, T, E> {
     },
     Reload,
     LoadMore,
+    /// The highlight or the scrolling is near the end: see [`NEAR_OPTIONS`] and
+    /// [`NEAR_PIXELS`]. Loads the next page, at most once, however often it is sent.
+    NearEnd,
+    /// Ask again for the page that failed.
+    Retry,
     Cancel,
     Wake,
     Complete(Request, Result<Page<T>, E>),
@@ -100,6 +141,16 @@ pub struct AsyncOptions<T, E = String> {
     serial: u64,
     active: Option<Request>,
     next_page: usize,
+    open: bool,
+    /// The query has its first page.
+    answered: bool,
+    notice: Notice,
+    /// When an unanswered request starts to show.
+    patience: Option<Ms>,
+    /// How many options there were when the end last asked for more.
+    reached: Option<usize>,
+    news: Option<News>,
+    said: u64,
 }
 
 impl<T, E> AsyncOptions<T, E> {
@@ -118,10 +169,17 @@ impl<T, E> AsyncOptions<T, E> {
             serial: 0,
             active: None,
             next_page: 0,
+            open: false,
+            answered: false,
+            notice: Notice::None,
+            patience: None,
+            reached: None,
+            news: None,
+            said: 0,
         };
         let mut effects = Vec::new();
         if options.immediate {
-            this.load(&mut effects);
+            this.load(&mut effects, Ms::ZERO);
         }
         (this, effects)
     }
@@ -130,14 +188,71 @@ impl<T, E> AsyncOptions<T, E> {
         &self.state
     }
 
+    /// When to send [`Input::Wake`].
     pub fn wake_at(&self) -> Option<Ms> {
-        self.due
+        self.due.into_iter().chain(self.patience).min()
+    }
+
+    pub fn notice(&self) -> Notice {
+        self.notice
+    }
+
+    /// The latest news, and a number that changes each time there is some.
+    pub fn news(&self) -> Option<(u64, News)> {
+        self.news.map(|news| (self.said, news))
+    }
+
+    /// Keep up with a field: whether its list is open and what it searches for.
+    /// Opening loads the first page unless it is there. Typing waits for a
+    /// pause. Closing goes back to every option, for the next time.
+    pub fn follow(&mut self, open: bool, query: &str, now: Ms) -> Vec<Effect> {
+        let opened = open && !self.open;
+        self.open = open;
+        let query = if open { query } else { "" };
+        if query != self.state.query {
+            let reason = if open {
+                Reason::InputChange
+            } else {
+                Reason::Close
+            };
+            return self.on(
+                Input::Query {
+                    text: query,
+                    reason,
+                    composing: false,
+                },
+                now,
+            );
+        }
+        if opened && !self.answered && self.state.status != Status::Loading {
+            return self.on(Input::Reload, now);
+        }
+        Vec::new()
     }
 
     fn cancel(&mut self, effects: &mut Vec<Effect>) {
         self.due = None;
+        self.patience = None;
+        self.reached = None;
         if let Some(id) = self.active.take() {
             effects.push(Effect::Abort(id));
+        }
+    }
+
+    fn tell(&mut self, news: News) {
+        self.news = Some(news);
+        self.said = self.said.wrapping_add(1);
+    }
+
+    fn show_loading(&mut self) {
+        let notice = if self.next_page == 0 {
+            Notice::Loading
+        } else {
+            Notice::LoadingMore
+        };
+        if self.notice != notice {
+            self.notice = notice;
+            self.tell(News::Loading);
         }
     }
 
@@ -148,27 +263,46 @@ impl<T, E> AsyncOptions<T, E> {
             .trim_matches(|c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}'));
         let enough = query.encode_utf16().count() >= self.min_length;
         self.state.error = None;
+        if self.next_page == 0 {
+            self.answered = false;
+            if matches!(self.notice, Notice::LoadingMore | Notice::FailedMore) {
+                self.notice = Notice::None;
+            }
+        }
         if enough {
             self.state.status = Status::Loading;
         } else {
             self.state.status = Status::Idle;
             self.state.items.clear();
             self.state.has_more = false;
+            self.notice = Notice::None;
+            self.news = None;
         }
         effects.push(Effect::Changed);
         enough
     }
 
-    fn load(&mut self, effects: &mut Vec<Effect>) {
+    fn load(&mut self, effects: &mut Vec<Effect>, now: Ms) {
         if self.prepare(effects) {
             self.serial = self.serial.wrapping_add(1);
             let id = Request(self.serial);
             self.active = Some(id);
+            self.patience = Some(now.after(PATIENCE));
             effects.push(Effect::Load {
                 id,
                 query: self.state.query.clone(),
                 page: self.next_page,
             });
+        }
+    }
+
+    fn near_end(&mut self, effects: &mut Vec<Effect>, now: Ms) {
+        let count = self.state.items.len();
+        if self.state.status == Status::Idle
+            && self.state.has_more
+            && self.reached.replace(count) != Some(count)
+        {
+            self.load(effects, now);
         }
     }
 
@@ -198,24 +332,41 @@ impl<T, E> AsyncOptions<T, E> {
             Input::Reload => {
                 self.cancel(&mut effects);
                 self.next_page = 0;
-                self.load(&mut effects);
+                self.load(&mut effects, now);
             }
             Input::LoadMore => {
                 if self.state.status != Status::Loading && self.state.has_more {
-                    self.load(&mut effects);
+                    self.load(&mut effects, now);
+                }
+            }
+            Input::NearEnd => self.near_end(&mut effects, now),
+            Input::Retry => {
+                if self.state.status == Status::Error {
+                    self.load(&mut effects, now);
+                    // Someone asked for this, so it shows at once.
+                    if self.active.is_some() {
+                        self.patience = None;
+                        self.show_loading();
+                    }
                 }
             }
             Input::Cancel => {
                 self.cancel(&mut effects);
                 if self.state.status == Status::Loading {
                     self.state.status = Status::Idle;
+                    self.notice = Notice::None;
                     effects.push(Effect::Changed);
                 }
             }
             Input::Wake => {
                 if self.due.is_some_and(|due| now >= due) {
                     self.due = None;
-                    self.load(&mut effects);
+                    self.load(&mut effects, now);
+                }
+                if self.patience.is_some_and(|due| now >= due) {
+                    self.patience = None;
+                    self.show_loading();
+                    effects.push(Effect::Changed);
                 }
             }
             Input::Complete(id, result) => {
@@ -223,26 +374,52 @@ impl<T, E> AsyncOptions<T, E> {
                     return effects;
                 }
                 self.active = None;
-                match result {
-                    Ok(page) => {
-                        if self.next_page == 0 {
-                            self.state.items = page.items;
-                        } else {
-                            self.state.items.extend(page.items);
-                        }
-                        self.next_page = self.next_page.saturating_add(1);
-                        self.state.has_more = page.has_more;
-                        self.state.status = Status::Idle;
-                    }
-                    Err(error) => {
-                        self.state.status = Status::Error;
-                        self.state.error = Some(error);
-                    }
-                }
+                self.complete(result);
                 effects.push(Effect::Changed);
             }
         }
         effects
+    }
+
+    fn complete(&mut self, result: Result<Page<T>, E>) {
+        self.patience = None;
+        let first = self.next_page == 0;
+        match result {
+            Ok(page) => {
+                if first {
+                    self.state.items = page.items;
+                } else {
+                    self.state.items.extend(page.items);
+                }
+                self.next_page = self.next_page.saturating_add(1);
+                self.state.has_more = page.has_more;
+                self.state.status = Status::Idle;
+                self.answered = true;
+                let count = self.state.items.len();
+                // Every option of an empty field is not a result to count, unless
+                // someone was told to wait for it.
+                let waited = matches!(self.notice, Notice::Loading | Notice::LoadingMore);
+                self.notice = Notice::None;
+                if count == 0 {
+                    self.notice = Notice::Empty;
+                    self.tell(News::Empty);
+                } else if waited || !first || !self.state.query.trim().is_empty() {
+                    self.tell(News::Results(count));
+                } else {
+                    self.news = None;
+                }
+            }
+            Err(error) => {
+                self.state.status = Status::Error;
+                self.state.error = Some(error);
+                self.notice = if first {
+                    Notice::Failed
+                } else {
+                    Notice::FailedMore
+                };
+                self.tell(News::Failed);
+            }
+        }
     }
 }
 

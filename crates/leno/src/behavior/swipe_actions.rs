@@ -11,7 +11,14 @@ use crate::{
 
 const SLOP: f32 = 8.0;
 const FLICK: f32 = 0.3;
+/// The share of the row a full swipe covers.
 pub const FULL_SWIPE: f32 = 0.6;
+/// How far past its tray a full swipe goes at least, so that a wide tray can
+/// open without running anything.
+const CLEARANCE: f32 = 40.0;
+/// Trackpads that do not say when the fingers lift are done after this long
+/// without moving.
+pub const QUIET: Ms = Ms(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -70,7 +77,7 @@ impl Row {
         Draft {
             offset: offset.copysign(raw),
             side,
-            full: threshold.is_some_and(|f| distance / width >= f),
+            full: threshold.is_some_and(|f| distance / width >= f && distance >= room + CLEARANCE),
         }
     }
 }
@@ -162,6 +169,31 @@ impl<K: PartialEq> SwipeActions<K> {
         self.press = None;
         self.open = Some(Open { key, side });
         true
+    }
+
+    /// What a button that reveals the actions does: the end tray, then the
+    /// start tray, then closed. Returns the side it opened.
+    pub fn cycle(&mut self, key: K, row: Row) -> Option<Side> {
+        let sides: &[Side] = match self.side(&key) {
+            None => &[Side::End, Side::Start],
+            Some(Side::End) => &[Side::Start],
+            Some(Side::Start) => &[],
+        };
+        let side = sides.iter().copied().find(|s| row.tray(*s).width > 0.0);
+        if let Some(side) = side {
+            return self.show(key, row, side).then_some(side);
+        }
+        self.close();
+        None
+    }
+
+    /// How fast a swipe moves right now, in pixels a millisecond. Read it before
+    /// [`finish`](Self::finish), so the row settles at the speed of the hand.
+    pub fn velocity(&self, now: Ms) -> f32 {
+        self.press
+            .as_ref()
+            .filter(|press| press.draft.is_some())
+            .map_or(0.0, |press| press.velocity.velocity(now))
     }
 
     pub fn close(&mut self) -> Option<Open<K>> {

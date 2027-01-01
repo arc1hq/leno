@@ -123,3 +123,47 @@ fn a_second_contact_cannot_interrupt_and_disabling_drops_a_live_swipe() {
     assert!(!s.finish(Ms(30), false, |_, _| true));
     assert!(s.open().is_none());
 }
+
+#[test]
+fn a_wide_tray_opens_without_running_its_action() {
+    let mut s = SwipeActions::default();
+    let row = Row {
+        start: Tray {
+            width: 160.0,
+            actions: 2,
+        },
+        full_swipe: Some(FULL_SWIPE),
+        ..row()
+    };
+    s.show(1, row, Side::Start);
+    s.begin(1, row, [0.0; 2], Ms(0));
+    s.update([10.0, 0.0], Ms(20));
+    assert!(!s.draft(&1).unwrap().full);
+    assert!(s.velocity(Ms(20)) > 0.0);
+    assert!(!s.finish(Ms(30), false, |_, _| unreachable!()));
+    assert_eq!((s.side(&1), s.velocity(Ms(30))), (Some(Side::Start), 0.0));
+    s.begin(1, row, [0.0; 2], Ms(40));
+    s.update([40.0, 0.0], Ms(60));
+    assert!(s.finish(Ms(70), false, |_, _| true));
+}
+
+#[test]
+fn a_button_shows_each_tray_in_turn() {
+    let mut s = SwipeActions::default();
+    assert_eq!(s.cycle(1, row()), Some(Side::End));
+    assert_eq!(s.cycle(1, row()), Some(Side::Start));
+    assert_eq!(s.cycle(1, row()), None);
+    assert_eq!(s.open(), None);
+    let end_only = Row {
+        start: Tray::default(),
+        ..row()
+    };
+    s.cycle(1, end_only);
+    assert_eq!(s.cycle(2, end_only), Some(Side::End));
+    assert_eq!(s.cycle(2, end_only), None);
+    let disabled = Row {
+        disabled: true,
+        ..row()
+    };
+    assert_eq!(s.cycle(1, disabled), None);
+}
