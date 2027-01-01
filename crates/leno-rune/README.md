@@ -12,7 +12,7 @@ Rune is used from Git, so this crate is too. `leno init` writes both lines for y
 
 ```toml
 [dependencies]
-leno-rune = { git = "https://github.com/arc1hq/leno", tag = "v0.1.0" }
+leno-rune = { git = "https://github.com/arc1hq/leno", tag = "v0.2.0" }
 rune = { git = "https://github.com/anomalyco/rune.git", rev = "61d168cd43dfa68c2396da70f32c6c43adcbeb22", default-features = false }
 ```
 

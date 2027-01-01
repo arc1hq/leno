@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 (2027-01-01)
+
 ### Changes that can break your code
 
 - `leno-theme`: `Metrics` has the new fields `board`, `canvas`, `carousel`, `color_picker`, `composer`, `stepper`, `timeline` and `week`, and `Sizes` has `file_input` and `stars`. If you build one field by field, end it with `..METRICS`, `..METRICS.regular` or `..METRICS.compact`.

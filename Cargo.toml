@@ -4,7 +4,7 @@ members = ["crates/*", "apps/web/guides", "apps/web/preview", "apps/web/gpui-pre
 default-members = ["crates/leno"]
 
 [workspace.package]
-version = "0.2.0-rc.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -13,14 +13,14 @@ homepage = "https://leno.rs"
 
 [workspace.dependencies]
 gpui = { version = "0.3.0", default-features = false }
-leno-gpui = { version = "0.2.0-rc.1", path = "crates/leno-gpui" }
+leno-gpui = { version = "0.2.0", path = "crates/leno-gpui" }
 leno-gpui-ui = { path = "crates/leno-gpui-ui" }
 unicode-segmentation = "1.12"
 web-time = "1"
 rune = { git = "https://github.com/anomalyco/rune.git", rev = "61d168cd43dfa68c2396da70f32c6c43adcbeb22", default-features = false }
-leno = { version = "0.2.0-rc.1", path = "crates/leno" }
-leno-rune = { version = "0.2.0-rc.1", path = "crates/leno-rune" }
-leno-theme = { version = "0.2.0-rc.1", path = "crates/leno-theme" }
+leno = { version = "0.2.0", path = "crates/leno" }
+leno-rune = { version = "0.2.0", path = "crates/leno-rune" }
+leno-theme = { version = "0.2.0", path = "crates/leno-theme" }
 leno-rune-ui = { path = "crates/leno-rune-ui" }
 
 [workspace.lints.rust]
