@@ -121,9 +121,7 @@ impl DateField {
         self.field = next;
         self.marked.clear();
         self.revealed = true;
-        if let Some(rules) = &self.rules {
-            self.field.on(Input::Focus(active), rules);
-        }
+        self.field.activate(active);
         self.changed(window, cx);
     }
 

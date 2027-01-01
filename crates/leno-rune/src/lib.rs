@@ -10,6 +10,7 @@ pub mod button;
 pub mod checkbox;
 pub mod combobox;
 pub mod command;
+pub mod date_field;
 pub mod dialog;
 pub mod disclosure;
 pub mod drawer;

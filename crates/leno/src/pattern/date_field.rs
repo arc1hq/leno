@@ -533,7 +533,9 @@ impl DateField {
         }
     }
 
-    fn activate(&mut self, part: Part) {
+    /// Send keys to this part, when the format has it. An [`Input::Focus`] also
+    /// settles what is typed.
+    pub fn activate(&mut self, part: Part) {
         if self.format.has(part) {
             self.active = part;
         }
