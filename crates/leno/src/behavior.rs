@@ -37,6 +37,7 @@ pub mod spans;
 pub mod spatial;
 pub mod swipe;
 pub mod swipe_actions;
+pub mod token_text;
 pub mod transfer;
 pub mod tree_collection;
 pub mod tree_reorder;
