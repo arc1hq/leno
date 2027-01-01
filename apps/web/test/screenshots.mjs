@@ -5,10 +5,16 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { components } from "../plugins/catalog.ts"
 import { setup, waitForPreview } from "./browser.mjs"
 
+// Usage: npm run screenshots, or SCREENSHOTS=button,drawer npm run screenshots for these alone.
+const only = process.env.SCREENSHOTS?.split(",")
+const wanted = components.filter(({ slug }) => !only || only.includes(slug))
+
 // These never hold still, even with reduced motion, so their images are kept for a person to check.
 const moving = ["skeleton", "spinner"]
 // These open under the pointer and close when it leaves.
 const hovered = ["tooltip", "hover-card"]
+// These scroll sideways on a narrow screen.
+const wide = ["week-view", "board"]
 const opens = ({ slug, group }) =>
   group === "Overlays" || ["select", "command", "toast", "menubar"].includes(slug)
 
@@ -27,6 +33,8 @@ async function openPreview(page, canvas, slug) {
   const { x, y, width, height } = await canvas.boundingBox()
   if (slug === "toast") return page.mouse.click(x + width / 2 - 30, y + height / 2)
   if (slug === "menubar") return page.mouse.click(x + width / 2 - 45, y + height / 2)
+  // The map of the drawer has its buttons at the top left.
+  if (slug === "drawer") return page.mouse.click(x + 120, y + 34)
   if (slug === "context-menu") return canvas.click({ button: "right" })
   if (!hovered.includes(slug)) return canvas.click()
   const closed = await canvas.screenshot()
@@ -99,7 +107,7 @@ for (const [variant, width, dark] of [
     await page.setViewportSize({ width, height: width > 768 ? 940 : 812 })
     await page.goto("http://leno.localhost/components/gpui/button")
     if (dark) await page.locator("#scheme").click()
-    for (const { slug, group } of components) {
+    for (const { slug, group } of wanted) {
       // A pointer that rests where the next trigger appears opens it too early.
       await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
@@ -136,7 +144,7 @@ for (const [variant, width, dark] of [
     await page.goto("http://leno.localhost/components/rune/button")
     if (dark) await page.locator("#scheme").click()
     await tree.getByRole("button").waitFor({ state: "attached" })
-    for (const { slug, group } of components) {
+    for (const { slug, group } of wanted) {
       // A pointer that rests where the next trigger appears opens it too early.
       await page.mouse.move(0, 0)
       await page.locator('#list a[data-slug="' + slug + '"]').evaluate((link) => link.click())
@@ -161,7 +169,7 @@ for (const [variant, width, dark] of [
       if (!hovered.includes(slug)) await page.mouse.move(0, 0)
       await page.evaluate(() => document.fonts.ready)
       const image = await capture(canvas, directory + "/" + slug + ".png", slug)
-      const overflow = await tree.evaluate((root) => {
+      const overflow = await tree.evaluate((root, sideways) => {
         const stage = root.getBoundingClientRect()
         return [...root.querySelectorAll("*")]
           .filter((el) => {
@@ -171,13 +179,12 @@ for (const [variant, width, dark] of [
             return (
               b.width > 0 &&
               b.height > 0 &&
-              (b.x < stage.x - 1 ||
-                b.right > stage.right + 1 ||
+              ((!(sideways && scrollContent) && (b.x < stage.x - 1 || b.right > stage.right + 1)) ||
                 (!scrollContent && (b.y < stage.y - 1 || b.bottom > stage.bottom + 1)))
             )
           })
           .map((el) => el.getAttribute("role") || el.tagName)
-      })
+      }, wide.includes(slug))
       assert.deepEqual(overflow, [], slug + " exceeds its canvas")
       assert.equal(await page.evaluate(() => document.body.scrollWidth), width, slug)
       if (!moving.includes(slug)) await compare(canvas, image, variant + "/" + slug)
