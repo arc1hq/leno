@@ -28,6 +28,7 @@ pub mod toast;
 pub mod toolbar;
 pub mod tooltip;
 pub mod tree;
+pub mod wheel_picker;
 
 mod cover;
 mod fade;

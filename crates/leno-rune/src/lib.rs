@@ -40,3 +40,4 @@ pub mod toggle;
 pub mod toolbar;
 pub mod tooltip;
 pub mod tree;
+pub mod wheel_picker;
