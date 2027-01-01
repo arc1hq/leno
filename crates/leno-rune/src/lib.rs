@@ -39,4 +39,5 @@ pub mod toast;
 pub mod toggle;
 pub mod toolbar;
 pub mod tooltip;
+pub mod transfer;
 pub mod tree;
