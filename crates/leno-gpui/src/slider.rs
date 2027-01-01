@@ -569,7 +569,7 @@ pub(crate) fn number(data: &ActionData) -> Option<f32> {
     }
 }
 
-fn key(stroke: &Keystroke, rtl: bool) -> Option<Key> {
+pub(crate) fn key(stroke: &Keystroke, rtl: bool) -> Option<Key> {
     let modifiers = stroke.modifiers;
     if modifiers.control || modifiers.alt || modifiers.platform {
         return None;

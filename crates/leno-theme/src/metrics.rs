@@ -36,6 +36,14 @@ pub struct Slot {
     pub font: Text,
 }
 
+/// The stars of a rating. Each one sits in the middle of its own part of the
+/// row, with half the `gap` on each side.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stars {
+    pub size: f32,
+    pub gap: f32,
+}
+
 /// Dimensions that change with the view's density. `field` is the type inside
 /// text editors and select triggers. A dialog action wraps below `action_width`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,6 +58,7 @@ pub struct Sizes {
     pub select_width: f32,
     pub select_row: f32,
     pub slot: Slot,
+    pub stars: Stars,
 }
 
 /// Button sizes that ignore the view's density.
@@ -238,6 +247,40 @@ pub struct Table {
     pub cell: Text,
 }
 
+/// Steps joined by lines. `mark` is the diameter of a step's number, and `inset`
+/// the space around the button that holds it. A horizontal line is at least
+/// `least` long, and `space` separates vertical steps.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stepper {
+    pub mark: f32,
+    pub icon: f32,
+    pub inset: f32,
+    pub gap: f32,
+    pub line: f32,
+    pub least: f32,
+    pub space: f32,
+    pub number: Text,
+    pub title: Text,
+    pub description: Text,
+}
+
+/// Events joined by a line. An event has a `dot`, or an icon in a `disc`. `rest`
+/// keeps the line off the markers, and `space` separates events.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timeline {
+    pub dot: f32,
+    pub disc: f32,
+    pub icon: f32,
+    pub line: f32,
+    pub rest: f32,
+    pub gap: f32,
+    pub space: f32,
+    pub title: Text,
+    pub time: Text,
+    pub content: Text,
+    pub heading: Text,
+}
+
 /// The size of every component. Change a field to resize that component
 /// throughout the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -269,6 +312,8 @@ pub struct Metrics {
     pub divider: Divider,
     pub tree: Tree,
     pub table: Table,
+    pub stepper: Stepper,
+    pub timeline: Timeline,
 }
 
 const REGULAR: Size = Size {
@@ -324,6 +369,10 @@ pub const METRICS: Metrics = Metrics {
                 ..TYPE.input
             },
         },
+        stars: Stars {
+            size: 20.0,
+            gap: 4.0,
+        },
     },
     compact: Sizes {
         control: COMPACT,
@@ -346,6 +395,10 @@ pub const METRICS: Metrics = Metrics {
             gap: 6.0,
             break_gap: 8.0,
             font: TYPE.input,
+        },
+        stars: Stars {
+            size: 16.0,
+            gap: 2.0,
         },
     },
     button: Buttons {
@@ -516,6 +569,31 @@ pub const METRICS: Metrics = Metrics {
         padding: 12.0,
         heading: CAPTION,
         cell: TYPE.input,
+    },
+    stepper: Stepper {
+        mark: 24.0,
+        icon: 14.0,
+        inset: 4.0,
+        gap: SPACE.stack,
+        line: 1.0,
+        least: 16.0,
+        space: SPACE.card,
+        number: CAPTION,
+        title: TYPE.action,
+        description: TYPE.body,
+    },
+    timeline: Timeline {
+        dot: 8.0,
+        disc: 24.0,
+        icon: 14.0,
+        line: 1.0,
+        rest: 4.0,
+        gap: SPACE.group,
+        space: SPACE.section,
+        title: TYPE.action,
+        time: TYPE.small,
+        content: TYPE.body,
+        heading: CAPTION,
     },
 };
 

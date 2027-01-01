@@ -70,6 +70,9 @@ pub mod number_input {}
 #[doc = include_str!("../docs/examples/otp-input.md")]
 pub mod otp_input {}
 
+#[doc = include_str!("../docs/examples/pagination.md")]
+pub mod pagination {}
+
 #[doc = include_str!("../docs/examples/password-input.md")]
 pub mod password_input {}
 
@@ -81,6 +84,9 @@ pub mod progress {}
 
 #[doc = include_str!("../docs/examples/radio.md")]
 pub mod radio {}
+
+#[doc = include_str!("../docs/examples/rating.md")]
+pub mod rating {}
 
 #[doc = include_str!("../docs/examples/resizable.md")]
 pub mod resizable {}
@@ -106,6 +112,9 @@ pub mod slider {}
 #[doc = include_str!("../docs/examples/spinner.md")]
 pub mod spinner {}
 
+#[doc = include_str!("../docs/examples/stepper.md")]
+pub mod stepper {}
+
 #[doc = include_str!("../docs/examples/switch.md")]
 pub mod switch {}
 
@@ -117,6 +126,9 @@ pub mod tabs {}
 
 #[doc = include_str!("../docs/examples/textarea.md")]
 pub mod textarea {}
+
+#[doc = include_str!("../docs/examples/timeline.md")]
+pub mod timeline {}
 
 #[doc = include_str!("../docs/examples/toast.md")]
 pub mod toast {}

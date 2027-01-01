@@ -6,8 +6,10 @@
 //! | Navigate options or submenus | [menu], [menubar], [select], [combobox], [command], [tree] |
 //! | Coordinate form state | [checkbox], [field], [number], [otp], [slider] |
 //! | Pick or type a date | [calendar], [date_field] |
+//! | Coordinate form state | [checkbox], [field], [number], [otp], [rating], [slider] |
+//! | Move through pages or steps | [pagination], [stepper] |
 //! | Show a panel or notification | [dialog], [card], [tooltip], [toast] |
-//! | Resize or order content | [panes], [table] |
+//! | Resize or order content | [panes], [table], [timeline] |
 //! | Report load state or progress | [avatar], [progress] |
 //!
 //! # Remember a partial selection
@@ -48,12 +50,16 @@ pub mod menu;
 pub mod menubar;
 pub mod number;
 pub mod otp;
+pub mod pagination;
 pub mod panes;
 pub mod progress;
+pub mod rating;
 pub mod scroll_area;
 pub mod select;
 pub mod slider;
+pub mod stepper;
 pub mod table;
+pub mod timeline;
 pub mod toast;
 pub mod tooltip;
 pub mod tree;

@@ -248,7 +248,7 @@ pub fn thumb<S: 'static>(
     clippy::cast_possible_truncation,
     reason = "Rune uses f64 for assistive input and Leno uses f32"
 )]
-fn narrow(value: f64) -> f32 {
+pub(crate) fn narrow(value: f64) -> f32 {
     value as f32
 }
 
@@ -256,7 +256,7 @@ fn narrow(value: f64) -> f32 {
     clippy::wildcard_enum_match_arm,
     reason = "leave unrelated Rune keys to the host"
 )]
-fn key(event: &KeyEvent, rtl: bool) -> Option<Step> {
+pub(crate) fn key(event: &KeyEvent, rtl: bool) -> Option<Step> {
     let mods = event.mods;
     if mods.cmd || mods.ctrl || mods.logo || mods.alt {
         return None;

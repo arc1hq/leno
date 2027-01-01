@@ -27,6 +27,8 @@ pub struct Toolbar {
     id: ElementId,
     orientation: Orientation,
     rtl: bool,
+    clamped: bool,
+    entry: Option<SharedString>,
 }
 
 #[derive(Default)]
@@ -43,6 +45,8 @@ impl Toolbar {
             id: id.into(),
             orientation: Orientation::Horizontal,
             rtl: false,
+            clamped: false,
+            entry: None,
         }
     }
 
@@ -53,6 +57,18 @@ impl Toolbar {
 
     pub fn rtl(mut self, rtl: bool) -> Self {
         self.rtl = rtl;
+        self
+    }
+
+    /// Stop at the ends instead of going around.
+    pub(crate) fn clamped(mut self) -> Self {
+        self.clamped = true;
+        self
+    }
+
+    /// Let Tab enter at this key, instead of where focus was last.
+    pub(crate) fn enter_at(mut self, key: SharedString) -> Self {
+        self.entry = Some(key);
         self
     }
 
@@ -82,7 +98,8 @@ impl Toolbar {
             if let Some(at) = holding {
                 state.last = rows.key(at).cloned();
             }
-            let last = state.last.as_ref().and_then(|key| rows.reaches(key));
+            let last = self.entry.as_ref().or(state.last.as_ref());
+            let last = last.and_then(|key| rows.reaches(key));
             let near = || {
                 let (before, after) = (0..state.at, state.at..handles.len());
                 after.chain(before.rev()).find(|&at| rows.reachable(at))
@@ -105,6 +122,7 @@ impl Toolbar {
             handles,
             orientation: self.orientation,
             rtl: self.rtl,
+            looping: !self.clamped,
         }))
     }
 }
@@ -114,6 +132,7 @@ struct Bar {
     handles: Vec<FocusHandle>,
     orientation: Orientation,
     rtl: bool,
+    looping: bool,
 }
 
 /// The focus handles of one render.
@@ -132,6 +151,12 @@ impl Stops {
             .on_key_down(move |event, window, cx| bar.key(at, event, window, cx))
     }
 
+    /// Whether the control has focus and the keyboard was used last.
+    pub(crate) fn is_focus_visible(&self, at: usize, window: &Window) -> bool {
+        let focus = self.0.handles.get(at);
+        window.last_input_was_keyboard() && focus.is_some_and(|focus| focus.is_focused(window))
+    }
+
     /// Give the bar around the controls its role.
     pub fn root(&self, bar: Stateful<Div>, name: impl Into<SharedString>) -> Stateful<Div> {
         bar.role(Role::Toolbar)
@@ -146,7 +171,9 @@ impl Stops {
 impl Bar {
     fn key(&self, at: usize, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
         let key = &event.keystroke;
-        if key.modifiers.modified() || window.default_prevented() {
+        // Keys from something inside a control are its own.
+        let focused = self.handles[at].is_focused(window);
+        if !focused || key.modifiers.modified() || window.default_prevented() {
             return;
         }
         let axis = Axis::from(self.orientation);
@@ -164,7 +191,11 @@ impl Bar {
         };
         window.prevent_default();
         cx.stop_propagation();
-        let next = roving::step(&self.rows, Some(at), nav, Rove::default());
+        let options = Rove {
+            looping: self.looping,
+            ..Rove::default()
+        };
+        let next = roving::step(&self.rows, Some(at), nav, options);
         if let Some(focus) = next.and_then(|next| self.handles.get(next)) {
             focus.focus(window, cx);
             window.refresh();
