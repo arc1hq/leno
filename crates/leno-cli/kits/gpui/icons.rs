@@ -89,6 +89,38 @@ pub(crate) const CARET_DOWN: Icon = Icon {
     curves: &[],
 };
 
+pub(crate) const CARET_LEFT: Icon = Icon {
+    circle: None,
+    lines: &[&[(160., 208.), (80., 128.), (160., 48.)]],
+    curves: &[],
+};
+
+pub(crate) const CARET_RIGHT: Icon = Icon {
+    circle: None,
+    lines: &[&[(96., 48.), (176., 128.), (96., 208.)]],
+    curves: &[],
+};
+
+pub(crate) const CALENDAR_BLANK: Icon = Icon {
+    circle: None,
+    lines: &[
+        &[(176., 24.), (176., 56.)],
+        &[(80., 24.), (80., 56.)],
+        &[(40., 88.), (216., 88.)],
+    ],
+    curves: &[
+        Step::From((48., 40.)),
+        Step::Line((208., 40.)),
+        Step::Arc(8., true, (216., 48.)),
+        Step::Line((216., 208.)),
+        Step::Arc(8., true, (208., 216.)),
+        Step::Line((48., 216.)),
+        Step::Arc(8., true, (40., 208.)),
+        Step::Line((40., 48.)),
+        Step::Arc(8., true, (48., 40.)),
+    ],
+};
+
 pub(crate) const PLUS: Icon = Icon {
     circle: None,
     lines: &[&[(40., 128.), (216., 128.)], &[(128., 40.), (128., 216.)]],

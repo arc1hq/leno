@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT-0
+
+//! A calendar in a popover, for any control that holds a date.
+
+use std::{cell::Cell, rc::Rc};
+
+use gpui::{Anchor, App, Div, FocusHandle, Focusable, SharedString, Window, div, prelude::*, px};
+use leno_gpui::{
+    choices,
+    panels::{Popup, Surface},
+};
+
+use super::{
+    button::{ButtonKind, raised},
+    calendar::{self, Calendar, Event, Status, Value},
+    controls::ButtonSize,
+    popup::{GAP, surface},
+    style::{Theme, typography},
+    theme::{MOTION, SPACE},
+};
+
+/// A date or a range that one press picks, such as the last seven days.
+#[derive(Clone, Debug)]
+pub struct Preset {
+    label: SharedString,
+    value: Value,
+}
+
+impl Preset {
+    pub fn new(label: impl Into<SharedString>, value: Value) -> Self {
+        Self {
+            label: label.into(),
+            value,
+        }
+    }
+}
+
+/// The calendar and whether it is open.
+#[derive(Clone)]
+pub struct Model {
+    pub(crate) popup: Popup,
+    pub(crate) calendar: calendar::Model,
+    opened: Rc<Cell<bool>>,
+}
+
+impl Model {
+    pub fn new(key: impl Into<SharedString>, cx: &App) -> Self {
+        let key = key.into();
+        let calendar = calendar::Model::new(cx);
+        let popup = Popup::popover(format!("{key}-popup"), cx);
+        popup.set_initial_focus(Some(calendar.focus_handle(cx)));
+        Self {
+            popup,
+            calendar,
+            opened: Rc::default(),
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.popup.is_open()
+    }
+
+    /// Focus goes back to where it was once the calendar closes.
+    pub fn open(&self, window: &mut Window, cx: &mut App) {
+        self.popup.open(window, cx);
+    }
+
+    pub fn close(&self, window: &mut Window, cx: &mut App) {
+        self.popup.close(window, cx);
+    }
+
+    /// The calendar inside, to show a month.
+    pub fn calendar(&self) -> &calendar::Model {
+        &self.calendar
+    }
+}
+
+impl Focusable for Model {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.popup.trigger_focus().clone()
+    }
+}
+
+pub(crate) type OnChange = Rc<dyn Fn(&Value, &mut Window, &mut App)>;
+
+/// What floats below the control: the presets and the calendar.
+pub(crate) struct DatePopup {
+    pub theme: Theme,
+    pub name: SharedString,
+    pub calendar: Calendar,
+    pub presets: Vec<Preset>,
+    pub rtl: bool,
+}
+
+impl DatePopup {
+    /// Put the calendar beside `anchor`. Something in it opens the popup, such as a
+    /// button from [`Popup::trigger`].
+    pub fn attach(
+        self,
+        anchor: impl IntoElement,
+        model: &Model,
+        value: &Value,
+        on_change: OnChange,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let popup = &model.popup;
+        let edge = if self.rtl {
+            Anchor::BottomRight
+        } else {
+            Anchor::BottomLeft
+        };
+        popup.set_placement(edge, px(GAP));
+        if model.opened.replace(popup.is_open()) != popup.is_open() && popup.is_open() {
+            model.calendar.restart();
+        }
+        let surface =
+            |window: &mut Window, cx: &mut App| self.content(model, value, on_change, window, cx);
+        popup.attach(anchor, surface, window, cx)
+    }
+
+    fn content(
+        self,
+        model: &Model,
+        value: &Value,
+        on_change: OnChange,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Surface {
+        let t = self.theme;
+        let popup = &model.popup;
+        let room = popup.available_size(window);
+        let presets = (!self.presets.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .gap(px(SPACE.tight))
+                .p(px(SPACE.stack))
+                .border_color(t.border)
+                .map(|el| {
+                    if self.rtl {
+                        el.border_l_1()
+                    } else {
+                        el.border_r_1()
+                    }
+                })
+                .children(
+                    self.presets
+                        .iter()
+                        .enumerate()
+                        .map(|(at, preset)| self.preset(at, preset, popup, value, &on_change)),
+                )
+        });
+        let close = popup.clone();
+        let on = move |event: &Event, window: &mut Window, cx: &mut App| match event {
+            Event::Change(value) => on_change(value, window, cx),
+            Event::Picked => close.close(window, cx),
+            Event::Turned(_) => {}
+        };
+        let mut calendar = self.calendar;
+        // A press on the selected day closes the popup instead of clearing it.
+        calendar.rules.required |= !matches!(value, Value::Multiple(_));
+        let calendar = calendar.bind(&model.calendar, value, Rc::new(on), window, cx);
+        let body = div()
+            .id(format!("{}-body", popup.id()))
+            .flex()
+            .when(self.rtl, Styled::flex_row_reverse)
+            .min_h_0()
+            .overflow_scroll()
+            .children(presets)
+            .child(calendar);
+        let panel = surface(div(), &t)
+            .id(popup.id())
+            .aria_label(self.name)
+            .flex()
+            .flex_col()
+            .max_w(room.width)
+            .max_h(room.height)
+            .child(body);
+        Surface::new(panel).motion(
+            MOTION.overlay.seconds * t.motion_scale(),
+            MOTION.exit.seconds * t.motion_scale(),
+        )
+    }
+
+    fn preset(
+        &self,
+        at: usize,
+        preset: &Preset,
+        popup: &Popup,
+        value: &Value,
+        on_change: &OnChange,
+    ) -> impl IntoElement + use<> {
+        let t = &self.theme;
+        let current = preset.value == *value;
+        let status = if self.calendar.allows(&preset.value) {
+            Status::Enabled
+        } else {
+            Status::Unavailable
+        };
+        let size = ButtonSize::Sm.metrics(t);
+        let key = format!("{}-preset-{at}", popup.id());
+        let face = div()
+            .id(key.clone())
+            .debug_selector(move || key)
+            .aria_label(preset.label.clone())
+            .flex()
+            .items_center()
+            .h(px(size.height))
+            .px(px(size.padding))
+            .rounded(px(size.radius))
+            .whitespace_nowrap()
+            .cursor_default()
+            .when(self.rtl, Styled::flex_row_reverse)
+            .child(preset.label.clone());
+        let face = raised(typography(face, size.font), t, ButtonKind::Ghost, status)
+            .when(current, |el| el.bg(t.item_highlight));
+        let (next, close, on_change) = (preset.value.clone(), popup.clone(), on_change.clone());
+        choices::toggle(face, current, status, move |_, window, cx| {
+            if !current {
+                on_change(&next, window, cx);
+            }
+            close.close(window, cx);
+        })
+    }
+}

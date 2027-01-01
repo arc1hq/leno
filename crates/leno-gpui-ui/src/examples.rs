@@ -19,6 +19,9 @@ pub mod button {}
 #[doc = include_str!("../docs/examples/button-group.md")]
 pub mod button_group {}
 
+#[doc = include_str!("../docs/examples/calendar.md")]
+pub mod calendar {}
+
 #[doc = include_str!("../docs/examples/checkbox.md")]
 pub mod checkbox {}
 
@@ -33,6 +36,9 @@ pub mod command {}
 
 #[doc = include_str!("../docs/examples/context-menu.md")]
 pub mod context_menu {}
+
+#[doc = include_str!("../docs/examples/date-picker.md")]
+pub mod date_picker {}
 
 #[doc = include_str!("../docs/examples/dialog.md")]
 pub mod dialog {}

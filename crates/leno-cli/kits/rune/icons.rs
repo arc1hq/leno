@@ -34,10 +34,22 @@ pub static CARET_DOWN: Icon = Icon {
     body: r#"<path fill="currentColor" d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/>"#,
 };
 
+pub static CARET_LEFT: Icon = Icon {
+    name: "ph-caret-left",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/>"#,
+};
+
 pub static CARET_RIGHT: Icon = Icon {
     name: "ph-caret-right",
     view: 256.0,
     body: r#"<path fill="currentColor" d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/>"#,
+};
+
+pub static CALENDAR_BLANK: Icon = Icon {
+    name: "ph-calendar-blank",
+    view: 256.0,
+    body: r#"<path fill="currentColor" d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/>"#,
 };
 
 pub static PLUS: Icon = Icon {
