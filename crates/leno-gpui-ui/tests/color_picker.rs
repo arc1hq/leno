@@ -6,6 +6,7 @@ use leno_gpui_ui::{
     ColorPicker, Panel, Popup,
     color_picker::{Color, Event, Format, Model},
     theme,
+    theme::DISABLED,
 };
 
 const BLUE: u32 = 0x3b_82_f6;
@@ -369,4 +370,71 @@ fn escape_settles_the_picker_before_it_closes_a_popover(cx: &mut TestAppContext)
     assert!(!popup.is_open());
     app.cx
         .update(|window, _| assert!(popup.trigger_focus().is_focused(window)));
+}
+
+#[gpui::test]
+fn a_gray_typed_as_oklch_keeps_the_hue(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |_| {});
+    let hue = app.color().hue();
+    for (typed, hex) in [
+        ("oklch(0.7 0 0)", "#9e9e9e"),
+        ("oklch(0 0.1 30)", "#000000"),
+        ("oklch(1 0.2 30)", "#ffffff"),
+    ] {
+        app.type_in(typed);
+        app.keys("enter");
+        assert_eq!(app.hex(), hex);
+        assert!((app.color().hue() - hue).abs() < 0.001, "{typed}");
+    }
+}
+
+#[gpui::test]
+fn saving_each_step_of_a_drag_in_8_bits_does_not_move_the_hue(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |_| {});
+    let hue = app.color().hue();
+    let at = app.within("fill-area", 0.5, 0.5);
+    app.down(at);
+    for y in [0.9, 0.97, 0.99, 1., 0.99, 0.97, 0.5] {
+        let to = app.within("fill-area", 0.1, y);
+        app.drag(to);
+        app.model.update_in(app.cx, |model, window, cx| {
+            model.set(Color::packed(model.color().to_packed()), window, cx);
+        });
+        assert!((app.color().hue() - hue).abs() < 0.001, "{y}");
+    }
+    app.up(at);
+}
+
+#[gpui::test]
+fn a_picker_disabled_during_a_drag_works_again_later(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |_| {});
+    let at = app.within("fill-area", 0.3, 0.5);
+    app.down(at);
+    for disabled in [true, false] {
+        app.view.update(app.cx, |this, cx| {
+            this.disabled = disabled;
+            cx.notify();
+        });
+        app.cx.run_until_parked();
+        app.up(at);
+    }
+    let before = app.color();
+    app.cx.update(Window::blur);
+    app.cx.update(Window::focus_next);
+    app.keys("left");
+    assert!(app.color().saturation() < before.saturation(), "keys work");
+}
+
+#[gpui::test]
+fn one_veil_dims_the_disabled_square(cx: &mut TestAppContext) {
+    let mut app = App::new(cx, |fixture| fixture.disabled = true);
+    let area = app.rect("fill-area");
+    let veil = theme(false).bg.alpha(1. - DISABLED);
+    let (quads, scale) = app
+        .cx
+        .update(|window, _| (window.painted_quads(), window.scale_factor()));
+    let over = quads.iter().filter(|quad| {
+        quad.bounds.map(|part| px(part.0 / scale)) == area && quad.background == veil.into()
+    });
+    assert!(over.count() > 0);
 }
