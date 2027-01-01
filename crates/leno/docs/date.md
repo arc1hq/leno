@@ -45,6 +45,7 @@ assert_eq!(end.add_days(1).to_string(), "2026-02-01");
 assert_eq!(end.days_until(end.add_years(1)), 365);
 assert_eq!(end.weekday(), Weekday::Saturday);
 assert_eq!(end.start_of_week(Weekday::Monday).to_string(), "2026-01-26");
+assert_eq!(end.iso_week(), 5);
 assert_eq!(end.within(None, Some(end.add_days(-1))).day(), 30);
 ```
 

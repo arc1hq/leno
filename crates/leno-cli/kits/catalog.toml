@@ -372,6 +372,35 @@ keys = [
 ]
 
 [[component]]
+name = "calendar"
+title = "Calendar"
+category = "Forms"
+icon = "calendar-dots"
+description = "Pick one day, several days or a range from months side by side."
+keys = [
+  ["← / →", "Go to the previous or next day"],
+  ["↑ / ↓", "Go to the same day of the previous or next week"],
+  ["Home / End", "Go to the first or last day of the week"],
+  ["Page Up / Page Down", "Go to the previous or next month. With Shift, a year"],
+  ["Enter / Space", "Pick the focused day"],
+  ["Esc", "Give up a range that has only a start"],
+]
+
+[[component]]
+name = "date-picker"
+title = "Date Picker"
+category = "Forms"
+icon = "calendar-blank"
+description = "A field that opens a calendar for a date or a range."
+keys = [
+  ["Enter / Space", "Open the calendar or pick the focused day"],
+  ["← / → / ↑ / ↓", "Move between days"],
+  ["Page Up / Page Down", "Go to the previous or next month. With Shift, a year"],
+  ["Tab", "Move between the presets, the buttons and the days"],
+  ["Esc", "Close the calendar and keep the value"],
+]
+
+[[component]]
 name = "listbox"
 title = "Listbox"
 category = "Forms"

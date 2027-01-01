@@ -10,6 +10,7 @@ pub mod alert_dialog;
 pub mod area;
 pub mod async_options;
 pub mod button;
+pub mod calendar;
 pub mod canvas;
 pub mod checkbox;
 pub mod combobox;

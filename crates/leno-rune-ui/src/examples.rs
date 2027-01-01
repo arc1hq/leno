@@ -23,6 +23,8 @@ pub mod button_group {}
 
 #[doc = include_str!("../docs/examples/canvas.md")]
 pub mod canvas {}
+#[doc = include_str!("../docs/examples/calendar.md")]
+pub mod calendar {}
 
 #[doc = include_str!("../docs/examples/checkbox.md")]
 pub mod checkbox {}
@@ -44,6 +46,8 @@ pub mod context_menu {}
 
 #[doc = include_str!("../docs/examples/date-input.md")]
 pub mod date_input {}
+#[doc = include_str!("../docs/examples/date-picker.md")]
+pub mod date_picker {}
 
 #[doc = include_str!("../docs/examples/dialog.md")]
 pub mod dialog {}

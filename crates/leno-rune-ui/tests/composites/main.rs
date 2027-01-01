@@ -1,8 +1,10 @@
 //! Bars, overlays and data controls, each driven through a laid-out view.
 
 mod board;
+mod calendar;
 mod canvas;
 mod context_menu;
+mod date_picker;
 mod drawer;
 mod drawer_snaps;
 mod hover_card;

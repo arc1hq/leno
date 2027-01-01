@@ -33,7 +33,7 @@ assert_eq!(day.label(&ENGLISH), "Saturday, October 17, 2026");
 Apply the outcome in this order:
 
 1. `changed`: tell the app about `value`.
-2. `month`: announce the new `heading`.
+2. `month`: announce the new `heading`. `announcement` has the words, also for the ends of a range.
 3. `focus`: move keyboard focus to that day, once it is drawn.
 4. `picked`: close the popup, if there is one.
 
@@ -142,4 +142,4 @@ Call `restart` when the popup opens, then focus `stop`. With a text field beside
 
 Days that show twice would confuse focus, so days of another month appear only before the first month and after the last one. They take presses but no focus.
 
-Give the months the role of a grid and the days the role of a cell. Name each day with `Day::label`, and expose `selected` and `disabled` as states. Head the columns with `Names::weekday_short`, and name them with `Names::weekday`, in the order of `first_weekday.week()`.
+Give all the months together the role of one grid, as they have one Tab stop, and the days the role of a cell. Name each day with `Day::label`, and expose `selected` and `disabled` as states. Head the columns with `Names::weekday_short`, and name them with `Names::weekday`, in the order of `first_weekday.week()`. `week_number` gives the number of a row for a column of its own.

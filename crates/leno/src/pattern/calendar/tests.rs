@@ -636,3 +636,45 @@ fn a_day_that_stops_being_allowed_gives_up_the_tab_stop() {
     };
     assert_eq!(calendar.stop(&shorter), Some(oct(16)));
 }
+
+#[test]
+fn weeks_are_numbered_by_their_thursday() {
+    let numbers = |calendar: &Calendar, rules: &Rules<'_>| {
+        let weeks = calendar.weeks(calendar.month(), rules);
+        weeks.iter().map(week_number).collect::<Vec<_>>()
+    };
+    let calendar = single("2026-01-16");
+    let sunday = numbers(&calendar, &rules());
+    assert_eq!(sunday, [1, 2, 3, 4, 5].map(Some));
+    let bare = Rules {
+        outside_days: false,
+        weeks: Weeks::Six,
+        first_weekday: Weekday::Monday,
+        ..rules()
+    };
+    // The last week has no days to draw.
+    let monday = numbers(&calendar, &bare);
+    assert_eq!(monday, [Some(1), Some(2), Some(3), Some(4), Some(5), None]);
+}
+
+#[test]
+fn turned_months_and_picked_ranges_are_announced() {
+    let (mut calendar, rules) = (empty_range(&rules()), rules());
+    let mut say = |input| {
+        let outcome = calendar.on(input, &rules);
+        calendar.announcement(&outcome, &rules, &ENGLISH)
+    };
+    assert_eq!(say(arrow(Arrow::Right)), None);
+    let start = say(Input::Press(oct(30)));
+    assert_eq!(start.as_deref(), Some("Oct 30, 2026, start of range"));
+    let turned = say(Input::Turn(Way::Ahead));
+    assert_eq!(turned.as_deref(), Some("November 2026"));
+    let picked = say(Input::Press(day("2026-12-02")));
+    assert_eq!(
+        picked.as_deref(),
+        Some("December 2026. Oct 30, 2026 \u{2013} Dec 2, 2026")
+    );
+    let mut one = single("2026-10-16");
+    let outcome = one.on(Input::Press(oct(20)), &rules);
+    assert_eq!(one.announcement(&outcome, &rules, &ENGLISH), None);
+}

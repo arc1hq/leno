@@ -1,8 +1,8 @@
 // Adapted from the UI SDK core and changed for Leno, with its tests. See LICENSE-ui-sdk.
-use super::{Calendar, Rules, Value};
+use super::{Calendar, Outcome, Rules, Value};
 use crate::Status;
 use crate::behavior::grid::Way;
-use crate::util::date::{Date, DateRange, Month, Names};
+use crate::util::date::{Date, DateRange, Month, Names, Weekday};
 
 /// Years before and after the shown one when `min` or `max` is missing.
 const YEARS: u16 = 10;
@@ -77,6 +77,17 @@ impl Day {
         }
         label
     }
+}
+
+/// The ISO 8601 number of a week from [`Calendar::weeks`], which is the one of its
+/// Thursday on whichever day it starts. Nothing for a week with no days to draw.
+pub fn week_number(week: &[Option<Day>; 7]) -> Option<u8> {
+    let (at, day) = (0..).zip(week).find_map(|(at, day)| Some((at, (*day)?)))?;
+    let start = day.date.days() - at;
+    (start..start + 7)
+        .filter_map(Date::from_days)
+        .find(|date| date.weekday() == Weekday::Thursday)
+        .map(Date::iso_week)
 }
 
 /// A month or a year to choose.
@@ -240,6 +251,27 @@ impl Calendar {
     /// The text above the months, such as "October 2026".
     pub fn heading(&self, rules: &Rules<'_>, names: &Names) -> String {
         names.heading(self.month, Month::of(self.visible(rules).end()))
+    }
+
+    /// What assistive technology should say after an outcome: the months it turned
+    /// to, and the start or both ends of a range it picked.
+    pub fn announcement(
+        &self,
+        outcome: &Outcome,
+        rules: &Rules<'_>,
+        names: &Names,
+    ) -> Option<String> {
+        let month = outcome.month.map(|_| self.heading(rules, names));
+        let range = match self.value {
+            Value::Range(Some(range)) if outcome.changed => Some(names.range(range)),
+            Value::Range(_) => self
+                .start
+                .filter(|_| outcome.started)
+                .map(|start| format!("{}, {}", names.medium(start), names.range_start)),
+            Value::Single(_) | Value::Multiple(_) => None,
+        };
+        let said: Vec<String> = month.into_iter().chain(range).collect();
+        (!said.is_empty()).then(|| said.join(". "))
     }
 
     /// The twelve months of the first year shown. Name one with

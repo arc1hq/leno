@@ -8,6 +8,7 @@ pub use leno::{
 
 pub mod area;
 pub mod async_options;
+pub mod calendar;
 pub mod canvas;
 pub mod choices;
 pub mod combobox;

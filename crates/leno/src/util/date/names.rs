@@ -48,6 +48,11 @@ pub struct Names {
     pub unavailable: Text,
     pub range_start: Text,
     pub range_end: Text,
+    /// Accessible names of the buttons that turn the months.
+    pub previous_month: Text,
+    pub next_month: Text,
+    /// The accessible name of a week, with `{number}` in it.
+    pub week: Text,
     /// The accessible value of a part that holds nothing.
     pub empty: Text,
 }
@@ -96,6 +101,9 @@ pub static ENGLISH: Names = Names {
     unavailable: Cow::Borrowed("unavailable"),
     range_start: Cow::Borrowed("start of range"),
     range_end: Cow::Borrowed("end of range"),
+    previous_month: Cow::Borrowed("Previous month"),
+    next_month: Cow::Borrowed("Next month"),
+    week: Cow::Borrowed("Week {number}"),
     empty: Cow::Borrowed("empty"),
 };
 
@@ -117,6 +125,11 @@ impl Names {
         of_month(&self.months, month)
     }
 
+    /// The short name of a month from 1 to 12.
+    pub fn month_short(&self, month: u8) -> &str {
+        of_month(&self.months_short, month)
+    }
+
     pub fn weekday(&self, weekday: Weekday) -> &str {
         &self.weekdays[weekday.index()]
     }
@@ -135,6 +148,11 @@ impl Names {
 
     pub fn placeholder(&self, part: Part) -> &str {
         &self.placeholders[part as usize]
+    }
+
+    /// "Week 42" in English.
+    pub fn week(&self, number: u8) -> String {
+        self.week.replace("{number}", &number.to_string())
     }
 
     fn fill(&self, text: &str, date: Date, months: &[Text; 12]) -> String {
