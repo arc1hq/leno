@@ -37,6 +37,19 @@ pub(crate) fn selected(item: El, on: bool) -> El {
     item.focus_selected(on).a11y_selected(on)
 }
 
+/// In a browser, Rune exposes whether a cell, a row or a list item is selected only
+/// while it has focus. Words have to say it there.
+pub(crate) const SAY_SELECTED: bool = cfg!(target_arch = "wasm32");
+
+/// The name of an item that [`SAY_SELECTED`] is about.
+pub(crate) fn marked(mut name: String, on: bool, word: &str) -> String {
+    if on && SAY_SELECTED {
+        name.push_str(", ");
+        name.push_str(word);
+    }
+    name
+}
+
 #[cfg(test)]
 pub(crate) mod tests;
 

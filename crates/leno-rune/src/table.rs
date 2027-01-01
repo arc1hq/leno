@@ -17,7 +17,7 @@ use rune::{
 };
 
 use crate::drag::Pull;
-use crate::listbox::{modifiers, selected};
+use crate::listbox::{SAY_SELECTED, marked, modifiers, selected};
 use crate::scroll_area::{self, Axis, ScrollArea};
 
 /// What people can select.
@@ -670,7 +670,13 @@ impl<S: 'static> Table<S> {
             return element;
         }
         let table = self.clone();
-        selected(element, self.is_picked(s, row, model))
+        let picked = self.is_picked(s, row, model);
+        let element = if picked && SAY_SELECTED {
+            element.description("Selected")
+        } else {
+            element
+        };
+        selected(element, picked)
             .focusable(false)
             .on_press(move |s: &mut S, tx: &mut Tx| {
                 tx.instant();
@@ -690,15 +696,16 @@ impl<S: 'static> Table<S> {
 
     /// Bind a cell of a row.
     pub fn cell(&self, element: El, s: &S, cell: Cell, model: &Model) -> El {
+        let cells = self.selection == Selection::Cell;
+        let on = cells && self.is_selected(cell, model);
         let element = element
             .key(cell_key(&self.id, cell))
-            .label((self.text)(s, cell))
+            .label(marked((self.text)(s, cell), on, "selected"))
             .column_index(cell.col.saturating_add(1));
-        if self.selection != Selection::Cell {
+        if !cells {
             return element.role("cell");
         }
-        selected(element.role("gridcell"), self.is_selected(cell, model))
-            .a11y_actions(&[a11y::Action::Click])
+        selected(element.role("gridcell"), on).a11y_actions(&[a11y::Action::Click])
     }
 
     /// Bind the title of a column. Give it a button from [`Self::sorter`] if it
