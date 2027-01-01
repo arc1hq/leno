@@ -7,7 +7,6 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use leno::Side;
-use leno::behavior::auto_scroll::{AutoScroll, Inset, Scroller};
 pub use leno::behavior::cell_range::{Bounds as Range, Cell};
 use leno::behavior::cell_range::{Effect, Input, Selection as Cells};
 use leno::behavior::grid::{Arrow, Grid, Key as GridKey, KeyEvent as GridEvent, Modifiers, Nav};
@@ -17,6 +16,7 @@ use rune::{
     Direction, Drag, El, GrowthSpec, Key, KeyEvent, LiveRegion, Phase, Spring, Tx, a11y, col,
 };
 
+use crate::drag::Pull;
 use crate::listbox::{modifiers, selected};
 use crate::scroll_area::{self, Axis, ScrollArea};
 
@@ -51,8 +51,7 @@ pub struct Model {
     before: Option<Cells>,
     hovered: Option<usize>,
     area: ScrollArea,
-    pull: AutoScroll<()>,
-    pulled: f64,
+    pull: Pull,
 }
 
 impl Model {
@@ -114,39 +113,15 @@ impl Model {
 
     /// Scroll while a drag is held near an edge or past it. `y` is in the rows.
     fn follow(&mut self, id: &str, y: f32, tx: &mut Tx) {
-        let [width, height] = self.area.view();
-        let offset = self.area.offset()[1];
-        let now = tx.clock();
-        let passed = if tx.drag_repeat() {
-            now - self.pulled
-        } else {
-            FRAME
-        };
-        self.pulled = now;
-        #[expect(clippy::cast_possible_truncation, reason = "a few frames")]
-        let frames = (passed / FRAME).clamp(0.0, 3.0) as f32;
         // A pointer beside the table still pulls it up and down.
-        self.pull.update([width / 2.0, y - offset]);
-        let steps = self.pull.tick(
-            Some(&()),
-            &[Scroller {
-                key: (),
-                parent: None,
-                bounds: [0.0, 0.0, width, height],
-                inset: Inset::default(),
-                offset: [0.0, offset],
-                limit: [0.0, self.area.reach(scroll_area::Side::Vertical)],
-            }],
-        );
-        if let Some(step) = steps.first() {
-            tx.scroll_to_y(view_key(id), offset + step.by[1] * frames);
-            tx.drag_repeat_next_frame();
+        if let Some(to) = self
+            .pull
+            .step(&self.area, scroll_area::Side::Vertical, y, tx)
+        {
+            tx.scroll_to_y(view_key(id), to);
         }
     }
 }
-
-/// The length of the frame that [`AutoScroll`] steps by.
-const FRAME: f64 = 1.0 / 60.0;
 
 /// The key of a row, by its place in the order shown.
 pub fn row_key(id: &str, row: usize) -> String {

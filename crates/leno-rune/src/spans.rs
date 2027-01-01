@@ -11,7 +11,7 @@ use std::fmt;
 use std::rc::Rc;
 
 pub use leno::behavior::auto_scroll::Inset;
-use leno::behavior::auto_scroll::{AutoScroll, Scroller, reveal};
+use leno::behavior::auto_scroll::{Scroller, reveal};
 use leno::behavior::roving::Arrow;
 use leno::behavior::spans::board::{Board, Effect, Key as BoardKey};
 pub use leno::behavior::spans::{
@@ -25,6 +25,7 @@ use rune::{
     Tx, a11y, el,
 };
 
+use crate::drag::Pull;
 use crate::listbox::{modifiers, selected};
 use crate::scroll_area::{self, ScrollArea, Side};
 
@@ -34,8 +35,6 @@ const MARGIN: f32 = 12.0;
 const TAP: f32 = 8.0;
 /// The part of the view that a page key scrolls.
 const PAGE: f32 = leno::pattern::scroll_area::PAGE;
-/// The length of the frame that [`AutoScroll`] steps by.
-const FRAME: f64 = 1.0 / 60.0;
 
 /// Names a span and says where it is.
 pub type Label = Rc<dyn Fn(&Span) -> String>;
@@ -78,8 +77,7 @@ impl fmt::Debug for Shared {
 pub struct Model {
     board: Board,
     area: ScrollArea,
-    pull: AutoScroll<()>,
-    pulled: f64,
+    pull: Pull,
     shared: Rc<Shared>,
 }
 
@@ -105,8 +103,7 @@ impl Model {
         Self {
             board: Board::default(),
             area: ScrollArea::new(),
-            pull: AutoScroll::default(),
-            pulled: 0.0,
+            pull: Pull::default(),
             shared: Rc::default(),
         }
     }
@@ -185,21 +182,52 @@ impl Model {
         tx.announce(words, LiveRegion::Polite);
     }
 
-    /// Scroll while a drag is held near an edge. `at` is on the sheet.
-    fn follow(&mut self, sheet: usize, at: Point, tx: &mut Tx) {
-        let Some((place, latest)) = self.shared.place(&self.area, sheet) else {
+    /// Move what a pointer holds. `at` is on the sheet that it pressed.
+    fn drag_to(&mut self, sheet: usize, at: Point) {
+        self.board.drag(at);
+        if self.board.is_dragging()
+            && let Some((over, at)) = self.under(sheet, at)
+        {
+            self.board.drag_over(over, at);
+        }
+    }
+
+    /// The sheet that shows at a point of the one that was pressed.
+    fn under(&self, pressed: usize, at: Point) -> Option<(usize, Point)> {
+        let (from, latest) = self.shared.shown(&self.area, pressed)?;
+        let at = [from[0] + at[0], from[1] + at[1]];
+        let Inset {
+            top,
+            right,
+            bottom,
+            left,
+        } = latest.inset;
+        let (view, before, after) = (self.area.view(), [left, top], [right, bottom]);
+        (0..latest.sheets.len()).find_map(|sheet| {
+            let (place, _) = self.shared.place(&self.area, sheet)?;
+            let (shown, _) = self.shared.shown(&self.area, sheet)?;
+            let on = [0, 1].into_iter().all(|axis| {
+                let fixed = pinned(place, latest.inset, axis);
+                let start = if fixed { 0.0 } else { before[axis] };
+                let end = view[axis] - after[axis];
+                let (from, to) = (shown[axis], shown[axis] + shown[axis + 2]);
+                (from.max(start)..to.min(end)).contains(&at[axis])
+            });
+            on.then_some((sheet, [at[0] - shown[0], at[1] - shown[1]]))
+        })
+    }
+
+    /// Scroll while a drag is held near an edge. `at` is on the sheet that was
+    /// pressed.
+    fn follow(&mut self, pressed: usize, at: Point, tx: &mut Tx) {
+        let Some((from, latest)) = self.shared.shown(&self.area, pressed) else {
+            return;
+        };
+        let over = self.board.over().unwrap_or(pressed);
+        let Some((place, _)) = self.shared.place(&self.area, over) else {
             return;
         };
         let (view, offset) = (self.area.view(), self.area.offset());
-        let now = tx.clock();
-        let passed = if tx.drag_repeat() {
-            now - self.pulled
-        } else {
-            FRAME
-        };
-        self.pulled = now;
-        #[expect(clippy::cast_possible_truncation, reason = "a few frames")]
-        let frames = (passed / FRAME).clamp(0.0, 3.0) as f32;
         let limit = |axis: usize| {
             if pinned(place, latest.inset, axis) {
                 0.0
@@ -209,26 +237,24 @@ impl Model {
         };
         let limit = [limit(0), limit(1)];
         // A pointer beside the view still pulls it.
-        let on = |axis: usize| (place[axis] + at[axis] - offset[axis]).clamp(0.0, view[axis]);
-        self.pull.update([on(0), on(1)]);
-        let steps = self.pull.tick(
-            Some(&()),
-            &[Scroller {
-                key: (),
-                parent: None,
-                bounds: [0.0, 0.0, view[0], view[1]],
-                inset: latest.inset,
-                offset,
-                limit,
-            }],
-        );
-        if let Some(step) = steps.first() {
+        let on = |axis: usize| (from[axis] + at[axis]).clamp(0.0, view[axis]);
+        let views = [Scroller {
+            key: (),
+            parent: None,
+            bounds: [0.0, 0.0, view[0], view[1]],
+            inset: latest.inset,
+            offset,
+            limit,
+        }];
+        let at = [on(0), on(1)];
+        let steps = self.pull.tick(at, &(), &views, tx.drag_repeat(), tx);
+        if let Some(((), by)) = steps.first() {
             let key = view_key(&latest.id);
-            if step.by[0] != 0.0 {
-                tx.scroll_to_x(key.clone(), offset[0] + step.by[0] * frames);
+            if by[0] != 0.0 {
+                tx.scroll_to_x(key.clone(), offset[0] + by[0]);
             }
-            if step.by[1] != 0.0 {
-                tx.scroll_to_y(key, offset[1] + step.by[1] * frames);
+            if by[1] != 0.0 {
+                tx.scroll_to_y(key, offset[1] + by[1]);
             }
             tx.drag_repeat_next_frame();
         }
@@ -254,6 +280,17 @@ impl Shared {
             x - left
         };
         Some(([x, y - top, w, h], self.latest.borrow().clone()?))
+    }
+
+    /// Where a sheet lies in the view now.
+    fn shown(&self, area: &ScrollArea, sheet: usize) -> Option<(Rect, Latest)> {
+        let (mut place, latest) = self.place(area, sheet)?;
+        for (axis, offset) in area.offset().into_iter().enumerate() {
+            if !pinned(place, latest.inset, axis) {
+                place[axis] -= offset;
+            }
+        }
+        Some((place, latest))
     }
 
     /// Scroll a part of a sheet into view. `lead` puts it where its axis starts.
@@ -468,7 +505,7 @@ impl<S: 'static> Parts<S> {
         let (mouse, touch) = (self.clone(), self.clone());
         let board = &self.0.model.board;
         let element = if board.pressed() == Some(sheet) && board.is_dragging() {
-            element.cursor(self.cursor(sheet))
+            element.cursor(self.cursor(board.over().unwrap_or(sheet)))
         } else {
             element
         };
@@ -639,9 +676,13 @@ impl<S: 'static> Parts<S> {
             Phase::Move => {
                 let model = (self.0.get)(s);
                 model.sync();
-                let drawn = |board: &Board| (board.is_dragging(), board.pieces(sheet));
+                let sheets = self.0.spans.sheets.len();
+                let drawn = |board: &Board| {
+                    let pieces = (0..sheets).map(|sheet| board.pieces(sheet));
+                    (board.is_dragging(), pieces.collect::<Vec<_>>())
+                };
                 let before = drawn(&model.board);
-                model.board.drag(at);
+                model.drag_to(sheet, at);
                 if drawn(&model.board) == before {
                     tx.live_only();
                 }
@@ -656,6 +697,8 @@ impl<S: 'static> Parts<S> {
                 let effects = if drag.cancelled() {
                     model.board.cancel()
                 } else {
+                    // The last move may not have been reported.
+                    model.drag_to(sheet, at);
                     model.board.release()
                 };
                 self.apply(s, effects, tx);
@@ -685,6 +728,9 @@ impl<S: 'static> Parts<S> {
             Phase::Up => {
                 if drag.cancelled() || drag.dx.hypot(drag.dy) > TAP {
                     tx.live_only();
+                    if !drag.cancelled() {
+                        tx.fling(view_key(self.id()), [drag.velocity()[0], 0.0]);
+                    }
                     return;
                 }
                 tx.instant();

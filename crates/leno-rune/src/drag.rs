@@ -1,4 +1,5 @@
-//! What a list and a tree share while people move their rows.
+//! What everything that people drag shares: a pointer that holds a row, scrolling near the
+//! edges, and keys.
 
 use leno::behavior::auto_scroll::{AutoScroll, Inset, Scroller};
 use leno::behavior::drag::{THRESHOLD, threshold};
@@ -6,6 +7,7 @@ use leno::behavior::reorder::{Key, KeyEvent};
 use rune::{Direction, Drag, El, LiveRegion, Phase, PointerKind, Tx};
 
 use crate::scroll_area::{ScrollArea, Side};
+use leno::Point;
 
 /// A row under a pressed pointer.
 #[derive(Clone, Debug, PartialEq)]
@@ -111,64 +113,78 @@ pub(crate) fn whole<S: 'static>(
 
 /// Scrolls while a drag is held near an edge.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Pull {
-    scroll: AutoScroll<()>,
+pub(crate) struct Pull<K = ()> {
+    scroll: AutoScroll<K>,
     at: f64,
 }
 
 /// The length of the frame that [`AutoScroll`] steps by.
 const FRAME: f64 = 1.0 / 60.0;
 
-impl Pull {
+impl<K: Clone + Eq> Pull<K> {
     pub fn stop(&mut self) {
         self.scroll.stop();
     }
 
-    /// `at` is the pointer in the content, along `side`. Returns where the content goes.
-    pub fn step(&mut self, area: &ScrollArea, side: Side, at: f32, tx: &mut Tx) -> Option<f32> {
+    /// When it last scrolled, in seconds.
+    pub fn last(&self) -> f64 {
+        self.at
+    }
+
+    /// How far each view under `at` scrolls since the last call. `repeat` says that there was
+    /// one in this drag. Ask for a repeat of the drag while this returns something.
+    pub fn tick(
+        &mut self,
+        at: Point,
+        hit: &K,
+        views: &[Scroller<K>],
+        repeat: bool,
+        tx: &Tx,
+    ) -> Vec<(K, Point)> {
         let now = tx.clock();
-        let passed = if tx.drag_repeat() {
-            now - self.at
-        } else {
-            FRAME
-        };
+        let passed = if repeat { now - self.at } else { FRAME };
         self.at = now;
         #[expect(clippy::cast_possible_truncation, reason = "a few frames")]
         let frames = (passed / FRAME).clamp(0.0, 3.0) as f32;
+        self.scroll.update(at);
+        let steps = self.scroll.tick(Some(hit), views).into_iter();
+        steps
+            .map(|step| (step.key, step.by.map(|by| by * frames)))
+            .collect()
+    }
+}
+
+impl Pull {
+    /// `at` is the pointer in the content, along `side`. Returns where the content goes.
+    pub fn step(&mut self, area: &ScrollArea, side: Side, at: f32, tx: &mut Tx) -> Option<f32> {
         let (view, offset) = match side {
             Side::Vertical => (area.view()[1], area.offset()[1]),
             Side::Horizontal => (area.view()[0], area.offset()[0]),
         };
         let reach = area.reach(side);
-        if reach <= 0.0 {
-            return None;
-        }
+        let views = [Scroller {
+            key: (),
+            parent: None,
+            bounds: [0.0, 0.0, 1.0, view],
+            inset: Inset::default(),
+            offset: [0.0, offset],
+            limit: [0.0, reach],
+        }];
         // Across the content the pointer may be anywhere, so this only looks along it.
-        self.scroll.update([0.5, at - offset]);
-        let steps = self.scroll.tick(
-            Some(&()),
-            &[Scroller {
-                key: (),
-                parent: None,
-                bounds: [0.0, 0.0, 1.0, view],
-                inset: Inset::default(),
-                offset: [0.0, offset],
-                limit: [0.0, reach],
-            }],
-        );
-        let by = steps.first()?.by[1] * frames;
+        let steps = self.tick([0.5, at - offset], &(), &views, tx.drag_repeat(), tx);
+        let ((), [_, by]) = steps.first()?;
         tx.drag_repeat_next_frame();
         Some((offset + by).clamp(0.0, reach))
     }
 }
 
-/// `None` leaves the key to the elements around the rows.
+/// The keys that move things. `None` stands for any other one.
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "leave unrelated Rune keys to the host"
 )]
-pub(crate) fn key(event: &rune::KeyEvent, tx: &Tx) -> Option<KeyEvent> {
-    let key = match &event.key {
+pub(crate) fn named(key: &rune::Key) -> Option<Key> {
+    Some(match key {
         rune::Key::Text(text) if text == " " => Key::Space,
         rune::Key::Enter => Key::Enter,
         rune::Key::Up => Key::Up,
@@ -180,7 +196,12 @@ pub(crate) fn key(event: &rune::KeyEvent, tx: &Tx) -> Option<KeyEvent> {
         rune::Key::Escape => Key::Escape,
         rune::Key::Tab => Key::Tab,
         _ => return None,
-    };
+    })
+}
+
+/// `None` leaves the key to the elements around the rows.
+pub(crate) fn key(event: &rune::KeyEvent, tx: &Tx) -> Option<KeyEvent> {
+    let key = named(&event.key)?;
     let mods = event.mods;
     Some(KeyEvent {
         modified: mods.cmd || mods.ctrl || mods.logo || mods.alt || mods.shift,

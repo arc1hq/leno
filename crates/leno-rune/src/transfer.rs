@@ -5,22 +5,23 @@
 //! Rune's poll hook.
 //!
 //! A finger that rests on a card picks it up, and one that moves scrolls. Moved
-//! sideways on a card, it scrolls the board without a glide at the end.
+//! sideways on a card, it scrolls the board.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use leno::behavior::auto_scroll::{AutoScroll, Inset, Scroller};
+use leno::behavior::auto_scroll::{Inset, Scroller};
 use leno::behavior::drag::{Preview, THRESHOLD, threshold};
 use leno::behavior::reorder::{Handling, Key as Press, KeyEvent as Stroke};
 use leno::pattern::board::{Board as Core, Event as Step, transfer_message};
 use leno::{Ms, Point, Rect};
 use rune::{
-    Direction, Drag, El, Key, KeyEvent, Live, LiveRegion, Phase, PointerKind, Tx, a11y, col, el,
+    Direction, Drag, El, KeyEvent, Live, LiveRegion, Phase, PointerKind, Tx, a11y, col, el,
 };
 
+use crate::drag::{self, Pull, escaped};
 use crate::listbox::{modifiers, selected};
 use crate::overlay;
 use crate::scroll_area::{Axis, ScrollArea, Side};
@@ -125,8 +126,7 @@ struct State {
     press: Option<(String, Grip)>,
     /// Where the board was scrolled when a finger landed on it.
     swiped: f32,
-    pull: AutoScroll<Option<String>>,
-    pulled: f64,
+    pull: Pull<Option<String>>,
     /// The last announcement, until it was made. The number makes each a new one.
     said: (usize, Option<String>),
     clock: f64,
@@ -164,15 +164,8 @@ impl std::fmt::Debug for Model {
     }
 }
 
-/// The length of the frame that [`AutoScroll`] steps by.
-const FRAME: f64 = 1.0 / 60.0;
-
 /// How far a finger may wander and still tap.
 const SLOP: f32 = 8.0;
-
-fn escaped(key: &str) -> String {
-    key.replace('~', "~0").replace('/', "~1")
-}
 
 /// The element key of a card.
 pub fn card_key(id: &str, card: &str) -> String {
@@ -249,7 +242,7 @@ impl Model {
         }
         // Rune repeats the last move of a mouse, but not of a finger that rested.
         let rested = state.press.as_ref().is_some_and(|(_, grip)| grip.rested);
-        if !rested || !state.core.dragging() || state.pulled >= tx.clock() {
+        if !rested || !state.core.dragging() || state.pull.last() >= tx.clock() {
             return due;
         }
         let before = state.core.lists().to_vec();
@@ -363,11 +356,6 @@ impl State {
         };
         let (id, rtl) = (&self.id, grip.rtl);
         let at = clamped(self.view, grip.at);
-        let now = tx.clock();
-        let passed = if repeat { now - self.pulled } else { FRAME };
-        self.pulled = now;
-        #[expect(clippy::cast_possible_truncation, reason = "a few frames")]
-        let frames = (passed / FRAME).clamp(0.0, 3.0) as f32;
         let hit = self.lanes.iter().find(|(_, lane)| {
             let [left, _, width, _] = lane.bounds;
             (left..=left + width).contains(&at[0])
@@ -396,11 +384,9 @@ impl State {
             offset: [if rtl { reach - start } else { start }, 0.0],
             limit: [reach, 0.0],
         });
-        self.pull.update(at);
-        let steps = self.pull.tick(Some(&hit), &scrollers);
-        for step in &steps {
-            let [x, y] = step.by.map(|by| by * frames);
-            if let Some(key) = &step.key {
+        let steps = self.pull.tick(at, &hit, &scrollers, repeat, tx);
+        for (key, [x, y]) in &steps {
+            if let Some(key) = key {
                 if let Some(lane) = self.lanes.get(key) {
                     tx.scroll_to_y(list_key(id, key), lane.area.offset()[1] + y);
                 }
@@ -811,6 +797,10 @@ impl<S: 'static> Parts<S> {
         let bound = &self.0;
         let press = bound.model.state.borrow_mut().press.take();
         let Some((key, grip)) = press else {
+            let swiped = event.touch() && event.dx.hypot(event.dy) > SLOP;
+            if swiped && !rested && !event.cancelled() {
+                tx.fling(view_key(&bound.id), [event.velocity()[0], 0.0]);
+            }
             tx.live_only();
             return;
         };
@@ -837,7 +827,7 @@ impl<S: 'static> Parts<S> {
     fn key(&self, s: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
         let bound = &self.0;
         let mods = modifiers(event.mods);
-        let key = translate(&event.key);
+        let key = drag::named(&event.key).unwrap_or(Press::Other);
         if tx.key_repeat() && matches!(key, Press::Space | Press::Enter | Press::Escape) {
             return key != Press::Escape;
         }
@@ -855,26 +845,6 @@ impl<S: 'static> Parts<S> {
         let (handling, steps) = bound.model.state.borrow_mut().core.key(input, now);
         self.apply(s, steps, tx);
         handling != Handling::Pass
-    }
-}
-
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "leave unrelated keys to Rune"
-)]
-fn translate(key: &Key) -> Press {
-    match key {
-        Key::Text(text) if text == " " => Press::Space,
-        Key::Enter => Press::Enter,
-        Key::Up => Press::Up,
-        Key::Down => Press::Down,
-        Key::Left => Press::Left,
-        Key::Right => Press::Right,
-        Key::Home => Press::Home,
-        Key::End => Press::End,
-        Key::Escape => Press::Escape,
-        Key::Tab => Press::Tab,
-        _ => Press::Other,
     }
 }
 
