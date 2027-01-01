@@ -93,6 +93,26 @@ impl Rows {
         !self.0.iter().any(|row| matches!(row, Held::Item { .. }))
     }
 
+    /// How many options follow the one with this key.
+    pub fn after(&self, key: &str) -> Option<usize> {
+        let mut keys = self.keys();
+        keys.by_ref().find(|(k, _)| *k == key)?;
+        Some(keys.count())
+    }
+
+    /// The last enabled option other than `key`.
+    pub fn last_but(&self, key: &str) -> Option<String> {
+        let last = self.keys().filter(|(k, enabled)| *enabled && *k != key);
+        last.last().map(|(key, _)| key.to_owned())
+    }
+
+    fn keys(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.0.iter().filter_map(|row| match row {
+            Held::Item { key, enabled, .. } => Some((key.as_str(), *enabled)),
+            Held::Label(_) | Held::Separator => None,
+        })
+    }
+
     pub fn label(&self, key: &str) -> Option<SharedString> {
         self.0.iter().find_map(|row| match row {
             Held::Item { key: k, label, .. } if k == key => Some(label.clone()),

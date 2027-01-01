@@ -16,6 +16,7 @@ use gpui::{
 pub use leno::behavior::filter::Matching;
 use leno::{
     behavior::{
+        async_options::NEAR_OPTIONS,
         chips::{Input as Chips, Key as ChipKey},
         choice::Mode,
         listbox::{Focus as Keys, Input as Move, Reveal},
@@ -26,6 +27,7 @@ use leno::{
 
 pub use crate::rows::{Choice, Face, Item, Row};
 use crate::{
+    async_options::{AsyncOptions, News, Notice, RETRY, Source, tail},
     choices::{Status, button},
     cover::{Cover, cover},
     held::{is_held, released},
@@ -75,6 +77,9 @@ pub struct Combobox {
     external: bool,
     /// A list without a row draws nothing.
     bare: bool,
+    source: Option<Rc<dyn Source>>,
+    /// What the source said when the rows were last taken.
+    notice: Notice,
 }
 
 impl EventEmitter<Event> for Combobox {}
@@ -160,7 +165,33 @@ impl Combobox {
             height: Cell::default(),
             list: Rc::default(),
             cover: None,
+            source: None,
+            notice: Notice::None,
         }
+    }
+
+    /// Load the options from elsewhere. The source follows the text from now on,
+    /// and loads more as the end comes near. Build the rows from its items, and
+    /// pass them through [`Notice::rows`] with an option of the key [`RETRY`].
+    pub fn set_source<T: 'static, E: 'static>(&mut self, source: &Entity<AsyncOptions<T, E>>) {
+        self.set_matching(Matching::External);
+        self.source = Some(Rc::new(source.clone()));
+    }
+
+    /// Whether the options come from a source.
+    pub fn has_source(&self) -> bool {
+        self.source.is_some()
+    }
+
+    /// What an open list shows besides its options.
+    pub fn notice(&self, cx: &App) -> Notice {
+        let source = self.source.as_ref().filter(|_| self.is_open());
+        source.map_or(Notice::None, |source| source.notice(cx))
+    }
+
+    /// What to announce with [`announcement`](crate::async_options::announcement).
+    pub fn news(&self, cx: &App) -> Option<(u64, News)> {
+        self.source.as_ref().filter(|_| self.is_open())?.news(cx)
     }
 
     /// Use [`Matching::External`] for rows that a server matched and ordered.
@@ -222,7 +253,16 @@ impl Combobox {
 
     /// Whether an open list has something to draw.
     pub fn is_shown(&self) -> bool {
-        self.is_open() && !(self.bare && self.is_empty())
+        self.is_open() && !(self.is_empty() && self.is_bare())
+    }
+
+    fn is_bare(&self) -> bool {
+        match self.notice {
+            // An answer that is on its way opens the list with its options.
+            Notice::None => self.bare || self.source.is_some(),
+            Notice::Empty => self.bare,
+            Notice::Loading | Notice::LoadingMore | Notice::Failed | Notice::FailedMore => false,
+        }
     }
 
     /// Forget where the list was once it is not drawn, so it blocks no press there.
@@ -303,6 +343,8 @@ impl Combobox {
         cx: &mut App,
     ) {
         model.update(cx, |this, cx| {
+            this.notice = this.notice(cx);
+            this.uncover();
             let rows = rows::Rows::new(rows);
             let moved = this.rows != rows;
             this.rows = rows;
@@ -354,6 +396,10 @@ impl Combobox {
 
     /// Returns whether the input was used.
     fn apply(&mut self, input: Input<String>, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.retries(&input) {
+            self.retry(window, cx);
+            return true;
+        }
         let rows = self.rows.clone();
         let view = rows.view();
         let chosen = self.chosen.clone();
@@ -442,8 +488,58 @@ impl Combobox {
             self.label = self.core.text().to_owned().into();
             cx.emit(Event::Commit);
         }
+        self.load(cx);
         cx.notify();
         used
+    }
+
+    /// Keep the source up with the text and the highlight.
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(source) = self.source.clone() else {
+            return;
+        };
+        source.follow(self.is_open(), self.core.query(), cx);
+        self.notice = self.notice(cx);
+        if source.wants_more(cx)
+            && let Some(key) = self.core.highlight()
+            && self.shown.after(key).is_some_and(|n| n <= NEAR_OPTIONS)
+        {
+            source.near_end(cx);
+        }
+    }
+
+    fn retries(&self, input: &Input<String>) -> bool {
+        self.source.is_some()
+            && self.is_open()
+            && match input {
+                Input::List(Move::Press(key)) => key == RETRY,
+                Input::List(Move::Activate) | Input::Key(Key::Return) => {
+                    self.highlight() == Some(RETRY)
+                }
+                Input::List(_)
+                | Input::Key(_)
+                | Input::Edit(_)
+                | Input::InputPress
+                | Input::TriggerPress
+                | Input::Rest(_)
+                | Input::Chips(_)
+                | Input::ClearPress
+                | Input::OutsidePress
+                | Input::FocusOut
+                | Input::RowsChanged
+                | Input::Value => false,
+            }
+    }
+
+    fn retry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The retry goes away, so the highlight waits at the last option for more.
+        if let Some(key) = self.shown.last_but(RETRY) {
+            self.apply(Input::List(Move::Light(key)), window, cx);
+        }
+        if let Some(source) = self.source.clone() {
+            source.retry(cx);
+        }
+        cx.notify();
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -756,8 +852,10 @@ impl Combobox {
         let multiple = this.is_multiple();
         let list = this.list.clone();
         let measure = canvas(move |at, _, _| list.set(at), |_, (), _, _| {});
+        let tail = this.source.as_ref().and_then(|s| tail(s, &this.area, cx));
         let base = rows::floating(div().id(SharedString::from(id.clone())))
             .debug_selector(move || id)
+            .children(tail)
             .child(track)
             .child(measure.absolute().inset_0().size_full())
             .role(Role::ListBox)

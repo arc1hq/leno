@@ -66,9 +66,9 @@ Send `NearEnd` whenever the highlight is within `NEAR_OPTIONS` of the end or the
 
 ## Show what is going on
 
-`follow` connects a field and its list. Call it whenever the list opens or closes or the text changes. Opening loads the first page, typing waits for a pause, and closing goes back to every option so that a chosen label does not narrow the next list.
+`follow` connects a field and its list. Call it whenever the list opens or closes or the text changes. Opening loads the first page, typing waits for a pause, and closing stops what is still loading.
 
-`notice` says what to show besides the options. It waits for `PATIENCE` before it says that something is loading, and keeps what it said until there is an answer, so a fast answer never makes the list flicker. `news` is the same for people who cannot see the list: announce it each time its number changes.
+`notice` says what to show besides the options. It waits for `PATIENCE` before it says that something is loading, and keeps what it said until there is an answer, so a fast answer never makes the list flicker. `news` is the same for people who cannot see the list: announce it each time its number changes. `Notice::rows` adds a retry to the options of a failed list.
 
 ```rust
 use leno::Ms;

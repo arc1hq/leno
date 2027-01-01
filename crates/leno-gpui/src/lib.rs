@@ -5,6 +5,7 @@ pub use leno::{
     pattern::{avatar, field, progress},
 };
 
+pub mod async_options;
 pub mod choices;
 pub mod combobox;
 pub mod command;

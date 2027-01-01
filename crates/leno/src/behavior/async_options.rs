@@ -2,6 +2,7 @@
 #![doc = include_str!("../../docs/async-options.md")]
 
 use crate::Ms;
+use crate::behavior::filter::{Item, Row};
 
 /// How long a request runs before the list says so. Faster answers never show
 /// a loading state.
@@ -38,6 +39,9 @@ pub enum Status {
     Error,
 }
 
+/// The key of the option that retries, for lists with keys of text.
+pub const RETRY: &str = "leno:retry";
+
 /// What a list shows besides its options. It changes only once there is
 /// something new to say, so it never flickers while someone types.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -54,6 +58,20 @@ pub enum Notice {
     Failed,
     /// The next page failed. The options before it are good.
     FailedMore,
+}
+
+impl Notice {
+    /// The rows to list. A failed list ends with `retry`, an option like any
+    /// other, so that the arrow keys, Return and a press all reach it. Options
+    /// of the last query are left out once their replacement failed.
+    pub fn rows<'a, K>(self, mut rows: Vec<Row<'a, K>>, retry: Item<'a, K>) -> Vec<Row<'a, K>> {
+        match self {
+            Notice::None | Notice::Loading | Notice::LoadingMore | Notice::Empty => {}
+            Notice::Failed => rows = vec![Row::Item(retry)],
+            Notice::FailedMore => rows.push(Row::Item(retry)),
+        }
+        rows
+    }
 }
 
 /// What to tell someone who cannot see the list.
@@ -203,31 +221,44 @@ impl<T, E> AsyncOptions<T, E> {
     }
 
     /// Keep up with a field: whether its list is open and what it searches for.
-    /// Opening loads the first page unless it is there. Typing waits for a
-    /// pause. Closing goes back to every option, for the next time.
+    /// Opening loads the first page at once unless it is there already. Typing
+    /// waits for a pause. Closing stops what is still loading.
     pub fn follow(&mut self, open: bool, query: &str, now: Ms) -> Vec<Effect> {
-        let opened = open && !self.open;
-        self.open = open;
-        let query = if open { query } else { "" };
-        if query != self.state.query {
-            let reason = if open {
-                Reason::InputChange
-            } else {
-                Reason::Close
-            };
-            return self.on(
-                Input::Query {
-                    text: query,
-                    reason,
-                    composing: false,
-                },
-                now,
-            );
+        let was_open = std::mem::replace(&mut self.open, open);
+        if !open {
+            if !was_open {
+                return Vec::new();
+            }
+            self.news = None;
+            return self.on(Input::Cancel, now);
         }
-        if opened && !self.answered && self.state.status != Status::Loading {
-            return self.on(Input::Reload, now);
+        let same = query == self.state.query;
+        if same && (was_open || self.answered || self.state.status == Status::Loading) {
+            return Vec::new();
         }
-        Vec::new()
+        if !was_open {
+            // Options of an earlier search say nothing about this one.
+            self.state.items.clear();
+            self.state.has_more = false;
+            self.notice = Notice::None;
+            if query.trim().is_empty() {
+                query.clone_into(&mut self.state.query);
+                return self.on(Input::Reload, now);
+            }
+        }
+        let input = Input::Query {
+            text: query,
+            reason: Reason::InputChange,
+            composing: false,
+        };
+        self.on(input, now)
+    }
+
+    /// Whether [`Input::NearEnd`] would load another page.
+    pub fn wants_more(&self) -> bool {
+        self.state.status == Status::Idle
+            && self.state.has_more
+            && self.reached != Some(self.state.items.len())
     }
 
     fn cancel(&mut self, effects: &mut Vec<Effect>) {
@@ -297,11 +328,8 @@ impl<T, E> AsyncOptions<T, E> {
     }
 
     fn near_end(&mut self, effects: &mut Vec<Effect>, now: Ms) {
-        let count = self.state.items.len();
-        if self.state.status == Status::Idle
-            && self.state.has_more
-            && self.reached.replace(count) != Some(count)
-        {
+        if self.wants_more() {
+            self.reached = Some(self.state.items.len());
             self.load(effects, now);
         }
     }
@@ -342,6 +370,9 @@ impl<T, E> AsyncOptions<T, E> {
             Input::NearEnd => self.near_end(&mut effects, now),
             Input::Retry => {
                 if self.state.status == Status::Error {
+                    if self.next_page == 0 {
+                        self.state.items.clear();
+                    }
                     self.load(&mut effects, now);
                     // Someone asked for this, so it shows at once.
                     if self.active.is_some() {
