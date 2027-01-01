@@ -149,7 +149,7 @@ impl Segments {
             .child(group.when(rtl, Styled::ml_auto));
         let tabular = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
         let line = surface
-            .build(&t, box_style)
+            .build(t, box_style)
             .id(format!("{key}-field"))
             .debug_selector(|| format!("{key}-field"))
             .h(px(control.height))
