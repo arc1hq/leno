@@ -267,6 +267,10 @@ header {
 }
 
 @media (width < 23rem) {
+  /* No room is left for it. The search has the link too. */
+  #github {
+    display: none;
+  }
   .top nav {
     margin-left: 0;
   }

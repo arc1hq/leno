@@ -1,14 +1,15 @@
 import type { ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
 import { CommandIcon } from "@phosphor-icons/react/dist/csr/Command"
+import { GithubLogoIcon } from "@phosphor-icons/react/dist/csr/GithubLogo"
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon"
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/csr/SidebarSimple"
 import { SunIcon } from "@phosphor-icons/react/dist/csr/Sun"
 import { PageLink } from "@/components/page-link"
-import { Button } from "@/components/ui/button"
+import { Button, buttonStyles } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
-import { componentPath, type Page } from "@/content"
+import { componentPath, type Page, repository } from "@/content"
 import { toggleTheme, useDark } from "@/lib/theme"
 import { color, space } from "@/theme/tokens.stylex"
 
@@ -76,6 +77,19 @@ export function SearchButton({ page, search }: { page: Page; search: () => void 
       </Kbd>
       <Kbd className="for-others">Ctrl K</Kbd>
     </Button>
+  )
+}
+
+export function GithubLink() {
+  const { className, style } = stylex.props(
+    buttonStyles.base,
+    buttonStyles.variants.ghost,
+    buttonStyles.sizes["icon-sm"],
+  )
+  return (
+    <a id="github" href={repository} aria-label="GitHub" title="GitHub" className={"arene-icons " + className} style={style}>
+      <GithubLogoIcon aria-hidden="true" />
+    </a>
   )
 }
 

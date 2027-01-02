@@ -72,6 +72,26 @@ test("the header stays aligned with the sidebar when the document moves at a scr
   assert.deepEqual(await header.boundingBox(), initial)
 })
 
+test("the header links to GitHub where it fits", async (t) => {
+  const page = await open(t, "docs/host")
+  const link = page.locator("header").getByRole("link", { name: "GitHub", includeHidden: true })
+  for (const path of ["docs/host", "components/rune/button"]) {
+    await page.goto("http://leno.localhost/" + path)
+    assert.equal(await link.getAttribute("href"), "https://github.com/arc1hq/leno")
+    for (const width of [1376, 768, 368, 320]) {
+      await page.setViewportSize({ width, height: 812 })
+      assert.equal(await link.isVisible(), width > 320)
+      const overlaps = await page.locator(".top").evaluate((top) => {
+        const boxes = [...top.querySelectorAll("a, button")]
+          .filter((el) => el.checkVisibility())
+          .map((el) => el.getBoundingClientRect())
+        return boxes.some((box, i) => box.right > (boxes[i + 1]?.left ?? innerWidth) + 0.5)
+      })
+      assert.equal(overlaps, false, path + " at " + width)
+    }
+  }
+})
+
 test("Docs and Components have separate indexes, navigation and mobile sidebars", async (t) => {
   const page = await open(t, "docs/" + guides.at(-1).slug)
   const sidebar = page.locator("#list a")

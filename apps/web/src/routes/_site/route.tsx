@@ -8,6 +8,7 @@ import { Playground } from "@/components/playground"
 import type { Search as SearchDialog } from "@/components/search"
 import { Sidebar } from "@/components/sidebar"
 import {
+  GithubLink,
   MenuButton,
   SearchButton,
   searchLabel,
@@ -111,6 +112,7 @@ function SiteLayout({ page }: { page: Page }) {
         menu={<MenuButton expanded={phone ? open : !collapsed} toggle={toggleSidebar} />}
       >
         <SearchButton page={page} search={toggleSearch} />
+        <GithubLink />
         <ThemeButton />
       </SiteHeader>
       <div className="shell">

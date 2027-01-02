@@ -20,6 +20,10 @@
   ) {
   display: none;
 }
+/* The hidden search no longer pushes it to the end. */
+:root:not(.js) #github {
+  margin-left: auto;
+}
 :root:not(.js) .home [data-part="install"] {
   cursor: text;
   user-select: text;
