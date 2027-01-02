@@ -35,6 +35,9 @@ address=$(cat "$work/address")
 mkdir -p dist/components dist/assets dist/files/v0.2.0
 echo '<h1>Leno</h1>' | tee dist/index.html dist/404.html > dist/components/rune.html
 echo '<loc>https://leno.rs/</loc><loc>https://leno.rs/components/rune</loc>' > dist/sitemap.xml
+skills=.well-known/agent-skills
+mkdir -p "dist/$skills/leno"
+echo '# Leno' | tee dist/llms.txt "dist/$skills/leno/SKILL.md" > "dist/$skills/index.json"
 echo wasm > dist/assets/leno.wasm
 # The downloads, on this machine too: the tests ask nobody else.
 archives dist/files/v0.2.0
@@ -51,6 +54,8 @@ broken "another install script" "install.sh is not the reviewed file" "echo evil
 broken "a page without text" "has no heading" "echo '<div></div>' > live/components/rune.html"
 broken "a missing page" "answered 404" "rm live/components/rune.html"
 broken "an older deployment" "does not name commit" "echo '{}' > live/version.json"
+broken "an upload without hidden folders" "agent-skills/index.json is missing" "rm -rf live/.well-known"
+broken "an old llms.txt" "llms.txt is not the one that was built" "echo old > live/llms.txt"
 broken "public API docs of a private repo" "the API docs are public" "mkdir -p live/api/leno; echo hi > live/api/leno/index.html"
 broken "files that a missing one can hide for a year" "must be cached for one hour" "sed -i.bak 's/max-age=3600/max-age=31536000, immutable/' live/_headers"
 for file in leno-0.2.0-x86_64-pc-windows-msvc.tar.gz leno-0.2.0-aarch64-apple-darwin.tar.gz.minisig SHA256SUMS; do
