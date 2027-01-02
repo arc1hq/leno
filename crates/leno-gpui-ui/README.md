@@ -1,6 +1,6 @@
 # GPUI controls
 
-Styled GPUI controls in the `ui` module of your app. The module re-exports the bindings as `primitives` and the shared theme as `theme`.
+Styled GPUI controls in the `ui` module of your app. The bindings below them are in `leno_gpui`, and the shared theme is in `theme`.
 
 Run [`leno add`](https://leno.rs/docs/installation) with the names of the controls you want. The files it copies are yours to edit.
 
@@ -107,7 +107,7 @@ Mount the `Toaster` once, as a child of the window’s root element. Its timers,
 
 `Input`, `Textarea`, `PasswordInput`, `NumberInput`, `OtpInput`, `DateInput`, `TimeInput`, `DatePicker`, `FileInput`, `TokenInput`, `Combobox` and `Autocomplete` draw their own label, description and error. Wrap other controls in a `Field` for the same layout. A `Select` inside a `Field` needs the message too, so that it draws the invalid border.
 
-An error replaces the description. An empty string clears it. `primitives::field` decides when to show one, as in the [field example](https://leno.rs/components/gpui/field).
+An error replaces the description. An empty string clears it. `leno_gpui::field` decides when to show one, as in the [field example](https://leno.rs/components/gpui/field).
 
 ## Theme
 
