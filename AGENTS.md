@@ -9,6 +9,7 @@ UI behaviors and components for Rust apps, for two renderers: Rune and GPUI. Wor
 | Colors, sizes, motion | `crates/leno-theme` |
 | Styled components, copied into people's apps | `crates/leno-cli/kits/{rune,gpui}` |
 | The `leno` command | `crates/leno-cli/src` |
+| The skill for agents that use Leno | `skills/leno/SKILL.md`, also served by the site |
 | The site | `apps/web`, see its `AGENTS.md` |
 | CI and releases | `release`, see its `AGENTS.md` |
 

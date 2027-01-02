@@ -2,8 +2,8 @@ import { createHash } from "node:crypto"
 import { readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import type { Plugin } from "vite"
-import { markdownPath } from "../src/content.ts"
-import { read, root, used } from "./files.ts"
+import { markdownPath, skillsPath } from "../src/content.ts"
+import { read, root, skill, used } from "./files.ts"
 import { highlight } from "./highlight.ts"
 import { inApp } from "./links.ts"
 import { createPages } from "./pages.ts"
@@ -21,6 +21,20 @@ const licenses = {
 
 const mine = /^\0?virtual:(pages$|contents$|search$|page\/|code\/)/
 const json = (value: unknown) => "export default " + JSON.stringify(value)
+
+// https://github.com/cloudflare/agent-skills-discovery-rfc
+function skillFiles() {
+  const source = read(skill)
+  const [, name, description] = source.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/) ?? []
+  if (!name || !description) throw Error("Check the top of " + skill)
+  const url = skillsPath + name + "/SKILL.md"
+  const digest = "sha256:" + createHash("sha256").update(source).digest("hex")
+  const index = {
+    $schema: "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+    skills: [{ name, type: "skill-md", description, url, digest }],
+  }
+  return [[url, source], [skillsPath + "index.json", JSON.stringify(index, null, 2) + "\n"]] as const
+}
 
 /**
  * The pages as modules, and the plain files made from them:
@@ -49,6 +63,7 @@ export function site(api: boolean): Plugin {
     return new Map([
       ...site.pages.map((page) => [markdownPath(page.path), page.exported] as const),
       ["/llms.txt", site.llms()],
+      ...skillFiles(),
       ...Object.entries(licenses).map(([name, path]) => ["/" + name, read(path)] as const),
     ])
   }

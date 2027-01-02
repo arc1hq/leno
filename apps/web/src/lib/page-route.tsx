@@ -1,6 +1,7 @@
 import type { AnyRouteMatch } from "@tanstack/react-router"
+import type { ComponentProps } from "react"
 import { Article } from "@/components/article"
-import { frameworks, markdownPath, origin, socialPath } from "@/content"
+import { componentPath, frameworks, markdownPath, origin, type Page, socialPath } from "@/content"
 import { loadContent, loadedContent } from "@/lib/content"
 import { findPage } from "@/lib/pages"
 
@@ -33,6 +34,22 @@ export function pageMeta(path: string, title: string, summary: string, alt = "Le
   }
 }
 
+/** Facts for search engines, from schema.org. The router knows this entry, and its types do not. */
+export const structuredData = (facts: object) =>
+  ({ "script:ld+json": { "@context": "https://schema.org", ...facts } }) as ComponentProps<"meta">
+
+/** Shows search engines which list a page is in. */
+function breadcrumbs({ path, title, framework }: Page) {
+  const parent = framework
+    ? { name: frameworks[framework] + " components", path: componentPath(framework, "components") }
+    : { name: "Docs", path: "/docs" }
+  if (path === parent.path) return []
+  const itemListElement = [parent, { name: title, path }].map(({ name, path }, index) => ({
+    ...{ "@type": "ListItem", position: index + 1, name, item: origin + path },
+  }))
+  return [structuredData({ "@type": "BreadcrumbList", itemListElement })]
+}
+
 /** What the written pages share: they load their content and show it in the layout of the site. */
 export const pageRoute = {
   component: Article,
@@ -53,6 +70,6 @@ export const pageRoute = {
     const place = page.framework ? " for " + frameworks[page.framework] : ""
     const { meta, links } = pageMeta(page.path, page.title + place + " · Leno", content.summary)
     const markdown = { rel: "alternate", type: "text/markdown", href: markdownPath(page.path) }
-    return { meta, links: [...links, markdown] }
+    return { meta: [...meta, ...breadcrumbs(page)], links: [...links, markdown] }
   },
 }

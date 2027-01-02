@@ -27,6 +27,11 @@
   Cache-Control: public, max-age=3600
 
 # Markdown copies of pages: readable in every browser, not indexed next to the page itself.
+/.well-known/agent-skills/*.md
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+
 /components/*.md
   ! Content-Type
   Content-Type: text/plain; charset=utf-8
@@ -55,3 +60,7 @@
 /latest.json
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
+
+/llms.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8

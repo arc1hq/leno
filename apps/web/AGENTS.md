@@ -25,7 +25,7 @@ The build lists everything that is missing for each component in `catalog.toml`.
 
 1. Add it to both kits and `catalog.toml`, then run `cargo registry build`. Add an example to `docs/examples` of `leno-rune-ui` and `leno-gpui-ui`, and register it in their `src/examples.rs`.
 2. Add a view to any file in `preview/src` and `gpui-preview/src`, and its name to `DEMOS` in both `lib.rs`. Share sample data in `samples.rs`. A demo that needs more height goes in `tall` in `src/components/playground.tsx`.
-3. Write `content/components/{rune,gpui}/<name>.md` with API reference, Styling and Accessibility. Link both in `content/reference.md`.
+3. Write `content/components/{rune,gpui}/<name>.md` with API reference, Styling and Accessibility. Link both in `content/reference.md`, and name the component in `skills/leno/SKILL.md`.
 4. Name one of its controls in `test/browser.mjs`, and add interaction tests.
 5. Run `npm run previews`, build, run `npm run posters`, and build again.
 

@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { components } from "../plugins/catalog.ts"
 import { createHost } from "../host.mjs"
@@ -110,13 +111,50 @@ test("pages allow only their own inline scripts, and only the build with API doc
   assert.equal(existsSync(dist + "/api"), api)
 })
 
-test("the sitemap, robots.txt and llms.txt describe the same pages", () => {
+test("the sitemap has every page, and llms.txt is a short index that leads to them", () => {
   const places = [...read("/sitemap.xml").matchAll(/<loc>https:\/\/leno\.rs([^<]*)/g)]
   assert.deepEqual(places.map(([, path]) => path).sort(), ["/", ...pages.map(({ path }) => path)].sort())
   assert.match(read("/robots.txt"), /^Sitemap: https:\/\/leno\.rs\/sitemap\.xml$/m)
   const listed = [...read("/llms.txt").matchAll(/\]\(https:\/\/leno\.rs([^)]+)\)/g)]
-  assert.equal(listed.length, pages.length - 2)
-  for (const [, path] of listed) assert.equal(respond(path).status, 200, path)
+  const found = new Set()
+  for (const [, path] of listed) {
+    assert.equal(respond(path).status, 200, path)
+    found.add(path.replace(/\.md$/, ""))
+    for (const [, link] of read(path).matchAll(/\]\((\/[^)#?]+)/g)) found.add(link)
+  }
+  assert.deepEqual(pages.map(({ path }) => path).filter((path) => !found.has(path)), [])
+  assert.ok(read("/llms.txt").length < 5000)
+})
+
+test("agents find the skill, and every page and component it names exists", () => {
+  const folder = "/.well-known/agent-skills/"
+  const { skills } = JSON.parse(read(folder + "index.json"))
+  assert.equal(skills.length, 1)
+  const [{ name, description, url, digest }] = skills
+  const skill = read(url)
+  assert.equal(skill, readFileSync(new URL("../../../skills/" + name + "/SKILL.md", import.meta.url), "utf8"))
+  assert.equal(digest, "sha256:" + createHash("sha256").update(skill).digest("hex"))
+  assert.ok(description.length <= 1024)
+  assert.match(respond(url).headers["Content-Type"], /^text\/plain/)
+  assert.ok(read("/llms.txt").includes("https://leno.rs" + url))
+  const links = [...skill.matchAll(/https:\/\/leno\.rs([\w/.-]+)/g)].map(([, path]) => path)
+  for (const path of links.filter((path) => path !== "/components/"))
+    assert.equal(respond(path).status, 200, path)
+  const list = skill.match(/\n## Components\n([\s\S]*?)\n## /)[1]
+  const named = [...list.matchAll(/`([^`]+)`/g)].map(([, slug]) => slug)
+  assert.deepEqual(named.sort(), components.map(({ slug }) => slug).sort())
+})
+
+test("structured data names the site, and the list that each page is in", () => {
+  const data = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))
+  assert.deepEqual(data(home)["@graph"][0], { "@type": "WebSite", name: "Leno", url: "https://leno.rs/" })
+  for (const { path, html, title, framework } of pages) {
+    const parent = framework ? "/components/" + framework : "/docs"
+    if (path === parent) continue
+    const items = data(html).itemListElement
+    assert.deepEqual(items.map(({ item }) => item), ["https://leno.rs" + parent, "https://leno.rs" + path])
+    assert.equal(items[1].name, title)
+  }
 })
 
 test("the host removes slashes, moves short addresses and answers 404", () => {

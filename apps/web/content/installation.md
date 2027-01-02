@@ -83,6 +83,14 @@ If you and Leno changed the same lines, the file gets `<<<<<<<` marks as in Git.
 | 3 | Updated, but merge conflicts are left for you |
 | 4 | An answer is needed. Nothing changed |
 
+Coding agents can learn Leno from its [skill](https://leno.rs/.well-known/agent-skills/leno/SKILL.md). It tells them where to start, how to customize components and how to build larger interfaces. This adds it to your project:
+
+```sh
+npx skills add arc1hq/leno
+```
+
+Every page of this site is also Markdown at its address with `.md` at the end, and [llms.txt](https://leno.rs/llms.txt) is the index.
+
 ## Rune apps
 
 `init` adds `leno-rune` and `leno-theme`. Rune is not on crates.io, so `leno-rune` comes from its Git repository by release tag. Your app must use the same Rune revision.

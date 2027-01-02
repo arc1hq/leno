@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { type Component, components, groups, installs } from "./catalog.ts"
 import { componentPath, type Framework, frameworks, type Node } from "../src/content.ts"
-import { read, root, site } from "./files.ts"
+import { read, root, site, skill } from "./files.ts"
 import { highlight } from "./highlight.ts"
 import { icon } from "./icon.ts"
 import { inApp } from "./links.ts"
@@ -72,6 +72,7 @@ const gpuiFiles = readdirSync(resolve(root, "apps/web", gpuiFolder))
 function gaps() {
   const gpui = new Map(demosIn("gpui-preview"))
   const reference = read(site + "reference.md").toLowerCase()
+  const index = read(skill)
   const page = (path: string) => existsSync(resolve(root, site, "components", path + ".md"))
   const lines = components.flatMap(({ slug, title }) => {
     const missing = [
@@ -80,6 +81,7 @@ function gaps() {
       !page("rune/" + slug) && "the Rune page",
       !page("gpui/" + slug) && "the GPUI page",
       !reference.includes("\n| " + title.toLowerCase() + " |") && "reference.md",
+      !index.includes("`" + slug + "`") && skill,
     ].filter(Boolean)
     return missing.length ? slug + ": " + missing.join(", ") : []
   })
@@ -196,7 +198,7 @@ export function directoryPage(framework: Framework): PageSource {
   const link = (slug: string) => componentPath(framework, slug)
   const lines = [...groups].flatMap(([group, items]) => [
     "\n## " + group + "\n",
-    ...items.map(({ title, slug }) => "- [" + title + "](." + link(slug) + ")"),
+    ...items.map(({ title, slug, description }) => "- [" + title + "](." + link(slug) + "): " + description),
   ])
   // The page shows cards where the Markdown has lists.
   const body = [...groups].flatMap(([group, items]): Node[] => [

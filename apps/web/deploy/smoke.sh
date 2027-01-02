@@ -38,6 +38,12 @@ if [[ ! -d $dist/api ]]; then
   [[ $(status /api/leno/) == 404 ]] || fail "the API docs are public, and they hold the source"
 fi
 
+# What coding agents read. An upload can leave out a folder whose name starts with a dot.
+for file in llms.txt .well-known/agent-skills/index.json .well-known/agent-skills/leno/SKILL.md; do
+  [[ $(status "/$file") == 200 ]] || fail "$file is missing"
+  cmp -s "$page" "$dist/$file" || fail "$file is not the one that was built"
+done
+
 # The scripts people pipe into a shell are byte for byte the reviewed ones.
 for file in install.sh install.ps1 latest.json; do
   code=$(status "/$file")

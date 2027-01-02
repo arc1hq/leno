@@ -19,6 +19,8 @@ leno add button    # copies the component into src/ui
 
 Commit `leno.lock`. It records the original of each copied file, so `leno diff` can show your changes and `leno update` can keep them.
 
+For coding agents, `npx skills add arc1hq/leno` adds a [skill](skills/leno/SKILL.md) that explains how to use and extend Leno.
+
 ## Crates
 
 | Crate | Purpose |

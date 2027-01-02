@@ -41,5 +41,7 @@ runs:
       with:
         name: site
         path: apps/web/dist/client
+        # For .well-known
+        include-hidden-files: true
         if-no-files-found: error
         retention-days: 3

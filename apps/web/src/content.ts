@@ -10,6 +10,9 @@ export const componentPath = (framework: Framework, slug: string) =>
 /** Where the Markdown copy of a page is. */
 export const markdownPath = (path: string) => path + ".md"
 
+/** Where coding agents look for the skills of a site. */
+export const skillsPath = "/.well-known/agent-skills/"
+
 /** The image that chat apps and social networks show for a page. */
 export const socialPath = (path: string) =>
   path === "/" ? "/social.png" : path === "/404" ? "/404.png" : "/docs.png"

@@ -1,4 +1,4 @@
-import { type Content, markdownPath, origin, type Page, type Preview, type SearchIndex } from "../src/content.ts"
+import { type Content, frameworks, markdownPath, origin, type Page, type Preview, type SearchIndex, skillsPath } from "../src/content.ts"
 import { components } from "./catalog.ts"
 import { componentPage, directoryPage } from "./components.ts"
 import { guidePages } from "./guides.ts"
@@ -88,22 +88,24 @@ export function createPages(api: boolean) {
     }
   }
 
+  // Stays short as Leno grows: components and behaviors are in lists of their own, one link away.
   function llms() {
     const section = (title: string, test: (page: PageSource) => unknown) => [
       "\n## " + title + "\n",
-      ...pages.filter((page) => page.slug !== "components" && test(page)).map((page) => {
+      ...pages.filter(test).map((page) => {
+        const name = page.framework ? frameworks[page.framework] + " components" : page.title
         const { summary } = parseMarkdown(page.markdown)
-        return "- [" + page.title + "](" + origin + markdownPath(page.path) + "): " + summary
+        return "- [" + name + "](" + origin + markdownPath(page.path) + "): " + summary
       }),
     ]
     return [
       "# Leno\n",
       "> " + parseMarkdown(pages[0]!.markdown).summary + "\n",
-      "Install the command with `cargo install leno-cli`. Run `leno init` in an app, then `leno add <name>` for each component.",
+      "New to Leno? Read the skill for coding agents first: " + origin + skillsPath + "leno/SKILL.md\n",
+      "Every page is also Markdown: add `.md` to its address.",
+      ...section("Components", (page) => page.slug === "components"),
       ...section("Guides", (page) => !page.framework && !page.section),
-      ...section("Rune components", (page) => page.framework === "rune"),
-      ...section("GPUI components", (page) => page.framework === "gpui"),
-      ...section("Build your own", (page) => page.section),
+      ...section("Build your own", (page) => page.section && !page.module),
       "",
     ].join("\n")
   }
